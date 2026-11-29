@@ -272,10 +272,12 @@ public static class Store {
  public static readonly string[] LocalKeys={"_update","_nav"};
  // Liest eine exportierte Datei (auch eine Positionen.json oder Startwerte.json) und prüft sie.
  public static Dictionary<string,object> ReadSettings(string path) {
-  long size=new FileInfo(path).Length;
-  if(size>ImportMaxBytes)throw new Exception("Die Datei ist zu groß ("+(size/1024/1024)+" MB, höchstens "+(ImportMaxBytes/1024/1024)+" MB).");
+  // begrenzt lesen (ab 2.75, Globale Richtlinien „Begrenztes Lesen“): ein Öffnen, Grenze beim Lesen; geprüft und
+  // übernommen wird genau dieser Text
+  string text=SafeIo.ReadText(path,(int)ImportMaxBytes,Encoding.UTF8);
+  if(text==null)throw new Exception("Die Datei ist zu groß (höchstens "+(ImportMaxBytes/1024/1024)+" MB).");
   Dictionary<string,object> data;
-  try {data=Read(path);}
+  try {data=Json().Deserialize<Dictionary<string,object>>(text);}
   catch(Exception ex) {throw new Exception("Die Datei ist keine gültige JSON-Datei. "+ex.Message);}
   if(data==null)throw new Exception("Die Datei ist leer.");
   data.Remove(ExportKey);
@@ -493,15 +495,65 @@ public static class Store {
  // Junction, symbolischer Link). Wohin Windows dann tatsächlich geht, lässt sich vorab nicht sicher sagen; solche
  // Einträge gelten wie Netzwerkpfade und brauchen denselben Schalter.
  public static bool IndirectProgram(Entry e) {
+  // Programmdatei und Positionsdatei so aufgelöst wie beim späteren Zugriff (Path.GetFullPath), dazu Pfade in den
+  // Parametern relativ zum Programmordner (ab 2.75, Globale Richtlinien vom 27.11.2026)
+  var paths=new List<string>();
   foreach(string file in new[]{e.Exe,e.File}) {
    if(String.IsNullOrEmpty(file))continue;
+   string full=ResolveLikeAccess(file,null,true);
+   if(full==null)return true; // nicht auflösbar: wie indirekt
+   paths.Add(full);
+  }
+  foreach(string full in ArgPaths(e)) {
+   if(full==null)return true;
+   paths.Add(full);
+  }
+  foreach(string path in paths) {
    try {
-    string path=Path.GetFullPath(Environment.ExpandEnvironmentVariables(file));
     if(IsNetworkPath(path))continue; // Netzwerkpfade nie abfragen (zählen ohnehin als Netzwerk)
     if(HasReparsePoint(path,Path.GetPathRoot(path)))return true;
    } catch {return true;}
   }
   return false;
+ }
+ // Pfad aus einer Sicherung so auflösen wie beim späteren Zugriff (ab 2.75, Globale Richtlinien vom 27.11.2026,
+ // Referenz: Dock Pilot ab 1.87, Backup.IsNetwork/IsNetworkIcon): Programm- und Positionsdatei über Path.GetFullPath
+ // (wie StartProgram und WriteTargetProblem), Pfade in Parametern relativ zum Programmordner (Arbeitsordner des
+ // gestarteten Programms). Rückgabe: vollständiger Pfad, "" = keine Dateiangabe (z. B. https:, shell:, Name ohne
+ // Ordnerteil in den Parametern), null = nicht eindeutig auflösbar (gilt wie ein Netzwerkpfad).
+ static string ResolveLikeAccess(string value,string baseDir,bool alwaysFile) {
+  if(String.IsNullOrEmpty(value))return "";
+  string p=value.Trim().Trim('"');
+  if(p.Length==0)return "";
+  string x=Environment.ExpandEnvironmentVariables(p).Replace('/','\\');
+  if(x.StartsWith(@"\\",StringComparison.Ordinal)||x.StartsWith("file:",StringComparison.OrdinalIgnoreCase))return x; // Netzwerk bzw. Geräte-/Dateiadresse: IsNetworkPath entscheidet
+  bool drive=x.Length>=2&&Char.IsLetter(x[0])&&x[1]==':';
+  if(!drive&&x.IndexOf(':')>=0)return ""; // Adresse wie https:, shell: – keine Dateiangabe
+  bool folderPart=drive||x.IndexOf('\\')>=0||x.StartsWith(".",StringComparison.Ordinal);
+  if(!folderPart&&!alwaysFile)return "";
+  try {
+   return Path.GetFullPath(baseDir==null||Path.IsPathRooted(x)?x:Path.Combine(baseDir,x));
+  } catch {return null;}
+ }
+ // Pfade in den Parametern (Token, auch nach "=") relativ zum Programmordner aufgelöst; null-Einträge = unklar.
+ static List<string> ArgPaths(Entry e) {
+  var result=new List<string>();
+  if(String.IsNullOrEmpty(e.Args))return result;
+  string baseDir=null;
+  try {if(!String.IsNullOrEmpty(e.Exe))baseDir=Path.GetDirectoryName(Path.GetFullPath(e.Exe));} catch {result.Add(null);return result;}
+  try {
+   foreach(System.Text.RegularExpressions.Match m in new System.Text.RegularExpressions.Regex("\"([^\"]*)\"|([^\\s\"]\\S*)",System.Text.RegularExpressions.RegexOptions.None,TimeSpan.FromMilliseconds(250)).Matches(e.Args)) {
+    string token=m.Groups[1].Success?m.Groups[1].Value:m.Groups[2].Value;
+    var candidates=new List<string>{token};
+    int equals=token.IndexOf('=');
+    if(equals>=0)candidates.Add(token.Substring(equals+1));
+    foreach(string c in candidates) {
+     string full=ResolveLikeAccess(c,baseDir,false);
+     if(full==null||full.Length>0)result.Add(full);
+    }
+   }
+  } catch(System.Text.RegularExpressions.RegexMatchTimeoutException) {result.Add(null);}
+  return result;
  }
  // Reparse Point im Pfad unterhalb von root: von oben nach unten, nur vorhandene Teile; an einem Reparse Point wird
  // nicht weiter abgefragt (sonst würde Windows ihm folgen, z.B. zu einem Server). Fehler gelten als Reparse Point.
@@ -550,6 +602,13 @@ public static class Store {
  // Programm, Positionsdatei oder ein Pfad in den Parametern liegt im Netzwerk.
  public static bool UsesNetwork(Entry e) {
   if(IsNetworkPath(e.Exe)||IsNetworkPath(e.File))return true;
+  // relative Angaben erst auflösen wie beim späteren Zugriff, dann prüfen (ab 2.75); unklar = wie Netzwerk
+  foreach(string file in new[]{e.Exe,e.File}) {
+   if(String.IsNullOrEmpty(file))continue;
+   string full=ResolveLikeAccess(file,null,true);
+   if(full==null||(full.Length>0&&IsNetworkPath(full)))return true;
+  }
+  foreach(string full in ArgPaths(e))if(full==null||IsNetworkPath(full))return true;
   if(String.IsNullOrEmpty(e.Args))return false;
   // Parameter stammen ggf. aus einer importierten Sicherung (fremde Daten): Regex mit Zeitlimit 250 ms; die beiden
   // Alternativen beginnen mit verschiedenen Zeichen (" bzw. kein "), damit die Laufzeit linear bleibt. Zeitüberschreitung
@@ -587,7 +646,14 @@ public static class Store {
  }
  static string Field(Dictionary<string,object> d,string key){return d.ContainsKey(key)&&d[key]!=null?Convert.ToString(d[key]):null;}
  public static JavaScriptSerializer Json() { return new JavaScriptSerializer { MaxJsonLength=16000000, RecursionLimit=200 }; }
- public static Dictionary<string,object> Read(string path) { return Json().Deserialize<Dictionary<string,object>>(System.IO.File.ReadAllText(path)); }
+ // JSON-Dateien (Positionen.json, Startwerte, Positionsdateien der Programme) begrenzt lesen (ab 2.75): ein Öffnen,
+ // höchstens 16 MB (so viel lässt auch der JSON-Leser zu); größer = Fehler wie bei einer unlesbaren Datei.
+ public const int ReadMaxBytes=16*1024*1024;
+ public static Dictionary<string,object> Read(string path) {
+  string text=SafeIo.ReadText(path,ReadMaxBytes,Encoding.UTF8);
+  if(text==null)throw new InvalidDataException("Die Datei ist zu groß (höchstens 16 MB): "+path);
+  return Json().Deserialize<Dictionary<string,object>>(text);
+ }
  public static void Write(string path, object value) {
   Directory.CreateDirectory(Path.GetDirectoryName(path));
   string temp=path+"."+Guid.NewGuid().ToString("N")+".tmp";

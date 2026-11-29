@@ -922,7 +922,7 @@ public class MainForm:Form {
    }
    if(data==null) {
     string ico=ProjectFile("Fensterpositionen.ico");
-    if(ico!=null&&System.IO.File.Exists(ico))data=System.IO.File.ReadAllBytes(ico);
+    if(ico!=null&&System.IO.File.Exists(ico))data=SafeIo.ReadBytes(ico,1024*1024); // begrenzt (ab 2.75), zu groß = eingebettetes Icon
    }
    if(data!=null) {
     Bitmap frame=IconFrame(data,size);

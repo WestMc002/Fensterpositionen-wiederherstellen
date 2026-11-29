@@ -31,3 +31,6 @@ Screenshots/Fehler.txt
 *.key
 *.pfx
 *.snk
+
+# Arbeitsanweisungen fuer Claude (private Pfade, nie hochladen)
+CLAUDE.md
