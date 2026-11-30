@@ -721,6 +721,8 @@ public class MainForm:Form {
  // es wird gerade per Verknüpfung wiederhergestellt. Dann nicht automatisch aktualisieren (Neustart würde stören).
  bool BusyForUpdate() {
   if(busy||AutoRestore)return true;
+  var once=oneTime;
+  if(once!=null&&once.Working)return true;
   var page=view as AlignRulesForm;
   if(page!=null&&!page.IsDisposed&&page.HasChanges)return true;
   foreach(Form f in Application.OpenForms)if(f.Visible&&f.Modal)return true;
@@ -733,18 +735,57 @@ public class MainForm:Form {
   if(available==null||installing||DemoMode||!UpdateAutoInstall()||!UpdateAuto())return;
   bool restart=!InstallNow&&Updater.OnlyElevationBlocks(available);
   if(!restart&&(!Updater.CanInstall(available)||Updater.Busy))return;
-  if(BusyForUpdate()){autoUpdateRetry.Stop();autoUpdateRetry.Start();return;}
-  if(restart){RestartForUpdate();return;}
+  if(BusyForUpdate()||updateGate){autoUpdateRetry.Stop();autoUpdateRetry.Start();return;}
+  if(restart){BeginInvoke((Action)(async()=>await RestartForUpdate(true)));return;}
   BeginInvoke((Action)(async()=>await InstallUpdate(true)));
  }
- // Mit normalen Rechten neu starten („--aktualisieren“) und beenden; false = nicht möglich (Rückfallmeldung).
- bool RestartForUpdate() {
-  if(!Updater.RestartUnelevated())return false;
-  Log("Fensterpositionen startet für das Update mit normalen Rechten neu.");
-  closingForUpdate=true;
-  busy=false;
-  Close();
-  return true;
+ // Hintergrundarbeit vor dem Beenden (Globale Richtlinien vom 29.11.2026, Vorbild Sync Pilot 1.113 bzw. Wake on LAN 1.85):
+ // Ab der Bestätigung eines Updates bzw. einer Wiederherstellung startet kein neues Ausrichten mehr (Hauptliste über
+ // SetBusy, „Einmalig ausrichten“ über updateGate). Laufende Arbeit wird vor dem Download abgewartet und unmittelbar vor
+ // dem Start des Skripts noch einmal geprüft (Updater.BeforeStart); dazu zählt auch eine weitere Instanz derselben EXE
+ // (zweites Fenster oder „Wiederherstellen“ per Verknüpfung), weil das Skript die EXE sonst nicht ersetzen kann.
+ bool updateGate;
+ volatile OneTimeAlignForm oneTime;
+ const int DrainTimeout=2*60*1000;
+ // Läuft noch etwas, das ein Beenden unterbrechen würde? null = nein, sonst der Grund (auch aus dem Hintergrund-Thread).
+ // others = auch weitere Instanzen derselben EXE prüfen (nicht vor dem Neustart mit normalen Rechten, dort prüft die neue Instanz).
+ string RunningWork(bool others) {
+  var once=oneTime;
+  if(once!=null&&once.Working)return "Es läuft noch ein einmaliges Ausrichten.";
+  if(others&&Updater.OtherInstanceRunning())return AppInfo.Product+" ist noch in einem weiteren Fenster geöffnet oder stellt gerade per Verknüpfung wieder her.";
+  return null;
+ }
+ // Wartet, bis nichts mehr läuft (höchstens timeout ms). null = frei, sonst der Grund.
+ async Task<string> DrainForUpdate(bool others,int timeout) {
+  var timer=Stopwatch.StartNew();
+  while(true) {
+   string still=await Task.Run(()=>RunningWork(others));
+   if(still==null)return null;
+   if(timer.ElapsedMilliseconds>=timeout)return still;
+   await Task.Delay(500);
+  }
+ }
+ // Mit normalen Rechten neu starten („--aktualisieren“) und beenden. true = neu gestartet, false = nicht möglich
+ // (Rückfallmeldung), null = verschoben, weil noch etwas läuft (schon gemeldet bzw. neuer Versuch geplant).
+ async Task<bool?> RestartForUpdate(bool automatic) {
+  if(busy||installing||updateGate)return null;
+  updateGate=true;
+  SetBusy(true); // auch in der Hauptliste kein neues Ausrichten, solange gewartet und neu gestartet wird
+  string still=await DrainForUpdate(false,DrainTimeout);
+  if(still==null&&Updater.RestartUnelevated()) {
+   Log("Fensterpositionen startet für das Update mit normalen Rechten neu.");
+   closingForUpdate=true;
+   busy=false;
+   Close();
+   return true;
+  }
+  SetBusy(false);
+  updateGate=false;
+  if(still==null)return false;
+  Log("Update verschoben: "+still);
+  if(automatic){autoUpdateRetry.Stop();autoUpdateRetry.Start();}
+  else MessageBox.Show(this,"Das Update wurde verschoben: "+still+"\r\n\r\nBitte später erneut versuchen.","Update",MessageBoxButtons.OK,MessageBoxIcon.Information);
+  return null;
  }
  // Nach „--aktualisieren“: auf das Ende der alten Instanz warten (höchstens 10 s), dann prüfen und ohne weitere
  // Rückfrage installieren; Fehler werden gemeldet, weil das Update ausdrücklich gewollt war.
@@ -840,7 +881,13 @@ public class MainForm:Form {
   Updater.QuietCleanup();
   if(!automatic&&Updater.RepairPending) {
    // Ein früheres Update wurde nicht abgeschlossen: erst die vorherige Version wiederherstellen.
-   if(Updater.OfferRepair(this,false)) {
+   // Ab hier kein neues Ausrichten; das Reparatur-Skript startet nur, wenn nichts mehr läuft (sonst Meldung „verschoben“).
+   updateGate=true;
+   bool repairing=false;
+   Updater.BeforeStart=()=>RunningWork(true);
+   try {repairing=Updater.OfferRepair(this,false);}
+   finally {Updater.BeforeStart=null;if(!repairing)updateGate=false;}
+   if(repairing) {
     Log("Vorherige Version wird wiederhergestellt – Fensterpositionen startet gleich neu.");
     busy=false;
     Close();
@@ -853,7 +900,8 @@ public class MainForm:Form {
     " mit normalen Rechten neu und installiert dann Version "+info.Version+".\r\nEinstellungen bleiben erhalten.\r\n\r\nJetzt aktualisieren?",
     "Update",MessageBoxButtons.YesNo,MessageBoxIcon.Question)!=DialogResult.Yes)return;
    if(!ConfirmLeaveView())return;
-   if(RestartForUpdate())return;
+   bool? restarted=await RestartForUpdate(false);
+   if(restarted!=false)return; // neu gestartet oder verschoben (schon gemeldet)
    // Neustart nicht möglich: wie bisher auf den normalen Start verweisen (Meldung unten)
   }
   if(!Updater.CanInstall(info)) {
@@ -865,18 +913,41 @@ public class MainForm:Form {
   }
   if(!automatic&&MessageBox.Show(this,AppInfo.Product+" wird beendet, auf Version "+info.Version+" aktualisiert und neu gestartet. Einstellungen bleiben erhalten.\r\n\r\nJetzt aktualisieren?",
    "Update",MessageBoxButtons.YesNo,MessageBoxIcon.Question)!=DialogResult.Yes)return;
+  if(busy||installing||updateGate)return;
   installing=true;
+  updateGate=true; // ab jetzt kein neues Ausrichten (auch nicht „Einmalig ausrichten“)
   SetBusy(true);
   foreach(var b in new[]{updateBar.Install,updateBar.Page,updateBar.Later})b.Enabled=false;
   string text=updateBar.Text;
   try {
+   if(RunningWork(true)!=null) {
+    updateBar.Text="Warte auf laufende Vorgänge …";
+    string still=await DrainForUpdate(true,DrainTimeout);
+    if(still!=null) {
+     var later=new Exception("Update verschoben: "+still);
+     later.Data["Verschoben"]=true;
+     throw later;
+    }
+   }
    Log("Lade Version "+info.Version+" …");
-   await Updater.Install(info,percent=>BeginInvoke((Action)(()=>updateBar.Text="Lade Version "+info.Version+" … "+percent+" %")),false);
+   Updater.BeforeStart=()=>RunningWork(true); // letzte Prüfung direkt vor dem Start des Update-Skripts
+   try {await Updater.Install(info,percent=>BeginInvoke((Action)(()=>updateBar.Text="Lade Version "+info.Version+" … "+percent+" %")),false);}
+   finally {Updater.BeforeStart=null;}
    Log("Update wird "+(automatic?"automatisch ":"")+"installiert – Fensterpositionen startet gleich neu.");
    busy=false;
    Close();
   } catch(Exception ex) {
    installing=false;
+   updateGate=false; // nicht beendet: Ausrichten wieder erlauben
+   if(automatic&&!report&&ex.Data["Verschoben"] is bool) {
+    // etwas lief noch: kein Fehler, in 5 Minuten erneut versuchen
+    Log("Automatisches Update verschoben: "+ex.Message);
+    updateBar.Text=text;
+    SetBusy(false);
+    foreach(var b in new[]{updateBar.Install,updateBar.Page,updateBar.Later})b.Enabled=true;
+    autoUpdateRetry.Stop();autoUpdateRetry.Start();
+    return;
+   }
    Log((automatic?"Automatisches Update":"Update")+" fehlgeschlagen: "+ex.Message);
    if(automatic)updateError=UpdateStatus.FromError(ex);
    if(!automatic||report)MessageBox.Show(this,(report?"Update nicht installiert – Fensterpositionen läuft in der bisherigen Version weiter.\r\n\r\n":"")+ex.Message,"Update",MessageBoxButtons.OK,MessageBoxIcon.Warning);
@@ -1157,6 +1228,9 @@ public class MainForm:Form {
  void AlignOneWindow() {
   if(busy)return;
   var page=new OneTimeAlignForm(Icon,()=>CurrentGap(),Log);
+  page.Blocked=()=>updateGate;
+  oneTime=page;
+  page.Disposed+=(s,e)=>{if(oneTime==page)oneTime=null;};
   ShowView(navOneTime,page,null,null);
   if(view==page&&!DemoMode)BeginInvoke((Action)page.Begin);
  }

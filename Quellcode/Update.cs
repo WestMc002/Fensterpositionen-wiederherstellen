@@ -766,6 +766,63 @@ namespace Fensterpositionen
             }
         }
 
+        /// <summary>
+        /// Prüfung unmittelbar vor dem Start des Update- bzw. Reparatur-Skripts (läuft auch im Hintergrund-Thread):
+        /// null = nichts läuft mehr, sonst der Grund, warum verschoben wird. Gesetzt vom Hauptfenster, solange ein Update
+        /// bzw. eine Wiederherstellung vorbereitet wird (Regel „Hintergrundarbeit vor dem Beenden“ vom 29.11.2026).
+        /// </summary>
+        public static volatile Func<string> BeforeStart;
+
+        /// <summary>Wirft eine als „verschoben“ markierte Ausnahme, wenn BeforeStart noch laufende Arbeit meldet.</summary>
+        private static void CheckBeforeStart(string what)
+        {
+            Func<string> check = BeforeStart;
+            string still = check != null ? check() : null;
+            if (still == null) return;
+            var later = new Exception(what + " verschoben: " + still);
+            later.Data["Verschoben"] = true;
+            throw later;
+        }
+
+        /// <summary>
+        /// Läuft dieselbe EXE noch in einem anderen Prozess (zweites Fenster oder „Wiederherstellen“ per Verknüpfung)?
+        /// Der Prozess hält die EXE geöffnet; das Update-Skript könnte sie dann nicht ersetzen und setzte alles zurück.
+        /// Vergleich über den vollständigen Pfad (QueryFullProcessImageName mit PROCESS_QUERY_LIMITED_INFORMATION, geht
+        /// auch bei Prozessen mit Adminrechten); Prozesse, deren Pfad sich nicht lesen lässt, zählen nicht (sie verhindern
+        /// höchstens den Austausch, dann bleibt die bisherige Version). Referenz: Wake on LAN ab 1.85.
+        /// </summary>
+        public static bool OtherInstanceRunning()
+        {
+            string self = Application.ExecutablePath;
+            int me = Process.GetCurrentProcess().Id;
+            Process[] list;
+            try { list = Process.GetProcessesByName(Path.GetFileNameWithoutExtension(self)); }
+            catch { return false; }
+            foreach (Process p in list)
+            {
+                try
+                {
+                    if (p.Id == me) continue;
+                    IntPtr h = OpenProcess(0x1000, false, (uint)p.Id);
+                    if (h == IntPtr.Zero) continue;
+                    try
+                    {
+                        var path = new StringBuilder(1024);
+                        int size = path.Capacity;
+                        if (QueryFullProcessImageName(h, 0, path, ref size) &&
+                            string.Equals(path.ToString(0, size), self, StringComparison.OrdinalIgnoreCase)) return true;
+                    }
+                    finally { CloseHandle(h); }
+                }
+                catch { }
+                finally { p.Dispose(); }
+            }
+            return false;
+        }
+
+        [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode, EntryPoint = "QueryFullProcessImageNameW")]
+        private static extern bool QueryFullProcessImageName(IntPtr process, int flags, StringBuilder name, ref int size);
+
         /// <summary>Läuft gerade ein Update (in diesem Programm oder als Skript nach einem früheren Start)?</summary>
         public static bool Busy
         {
@@ -902,6 +959,9 @@ namespace Fensterpositionen
             Var(vars, "ScriptFile", scriptFile);
             Var(vars, "ScriptHash", scriptHash);
             ProcessStartInfo start = PowerShell(vars + InstallLoader);
+            // unmittelbar vor dem Start des Skripts noch einmal prüfen, ob doch noch etwas läuft (Regel „Hintergrundarbeit
+            // vor dem Beenden“, Vorbild Sync Pilot 1.113 bzw. Wake on LAN 1.85): dann nichts starten, das Programm läuft weiter
+            CheckBeforeStart("Update");
             if (!elevated)
             {
                 Process.Start(start);
@@ -1386,6 +1446,7 @@ namespace Fensterpositionen
             Var(vars, "ScriptFile", scriptFile);
             Var(vars, "ScriptHash", scriptHash);
             ProcessStartInfo start = PowerShell(vars + RepairLoader);
+            CheckBeforeStart("Wiederherstellung");
             if (!elevated)
             {
                 Process.Start(start);

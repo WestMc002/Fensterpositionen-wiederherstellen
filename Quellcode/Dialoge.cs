@@ -511,7 +511,13 @@ public class OneTimeAlignForm:FixedSizeForm {
  readonly uint ownProcess=(uint)Process.GetCurrentProcess().Id;
  IntPtr target=IntPtr.Zero;
  string targetName="";
- bool picking,working,loading,demo;
+ bool picking,loading,demo;
+ // Läuft gerade ein Ausrichten (Task im Hintergrund)? Wird vom Hauptfenster vor einem Update auch aus einem
+ // Hintergrund-Thread gelesen (Regel „Hintergrundarbeit vor dem Beenden“), deshalb volatile.
+ volatile bool working;
+ public bool Working{get{return working;}}
+ // Vom Hauptfenster gesetzt: true = ein Update ist bestätigt, kein neues Ausrichten mehr starten.
+ public Func<bool> Blocked;
  public OneTimeAlignForm(Icon icon,Func<int> gap,Action<string> log) {
   this.gap=gap;this.log=log;
   Text="Einmalig ausrichten";
@@ -780,6 +786,7 @@ public class OneTimeAlignForm:FixedSizeForm {
  }
  async Task Apply(string mode,string name) {
   if(demo||target==IntPtr.Zero||working||picking)return;
+  if(Blocked!=null&&Blocked()){status.Text=AppInfo.Product+" wird gerade aktualisiert – nichts ausgerichtet.";return;}
   if(!IsWindow(target)) {
    target=IntPtr.Zero;windowTitle.Text="Noch kein Fenster gewählt";windowDetail.Text="Das Fenster ist nicht mehr geöffnet";
    status.Text="Bitte erneut „Fenster anklicken“ oder ein Fenster in der Liste wählen.";UpdateButtons();LoadWindows();return;

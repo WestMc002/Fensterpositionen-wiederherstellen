@@ -1,6 +1,6 @@
 ﻿FENSTERPOSITIONEN
 ================
-Version 2.75 (Build-Datum wird angehängt, z.B. 2.75.2026.1129)
+Version 2.76 (Build-Datum wird angehängt, z.B. 2.76.2026.1130)
 Start: "Fensterpositionen wiederherstellen.exe" per Doppelklick.
 Liegt neben der EXE der Ordner Resources mit Startwerte.json, werden diese
 Werte (Programmliste und Positionen) verwendet, solange noch keine eigenen
@@ -651,7 +651,7 @@ ausgerichtet), die Seite "Kanten je Programm" mit den Vorgaben, die Seite
 "Programm hinzufügen" und die Seite "Einmalig ausrichten" mit festen
 Demo-Listen statt der offenen Fenster und das Info-Fenster. Fehler stehen in
 Screenshots\Fehler.txt (wird nicht hochgeladen).
-Downloads (Releases): Erstellen.bat legt auf Nachfrage das Release-Paket im
+Downloads (Releases): Erstellen.bat legt das Release-Paket im
 Ordner Release an – ZIP mit der EXE und dieser Anleitung und dazu das mit dem
 privaten Schlüssel signierte Manifest (Schlüssel und Signieren.ps1 liegen in
 ..\Signatur, nie im Repository). Der Ordner Release wird mit hochgeladen;
@@ -693,7 +693,16 @@ Daten übertragen und keine Anmeldung gebraucht.
   beschäftigt ist (kein laufendes Wiederherstellen/Speichern, keine
   ungespeicherten Änderungen bei "Kanten je Programm", kein Dialog offen) –
   sonst alle 5 Minuten ein neuer Versuch. Fensterpositionen startet danach von
-  selbst neu. Liegt das Programm unter "Programme", fragt Windows bei jedem
+  selbst neu.
+- Ab der Bestätigung eines Updates (bzw. dem automatischen Start) beginnt
+  kein neues Ausrichten mehr, auch nicht unter "Einmalig ausrichten". Ein
+  laufendes Ausrichten und eine weitere Instanz von Fensterpositionen
+  (zweites Fenster oder "Wiederherstellen" per Verknüpfung) werden bis zu
+  2 Minuten abgewartet und unmittelbar vor dem Austausch noch einmal
+  geprüft; läuft dann noch etwas, wird das Update verschoben (automatisch:
+  neuer Versuch nach 5 Minuten, von Hand: Hinweis). Startet genau zwischen
+  dieser Prüfung und dem Austausch eine weitere Instanz, kann die EXE nicht
+  ersetzt werden; dann bleibt die bisherige Version und startet wieder. Liegt das Programm unter "Programme", fragt Windows bei jedem
   Update nach Administratorrechten. Schlägt es fehl, bleibt der Hinweis oben
   und das Info-Fenster zeigt den Grund.
 - Gibt es eine neuere Version, erscheint oben im Hauptfenster ein Hinweis:
@@ -801,8 +810,9 @@ Ablauf:
    verschoben (Ordner "<Name> v<alte Version>").
 4. Die neue EXE wird zu "Fensterpositionen wiederherstellen.exe".
 5. Auf Nachfrage werden die Screenshots für GitHub erzeugt (siehe oben).
-6. Auf Nachfrage (Standard Nein nach 10 Sekunden, bei /nopause nie) wird das
-   Release-Paket erstellt und signiert: im Ordner Release das ZIP
+6. Wurden die Screenshots mit J bestätigt, wird danach ohne weitere Frage
+   auch das Release-Paket erstellt und signiert; sonst nur auf Nachfrage
+   (Standard Nein nach 10 Sekunden, bei /nopause nie): im Ordner Release das ZIP
    "Fensterpositionen-wiederherstellen-<Version>.zip" und das Manifest
    dazu (ein älteres Paket wird ersetzt). Schlägt das fehl, wird das Paket
    gelöscht und Erstellen.bat meldet den Fehler rot.
@@ -815,6 +825,20 @@ Da jeder Build eine neue Nebenversion bekommt, ist jeder Ordnername eindeutig,
 auch bei mehreren Builds am selben Tag (v2.1..., v2.2..., v2.3...).
 Für eine neue Hauptversion MAJOR in Erstellen.bat ändern (z.B. 3);
 die Nebenversion beginnt dann wieder bei 0.
+
+2.76           Globale Richtlinien vom 29. und 30.11.2026:
+               - Hintergrundarbeit vor dem Beenden: Ab der Bestätigung eines
+                 Updates bzw. einer Wiederherstellung startet kein neues
+                 Ausrichten mehr (auch nicht "Einmalig ausrichten").
+                 Laufendes Ausrichten und weitere Instanzen derselben EXE
+                 (zweites Fenster, "Wiederherstellen" per Verknüpfung)
+                 werden bis 2 Minuten abgewartet und unmittelbar vor dem
+                 Start des Update-Skripts erneut geprüft, sonst wird das
+                 Update verschoben (automatisch: neuer Versuch nach
+                 5 Minuten).
+               - Erstellen.bat: Bei J auf die Screenshot-Frage wird das
+                 Release-Paket ohne weitere Frage gleich mit erstellt und
+                 signiert; nur bei N kommt die Frage nach dem Paket.
 
 2.75           Globale Richtlinien vom 27. und 29.11.2026:
                - Neustart mit normalen Rechten für ein Update über den
