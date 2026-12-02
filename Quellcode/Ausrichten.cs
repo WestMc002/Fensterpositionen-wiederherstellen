@@ -34,10 +34,11 @@ public static class VisibleAlignment {
  [DllImport("user32.dll")] static extern bool IsZoomed(IntPtr hwnd);
  [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr hwnd,int cmd);
  // Fehlertext für SetWindowPos; Fehler 5 heißt meist: Zielprogramm läuft mit Administratorrechten.
- static string MoveError(int error,string text) {
-  if(error==5)return text+" Zugriff verweigert: Das Programm läuft vermutlich mit Administratorrechten. Fensterpositionen dann ebenfalls als Administrator starten (Schaltfläche \"Als Administrator\" oder Rechtsklick > Als Administrator ausführen).";
+ static Msg MoveError(int error,TextId id) {
+  Msg text=Texte.Both(id);
+  if(error==5)return text+" "+Texte.Both(TextId.MoveAccessDenied);
   if(error==0)return text;
-  return text+" (Windows-Fehler "+error+": "+new System.ComponentModel.Win32Exception(error).Message+")";
+  return text+" ("+Texte.Both(TextId.WindowsError,error,new System.ComponentModel.Win32Exception(error).Message)+")";
  }
  public static IntPtr FindMain(Entry e) {
   if(!String.IsNullOrEmpty(e.WindowTitle))return FindByTitle(e);
@@ -132,7 +133,7 @@ public static class VisibleAlignment {
   }
   return result;
  }
- public static string AlignEntry(Entry e,int gap,string edges){return AlignHandle(FindMain(e),gap,edges);}
+ public static Msg AlignEntry(Entry e,int gap,string edges){return AlignHandle(FindMain(e),gap,edges);}
  delegate bool EnumWindowsProc(IntPtr hwnd,IntPtr lParam);
  [DllImport("user32.dll")] static extern bool EnumWindows(EnumWindowsProc callback,IntPtr lParam);
  [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr hwnd,out uint processId);
@@ -160,8 +161,8 @@ public static class VisibleAlignment {
  }
  // Weitere Fenster (z.B. Easy2Sync "Synchronisation: ...") waagerecht mittig über dem Hauptfenster setzen;
  // Größe und senkrechte Lage bleiben. Ragt das Fenster dann aus dem Arbeitsbereich, wird es hineingeschoben.
- public static List<string> CenterOthersOnMain(Entry e) {
-  var lines=new List<string>();
+ public static List<Msg> CenterOthersOnMain(Entry e) {
+  var lines=new List<Msg>();
   IntPtr main=FindMain(e);
   if(main==IntPtr.Zero)return lines;
   IntPtr previous=SetThreadDpiAwarenessContext(new IntPtr(-4));
@@ -171,10 +172,10 @@ public static class VisibleAlignment {
    foreach(IntPtr hwnd in OtherWindows(e,main)) {
     var title=new StringBuilder(256);
     GetWindowText(hwnd,title,title.Capacity);
-    string name=title.Length>0?title.ToString():"Weiteres Fenster";
+    Msg name=title.Length>0?Msg.Plain(title.ToString()):Texte.Both(TextId.OtherWindow);
     try {
      RECT outer,visible;
-     if(!GetWindowRect(hwnd,out outer)||DwmGetWindowAttribute(hwnd,9,out visible,16)!=0)throw new Exception("Fensterkante konnte nicht gemessen werden.");
+     if(!GetWindowRect(hwnd,out outer)||DwmGetWindowAttribute(hwnd,9,out visible,16)!=0)throw Texte.Fail(TextId.EdgeNotMeasured);
      int width=visible.Right-visible.Left;
      int target=mainRect.Left+((mainRect.Right-mainRect.Left)-width)/2;
      var info=new MONITORINFO();info.Size=Marshal.SizeOf(typeof(MONITORINFO));
@@ -184,82 +185,82 @@ public static class VisibleAlignment {
      }
      int dx=target-visible.Left;
      if(dx!=0&&!SetWindowPos(hwnd,IntPtr.Zero,outer.Left+dx,outer.Top,0,0,0x0001|0x0004|0x0010))
-      throw new Exception(MoveError(Marshal.GetLastWin32Error(),"Fenster konnte nicht verschoben werden."));
+      throw new TextException(MoveError(Marshal.GetLastWin32Error(),TextId.WindowNotMoved));
      Thread.Sleep(200);
      DwmGetWindowAttribute(hwnd,9,out visible,16);
      int left=visible.Left-mainRect.Left,right=mainRect.Right-visible.Right;
-     lines.Add(name+": mittig über dem Hauptfenster (links "+left+" px, rechts "+right+" px)");
-    } catch(Exception ex) {lines.Add(name+": "+ex.Message);}
+     lines.Add(name+": "+Texte.Both(TextId.CenteredOverMain,left,right));
+    } catch(Exception ex) {lines.Add(name+": "+Texte.Of(ex));}
    }
   } finally {if(previous!=IntPtr.Zero)SetThreadDpiAwarenessContext(previous);}
   return lines;
  }
- public static List<string> AlignOthers(Entry e,int gap,string edges) {
-  var lines=new List<string>();
+ public static List<Msg> AlignOthers(Entry e,int gap,string edges) {
+  var lines=new List<Msg>();
   foreach(IntPtr hwnd in OtherWindows(e,FindMain(e))) {
    var title=new StringBuilder(256);
    GetWindowText(hwnd,title,title.Capacity);
-   string name=title.Length>0?title.ToString():"Weiteres Fenster";
+   Msg name=title.Length>0?Msg.Plain(title.ToString()):Texte.Both(TextId.OtherWindow);
    try {lines.Add(name+": "+AlignHandle(hwnd,gap,edges));}
-   catch(Exception ex) {lines.Add(name+": "+ex.Message);}
+   catch(Exception ex) {lines.Add(name+": "+Texte.Of(ex));}
   }
   return lines;
  }
  // Fensterposition direkt messen (physische Bildschirmpixel).
  public static Dictionary<string,object> CaptureWindow(Entry e) {
   IntPtr handle=FindMain(e);
-  if(handle==IntPtr.Zero)throw new Exception("Kein offenes Fenster gefunden. "+e.Name+" zuerst öffnen und an die gewünschte Stelle schieben.");
+  if(handle==IntPtr.Zero)throw Texte.Fail(TextId.NoWindowOpenAndMove,e.Name);
   IntPtr previous=SetThreadDpiAwarenessContext(new IntPtr(-4));
   try {
-   if(IsIconic(handle)||IsZoomed(handle))throw new Exception("Fenster ist minimiert oder maximiert. Bitte zuerst normal anzeigen.");
+   if(IsIconic(handle)||IsZoomed(handle))throw Texte.Fail(TextId.WindowMinMax);
    RECT r;
-   if(!GetWindowRect(handle,out r))throw new Exception("Fensterposition konnte nicht gelesen werden.");
+   if(!GetWindowRect(handle,out r))throw Texte.Fail(TextId.PositionNotRead);
    return new Dictionary<string,object>{{"Left",r.Left},{"Top",r.Top},{"Width",r.Right-r.Left},{"Height",r.Bottom-r.Top}};
   } finally {if(previous!=IntPtr.Zero)SetThreadDpiAwarenessContext(previous);}
  }
  // Fenster an die gespeicherte Position setzen; Programm bei Bedarf starten.
- public static string RestoreWindow(Entry e,Dictionary<string,object> pos) {
-  foreach(string k in new[]{"Left","Top","Width","Height"}) if(!pos.ContainsKey(k))throw new Exception("Gespeicherter Positionswert fehlt: "+k);
+ public static Msg RestoreWindow(Entry e,Dictionary<string,object> pos) {
+  foreach(string k in new[]{"Left","Top","Width","Height"}) if(!pos.ContainsKey(k))throw Texte.Fail(TextId.PositionValueMissing,k);
   int left=Convert.ToInt32(pos["Left"]),top=Convert.ToInt32(pos["Top"]),width=Convert.ToInt32(pos["Width"]),height=Convert.ToInt32(pos["Height"]);
-  if(width<=0||height<=0)throw new Exception("Gespeicherte Fenstergröße ist ungültig.");
+  if(width<=0||height<=0)throw Texte.Fail(TextId.SavedSizeInvalid);
   IntPtr handle=FindMain(e);
   bool started=false;
   if(handle==IntPtr.Zero) {
    // Eigene Programme ohne bekannte Programmdatei können nicht gestartet werden.
-   if(String.IsNullOrEmpty(e.Exe))throw new Exception("Kein offenes Fenster gefunden. "+e.Name+" bitte zuerst öffnen.");
+   if(String.IsNullOrEmpty(e.Exe))throw Texte.Fail(TextId.NoWindowOpenFirst,e.Name);
    // Geprüfter Start wie beim Wiederherstellen (ab 2.68): nur .exe, Pfad unmittelbar vorher geprüft
    Store.StartProgram(e);
    started=true;
    var timer=Stopwatch.StartNew();
    while(handle==IntPtr.Zero&&timer.ElapsedMilliseconds<30000){Thread.Sleep(500);handle=FindMain(e);}
-   if(handle==IntPtr.Zero)throw new Exception("Programm gestartet, aber nach 30 Sekunden kein Fenster gefunden.");
+   if(handle==IntPtr.Zero)throw Texte.Fail(TextId.StartedNoWindow);
    Thread.Sleep(1500);
   }
-  string result=null;
+  Msg result=null;
   // Nach einem Start mehrfach setzen, weil das Programm seine eigene Position nachladen kann.
   int rounds=started?4:1;
   for(int i=0;i<rounds;i++) {
    if(i>0){Thread.Sleep(1500);IntPtr current=FindMain(e);if(current!=IntPtr.Zero)handle=current;}
    result=Place(handle,left,top,width,height);
   }
-  return (started?"Gestartet; ":"")+result;
+  return started?Texte.Both(TextId.StartedPrefix)+result:result;
  }
- static string Place(IntPtr handle,int left,int top,int width,int height) {
+ static Msg Place(IntPtr handle,int left,int top,int width,int height) {
   IntPtr previous=SetThreadDpiAwarenessContext(new IntPtr(-4));
   try {
    if(IsIconic(handle)||IsZoomed(handle)){ShowWindow(handle,9);Thread.Sleep(300);}
    if(!SetWindowPos(handle,IntPtr.Zero,left,top,width,height,0x0004|0x0010))
-    throw new Exception(MoveError(Marshal.GetLastWin32Error(),"Fenster konnte nicht verschoben werden."));
+    throw new TextException(MoveError(Marshal.GetLastWin32Error(),TextId.WindowNotMoved));
    Thread.Sleep(300);
    RECT r;
-   if(!GetWindowRect(handle,out r))throw new Exception("Neue Fensterposition konnte nicht geprüft werden.");
+   if(!GetWindowRect(handle,out r))throw Texte.Fail(TextId.NewPositionNotChecked);
    if(Math.Abs(r.Left-left)>2||Math.Abs(r.Top-top)>2)
-    throw new Exception("Fenster steht nach dem Verschieben bei "+r.Left+", "+r.Top+" statt "+left+", "+top+".");
-   return "Position "+left+", "+top+" ("+(r.Right-r.Left)+" × "+(r.Bottom-r.Top)+")";
+    throw Texte.Fail(TextId.WindowWrongPosition,r.Left,r.Top,left,top);
+   return Texte.Both(TextId.PositionResult,left,top,r.Right-r.Left,r.Bottom-r.Top);
   } finally {if(previous!=IntPtr.Zero)SetThreadDpiAwarenessContext(previous);}
  }
  [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr hwnd,int attr,out RECT rect,int size);
- public static string Align(string processName,int gap,string edges) {
+ public static Msg Align(string processName,int gap,string edges) {
   IntPtr handle=IntPtr.Zero;
   foreach(var process in Process.GetProcessesByName(processName))using(process){
    if(process.MainWindowHandle!=IntPtr.Zero){handle=process.MainWindowHandle;break;}
@@ -301,31 +302,31 @@ public static class VisibleAlignment {
  // Aktuelle Abstände der sichtbaren Fensterkanten zum Arbeitsbereich (für "Messen" unter Kanten je Programm).
  public static Dictionary<string,int> MeasureGaps(Entry e) {
   IntPtr handle=FindMain(e);
-  if(handle==IntPtr.Zero)throw new Exception("Kein offenes Fenster gefunden. "+e.Name+" zuerst öffnen.");
+  if(handle==IntPtr.Zero)throw Texte.Fail(TextId.NoWindowOpen,e.Name);
   IntPtr previous=SetThreadDpiAwarenessContext(new IntPtr(-4));
   try {
-   if(IsIconic(handle)||IsZoomed(handle))throw new Exception(e.Name+" ist minimiert oder maximiert. Bitte zuerst normal anzeigen.");
+   if(IsIconic(handle)||IsZoomed(handle))throw Texte.Fail(TextId.NamedWindowMinMax,e.Name);
    var info=new MONITORINFO();info.Size=Marshal.SizeOf(typeof(MONITORINFO));
-   if(!GetMonitorInfo(MonitorFromWindow(handle,2),ref info))throw new Exception("Bildschirmfläche konnte nicht gelesen werden.");
+   if(!GetMonitorInfo(MonitorFromWindow(handle,2),ref info))throw Texte.Fail(TextId.WorkAreaNotRead);
    RECT visible;
-   if(DwmGetWindowAttribute(handle,9,out visible,16)!=0)throw new Exception("Sichtbare Fensterkante konnte nicht gemessen werden.");
+   if(DwmGetWindowAttribute(handle,9,out visible,16)!=0)throw Texte.Fail(TextId.VisibleEdgeNotMeasured);
    return new Dictionary<string,int>{{"top",visible.Top-info.Work.Top},{"bottom",info.Work.Bottom-visible.Bottom},{"left",visible.Left-info.Work.Left},{"right",info.Work.Right-visible.Right}};
   } finally {if(previous!=IntPtr.Zero)SetThreadDpiAwarenessContext(previous);}
  }
- public static string AlignHandle(IntPtr handle,int gap,string edgeText) {
+ public static Msg AlignHandle(IntPtr handle,int gap,string edgeText) {
   var gaps=new Dictionary<string,int>();
   var bounds=new Dictionary<string,int>();
   var edges=ParseEdges(edgeText,gap,gaps,bounds);
   int gapTop=gaps["top"],gapBottom=gaps["bottom"],gapLeft=gaps["left"],gapRight=gaps["right"];
-  if(handle==IntPtr.Zero)throw new Exception("Kein offenes Fenster gefunden. Programm zuerst oeffnen.");
+  if(handle==IntPtr.Zero)throw Texte.Fail(TextId.NoWindowProgramFirst);
   IntPtr previous=SetThreadDpiAwarenessContext(new IntPtr(-4));
-  if(previous==IntPtr.Zero)throw new Exception("DPI-Modus konnte nicht gesetzt werden.");
+  if(previous==IntPtr.Zero)throw Texte.Fail(TextId.DpiNotSet);
   try {
-   if(IsIconic(handle)||IsZoomed(handle))throw new Exception("Fenster zuerst aus der Minimierung/Maximierung wiederherstellen.");
+   if(IsIconic(handle)||IsZoomed(handle))throw Texte.Fail(TextId.RestoreFromMinMax);
    var info=new MONITORINFO();info.Size=Marshal.SizeOf(typeof(MONITORINFO));
-   if(!GetMonitorInfo(MonitorFromWindow(handle,2),ref info))throw new Exception("Bildschirmflaeche konnte nicht gelesen werden.");
+   if(!GetMonitorInfo(MonitorFromWindow(handle,2),ref info))throw Texte.Fail(TextId.WorkAreaNotRead);
    RECT outer,visible;
-   if(!GetWindowRect(handle,out outer)||DwmGetWindowAttribute(handle,9,out visible,16)!=0)throw new Exception("Sichtbare Fensterkante konnte nicht gemessen werden.");
+   if(!GetWindowRect(handle,out outer)||DwmGetWindowAttribute(handle,9,out visible,16)!=0)throw Texte.Fail(TextId.VisibleEdgeNotMeasured);
    // Bezugslinien: Rand des Arbeitsbereichs oder Kante eines Nachbarprogramms.
    int boundTop=bounds.ContainsKey("top")?bounds["top"]:info.Work.Top;
    int boundBottom=bounds.ContainsKey("bottom")?bounds["bottom"]:info.Work.Bottom;
@@ -338,7 +339,7 @@ public static class VisibleAlignment {
    int heightChange=0;
    if(resizeHeight) {
     int desiredVisibleHeight=boundBottom-boundTop-gapTop-gapBottom;
-    if(desiredVisibleHeight<=0)throw new Exception("Arbeitsbereich ist zu klein.");
+    if(desiredVisibleHeight<=0)throw Texte.Fail(TextId.WorkAreaTooSmall);
     heightChange=desiredVisibleHeight-(visible.Bottom-visible.Top);
     height+=heightChange;
     dy=boundTop+gapTop-visible.Top;
@@ -353,7 +354,7 @@ public static class VisibleAlignment {
    int widthChange=0;
    if(resizeWidth) {
     int desiredVisibleWidth=boundRight-boundLeft-gapLeft-gapRight;
-    if(desiredVisibleWidth<=0)throw new Exception("Arbeitsbereich ist zu klein.");
+    if(desiredVisibleWidth<=0)throw Texte.Fail(TextId.WorkAreaTooSmall);
     widthChange=desiredVisibleWidth-(visible.Right-visible.Left);
     width+=widthChange;
     dx=boundLeft+gapLeft-visible.Left;
@@ -365,43 +366,45 @@ public static class VisibleAlignment {
    }
    if(visible.Top+dy<info.Work.Top || visible.Bottom+dy+heightChange>info.Work.Bottom ||
       visible.Left+dx<info.Work.Left || visible.Right+dx+widthChange>info.Work.Right)
-    throw new Exception("Fenster passt mit diesem Abstand nicht in den Arbeitsbereich. Bitte zuerst die Breite verkleinern oder vollstaendig auf einen Bildschirm verschieben.");
+    throw Texte.Fail(TextId.WindowDoesNotFit);
    uint flags=0x0004|0x0010;
    if(!resizeHeight&&!resizeWidth)flags|=0x0001;
    if(!SetWindowPos(handle,IntPtr.Zero,outer.Left+dx,outer.Top+dy,width,height,flags))
-    throw new Exception(MoveError(Marshal.GetLastWin32Error(),"Fenster konnte nicht ausgerichtet werden."));
+    throw new TextException(MoveError(Marshal.GetLastWin32Error(),TextId.WindowNotAligned));
    Thread.Sleep(400);
-   if(DwmGetWindowAttribute(handle,9,out visible,16)!=0)throw new Exception("Neue Fensterkante konnte nicht geprueft werden.");
-   var results=new List<string>();
+   if(DwmGetWindowAttribute(handle,9,out visible,16)!=0)throw Texte.Fail(TextId.NewEdgeNotChecked);
+   var results=new List<Msg>();
    foreach(string edge in new[]{"top","bottom","left","right","hcenter","vcenter"}.Where(x=>edges.Contains(x))) {
-    int actual;string label;
+    int actual;Msg label;
     if(edge=="vcenter") {
      if(edges.Contains("top")||edges.Contains("bottom"))continue;
      int topGap=visible.Top-info.Work.Top,bottomGap=info.Work.Bottom-visible.Bottom;
-     if(Math.Abs(topGap-bottomGap)>2)throw new Exception("Mitte senkrecht: nach Verschieben oben "+topGap+" und unten "+bottomGap+" Pixel.");
-     results.Add("Mitte ↕: oben "+topGap+" px, unten "+bottomGap+" px");
+     if(Math.Abs(topGap-bottomGap)>2)throw Texte.Fail(TextId.VCenterFailed,topGap,bottomGap);
+     results.Add(Texte.Both(TextId.VCenterResult,topGap,bottomGap));
      continue;
     }
     if(edge=="hcenter") {
      if(edges.Contains("left")||edges.Contains("right"))continue;
      int leftGap=visible.Left-info.Work.Left,rightGap=info.Work.Right-visible.Right;
-     if(Math.Abs(leftGap-rightGap)>2)throw new Exception("Mitte: nach Verschieben links "+leftGap+" und rechts "+rightGap+" Pixel.");
-     results.Add("Mitte ↔: links "+leftGap+" px, rechts "+rightGap+" px");
+     if(Math.Abs(leftGap-rightGap)>2)throw Texte.Fail(TextId.HCenterFailed,leftGap,rightGap);
+     results.Add(Texte.Both(TextId.HCenterResult,leftGap,rightGap));
      continue;
     }
     switch(edge) {
-     case "top":actual=visible.Top-boundTop;label="Oben";break;
-     case "bottom":actual=boundBottom-visible.Bottom;label="Unten";break;
-     case "left":actual=visible.Left-boundLeft;label="Links";break;
-     case "right":actual=boundRight-visible.Right;label="Rechts";break;
+     case "top":actual=visible.Top-boundTop;label=Texte.Both(TextId.EdgeTop);break;
+     case "bottom":actual=boundBottom-visible.Bottom;label=Texte.Both(TextId.EdgeBottom);break;
+     case "left":actual=visible.Left-boundLeft;label=Texte.Both(TextId.EdgeLeft);break;
+     case "right":actual=boundRight-visible.Right;label=Texte.Both(TextId.EdgeRight);break;
      default:continue;
     }
-    if(Math.Abs(actual-gaps[edge])>1)throw new Exception(label+": nach Verschieben "+actual+" Pixel statt "+gaps[edge]+".");
+    if(Math.Abs(actual-gaps[edge])>1)throw Texte.Fail(TextId.EdgeFailed,label,actual,gaps[edge]);
     // Programme ohne eigene DPI-Unterstützung lassen sich bei Skalierung (z.B. 175 %) nur in Schritten
     // von mehr als 1 px setzen; dann den Zielwert dazuschreiben, damit die Abweichung erklärt ist.
-    results.Add(label+": "+actual+" px"+(actual!=gaps[edge]?" (Ziel "+gaps[edge]+", Windows-Rundung)":""));
+    Msg line=label+(": "+actual+" px");
+    if(actual!=gaps[edge])line=line+Texte.Both(TextId.EdgeRounding,gaps[edge]);
+    results.Add(line);
    }
-   return String.Join(", ",results.ToArray());
+   return Msg.Join(", ",results);
   } finally {SetThreadDpiAwarenessContext(previous);}
  }
 }

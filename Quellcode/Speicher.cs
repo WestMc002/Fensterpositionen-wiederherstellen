@@ -84,7 +84,7 @@ public static class Store {
   return path;
  }
  // Gibt eine Meldung für das Protokoll zurück, wenn Daten aus dem alten Ordner übernommen wurden, sonst null.
- public static string MigrateOldFolder() {
+ public static Msg MigrateOldFolder() {
   try {
    if(System.IO.File.Exists(Profiles)||!Directory.Exists(OldRoot))return null;
    string oldProfiles=Path.Combine(OldRoot,"Positionen.json");
@@ -95,9 +95,9 @@ public static class Store {
    if(Directory.Exists(oldBackups))copied+=CopyFolder(oldBackups,Path.Combine(Root,"Sicherungen"));
    // Positionen.json zuletzt kopieren: Sie zeigt an, dass die Übernahme abgeschlossen ist.
    if(System.IO.File.Exists(oldProfiles)){System.IO.File.Copy(oldProfiles,Profiles,false);copied++;}
-   return "Einstellungen aus "+Display(OldRoot)+" übernommen ("+copied+" Datei(en)). Der alte Ordner bleibt unverändert und kann gelöscht werden.";
+   return Texte.Both(TextId.LogOldSettingsTaken,Display(OldRoot),copied);
   } catch(Exception ex) {
-   return "Alte Einstellungen konnten nicht übernommen werden: "+ex.Message;
+   return Texte.Both(TextId.LogOldSettingsFailed,ex);
   }
  }
  static int CopyFolder(string source,string target) {
@@ -238,7 +238,7 @@ public static class Store {
  // eigenen Programmen ("_custom") gebildet und in Positionen.json geschrieben; vorher wird die Datei gesichert.
  // Ohne Positionen.json gilt Startwerte.json unverändert (mit oder ohne Programmliste).
  // Gibt eine Meldung für das Protokoll zurück, sonst null.
- public static string MigratePrograms() {
+ public static Msg MigratePrograms() {
   if(!System.IO.File.Exists(Profiles))return null;
   var raw=Read(Profiles);
   if(raw.ContainsKey(ProgramsKey))return null;
@@ -250,9 +250,7 @@ public static class Store {
   SetPrograms(raw,programs);
   raw.Remove(CustomKey);
   Write(Profiles,raw);
-  return "Programmliste in Positionen.json angelegt: "+programs.Count+" Programme ("+start+" aus Startwerte.json, "+custom+" selbst hinzugefügt)"+
-   (start==0?" – keine Programmliste in Startwerte.json gefunden; weitere Programme über „Programm hinzufügen“ oder „Einstellungen importieren“ aufnehmen":"")+
-   ". Sicherung der bisherigen Datei: "+Display(backup)+".";
+  return Texte.Both(TextId.LogProgramListCreated,programs.Count,start,custom,start==0?Texte.Both(TextId.LogProgramListNoStart):Msg.Plain(""),Display(backup));
  }
  // Export/Import (ab 2.52): die ganze Positionen.json – Programmliste, Positionen, Kanten, Anordnungen,
  // Navigation und Update-Einstellungen. "_export" enthält nur Angaben zur Datei und wird beim Import entfernt.
@@ -268,36 +266,36 @@ public static class Store {
  public const long ImportMaxBytes=8L*1024*1024;
  public const int ImportMaxPrograms=500,ImportMaxArrangements=100;
  // PC-bezogen, werden nie aus der Datei übernommen: Update-Schalter und letzte Prüfung ("_update"),
- // Navigation angeheftet ("_nav", Stecknadel).
- public static readonly string[] LocalKeys={"_update","_nav"};
+ // Navigation angeheftet ("_nav", Stecknadel), Sprache der Oberfläche ("_sprache", ab 2.77).
+ public static readonly string[] LocalKeys={"_update","_nav","_sprache"};
  // Liest eine exportierte Datei (auch eine Positionen.json oder Startwerte.json) und prüft sie.
  public static Dictionary<string,object> ReadSettings(string path) {
   // begrenzt lesen (ab 2.75, Globale Richtlinien „Begrenztes Lesen“): ein Öffnen, Grenze beim Lesen; geprüft und
   // übernommen wird genau dieser Text
   string text=SafeIo.ReadText(path,(int)ImportMaxBytes,Encoding.UTF8);
-  if(text==null)throw new Exception("Die Datei ist zu groß (höchstens "+(ImportMaxBytes/1024/1024)+" MB).");
+  if(text==null)throw Texte.Fail(TextId.ImportTooLarge,ImportMaxBytes/1024/1024);
   Dictionary<string,object> data;
   try {data=Json().Deserialize<Dictionary<string,object>>(text);}
-  catch(Exception ex) {throw new Exception("Die Datei ist keine gültige JSON-Datei. "+ex.Message);}
-  if(data==null)throw new Exception("Die Datei ist leer.");
+  catch(Exception ex) {throw new TextException(Texte.Both(TextId.ImportNoJson)+" "+ex.Message);}
+  if(data==null)throw Texte.Fail(TextId.ImportEmpty);
   data.Remove(ExportKey);
   bool known=data.ContainsKey(ProgramsKey)||data.ContainsKey(CustomKey)||data.ContainsKey(ArrangementsKey)||data.Values.Any(x=>x is Dictionary<string,object>);
-  if(!known)throw new Exception("Die Datei enthält keine Einstellungen von "+AppInfo.Product+".");
+  if(!known)throw Texte.Fail(TextId.ImportUnknown,AppInfo.Product);
   foreach(string key in new[]{ProgramsKey,CustomKey}) {
    var items=data.ContainsKey(key)?data[key] as System.Collections.ICollection:null;
-   if(items!=null&&items.Count>ImportMaxPrograms)throw new Exception("Die Datei enthält zu viele Programme ("+items.Count+", höchstens "+ImportMaxPrograms+").");
+   if(items!=null&&items.Count>ImportMaxPrograms)throw Texte.Fail(TextId.ImportTooManyPrograms,items.Count,ImportMaxPrograms);
    // Jede Programm-Id nur einmal (ab 2.68): Vorschau und Freigabe gelten sonst womöglich für einen anderen Datensatz.
    var ids=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
    if(items!=null&&!(data[key] is string))
     foreach(object item in items) {
      var record=item as Dictionary<string,object>;
      string id=record!=null?Field(record,"Id"):null;
-     if(!String.IsNullOrEmpty(id)&&!ids.Add(id))throw new Exception("Die Datei enthält die Programm-Id „"+id+"“ mehrfach.");
+     if(!String.IsNullOrEmpty(id)&&!ids.Add(id))throw Texte.Fail(TextId.ImportDuplicateId,id);
     }
   }
-  if(data.ContainsKey(ArrangementsKey)&&!(data[ArrangementsKey] is Dictionary<string,object>))throw new Exception("Die Anordnungen in der Datei sind ungültig.");
+  if(data.ContainsKey(ArrangementsKey)&&!(data[ArrangementsKey] is Dictionary<string,object>))throw Texte.Fail(TextId.ImportArrangementsInvalid);
   int arrangements=Arrangements(data).Count;
-  if(arrangements>ImportMaxArrangements)throw new Exception("Die Datei enthält zu viele Anordnungen ("+arrangements+", höchstens "+ImportMaxArrangements+").");
+  if(arrangements>ImportMaxArrangements)throw Texte.Fail(TextId.ImportTooManyArrangements,arrangements,ImportMaxArrangements);
   return data;
  }
  // Liste der Programme, die die Datei mitbringt (ab 2.52 "_programme", bis 2.51 "_custom").
@@ -350,9 +348,9 @@ public static class Store {
  }
  static List<string> Specials(Entry e) {
   var specials=new List<string>();
-  if(e.RestartService!=null)specials.Add("Dienst „"+e.RestartService+"“ neu starten");
-  if(e.EndTask!=null)specials.Add("geplante Aufgabe „"+e.EndTask+"“ beenden");
-  if(e.ForceKill)specials.Add("ohne Rückfrage beenden");
+  if(e.RestartService!=null)specials.Add(Texte.Get(TextId.SpecialRestartService,e.RestartService));
+  if(e.EndTask!=null)specials.Add(Texte.Get(TextId.SpecialEndTask,e.EndTask));
+  if(e.ForceKill)specials.Add(Texte.Get(TextId.SpecialForceKill));
   return specials;
  }
  public static List<ImportItem> AnalyzeImport(Dictionary<string,object> data) {
@@ -362,7 +360,7 @@ public static class Store {
    var e=pair.Value;
    var item=new ImportItem{Id=e.Id,Key=ApprovalKey(pair.Key),Name=e.Name,Group=e.Group};
    item.Start=String.IsNullOrEmpty(e.Exe)?"":CompactPath(e.Exe)+(String.IsNullOrEmpty(e.Args)?"":" "+e.Args);
-   item.Target=e.WindowOnly?"":e.Registry?"Registry HKCU\\"+e.RegistryPath+" – Werte: "+String.Join(", ",e.Keys):"Datei "+CompactPath(e.File)+" – Felder: "+String.Join(", ",e.Keys);
+   item.Target=e.WindowOnly?"":e.Registry?Texte.Get(TextId.TargetRegistry,e.RegistryPath,String.Join(", ",e.Keys)):Texte.Get(TextId.TargetFile,CompactPath(e.File),String.Join(", ",e.Keys));
    var specials=Specials(e);
    item.Special=specials.Count>0?String.Join(", ",specials):null;
    item.Indirect=IndirectProgram(e);
@@ -370,7 +368,8 @@ public static class Store {
    Dictionary<string,object> mine;
    item.Local=local.TryGetValue(e.Id,out mine);
    item.Known=!HasActions(e)||(item.Local&&SameActions(ProgramFromRecord(mine),e));
-   item.Blocked=WriteTargetProblem(e)??ProgramFileProblem(e);
+   Msg blocked=WriteTargetProblem(e)??ProgramFileProblem(e);
+   item.Blocked=blocked==null?null:blocked.Ui;
    result.Add(item);
   }
   return result;
@@ -422,31 +421,31 @@ public static class Store {
  //   Windows NT\CurrentVersion (z.B. Winlogon) und Command Processor (AutoRun).
  static readonly string[] BlockedRegistry={@"Software\Classes",@"Software\Policies",@"Software\Wow6432Node",@"Software\Microsoft\Windows\CurrentVersion",
   @"Software\Microsoft\Windows NT\CurrentVersion",@"Software\Microsoft\Command Processor"};
- public static string WriteTargetProblem(Entry e) {
+ public static Msg WriteTargetProblem(Entry e) {
   if(e.WindowOnly)return null;
   if(e.Registry) {
    // "_Registrytypen" ist im Profil für die Wertearten reserviert und darf kein Registry-Wert in Keys sein
    if(e.Keys!=null&&e.Keys.Any(k=>String.Equals(k,RegistryTypesKey,StringComparison.OrdinalIgnoreCase)))
-    return "Registry-Wert „"+RegistryTypesKey+"“ ist reserviert";
+    return Texte.Both(TextId.RegValueReserved,RegistryTypesKey);
    string key=e.RegistryPath??"";
    if(key.StartsWith("\\")||key.EndsWith("\\")||key.Contains("\\\\")||!key.StartsWith(@"Software\",StringComparison.OrdinalIgnoreCase)||key.Split('\\').Any(x=>x.Trim()=="."||x.Trim()==".."))
-    return "Registry-Schlüssel außerhalb von HKCU\\Software";
+    return Texte.Both(TextId.RegOutsideSoftware);
    foreach(string blocked in BlockedRegistry)
-    if(key.Equals(blocked,StringComparison.OrdinalIgnoreCase)||key.StartsWith(blocked+"\\",StringComparison.OrdinalIgnoreCase))return "Registry-Schlüssel HKCU\\"+blocked+" ist nicht zugelassen";
+    if(key.Equals(blocked,StringComparison.OrdinalIgnoreCase)||key.StartsWith(blocked+"\\",StringComparison.OrdinalIgnoreCase))return Texte.Both(TextId.RegKeyBlocked,blocked);
    return null;
   }
   string path;
-  try {path=Path.GetFullPath(e.File);} catch {return "Ungültiger Pfad der Positionsdatei";}
-  if(IsNetworkPath(path))return "Positionsdatei im Netzwerk";
-  if(!path.EndsWith(".json",StringComparison.OrdinalIgnoreCase))return "Positionsdatei ist keine .json-Datei";
+  try {path=Path.GetFullPath(e.File);} catch {return Texte.Both(TextId.PosFileInvalidPath);}
+  if(IsNetworkPath(path))return Texte.Both(TextId.PosFileNetwork);
+  if(!path.EndsWith(".json",StringComparison.OrdinalIgnoreCase))return Texte.Both(TextId.PosFileNotJson);
   string root=null;
   foreach(var folder in new[]{Environment.SpecialFolder.LocalApplicationData,Environment.SpecialFolder.ApplicationData}) {
    string r=Environment.GetFolderPath(folder).TrimEnd('\\');
    if(r.Length>0&&path.StartsWith(r+"\\",StringComparison.OrdinalIgnoreCase))root=r;
   }
-  if(root==null)return "Positionsdatei außerhalb von %LOCALAPPDATA% bzw. %APPDATA%";
-  if(path.StartsWith(Root.TrimEnd('\\')+"\\",StringComparison.OrdinalIgnoreCase))return "Positionsdatei im Einstellungsordner von "+AppInfo.Product;
-  if(HasReparsePoint(path,root))return "Positionsdatei hinter einer Verknüpfung (Reparse Point)";
+  if(root==null)return Texte.Both(TextId.PosFileOutside);
+  if(path.StartsWith(Root.TrimEnd('\\')+"\\",StringComparison.OrdinalIgnoreCase))return Texte.Both(TextId.PosFileOwnFolder,AppInfo.Product);
+  if(HasReparsePoint(path,root))return Texte.Both(TextId.PosFileBehindLink);
   return null;
  }
  // Programm starten (ab 2.68, gemeinsam für Wiederherstellen und Fensterprogramme): Pfad unmittelbar vorher auflösen
@@ -454,10 +453,10 @@ public static class Store {
  // "AllowNetwork", z.B. nach Freigabe beim Import). Gestartet wird die EXE direkt (ohne Shell); nur wenn Windows dafür
  // Administratorrechte verlangt (z.B. Task-Manager), über die Shell mit demselben geprüften .exe-Pfad.
  public static void StartProgram(Entry e) {
-  string problem=ProgramPathProblem(e);
-  if(problem!=null)throw new Exception(problem+" – nicht gestartet."+(problem.StartsWith("Programmdatei liegt")?" Freigabe im Eintrag: \"AllowNetwork\": true.":""));
+  Msg problem=ProgramPathProblem(e);
+  if(problem!=null)throw new TextException(problem+Texte.Both(TextId.NotStartedSuffix)+(Texte.IsAny(TextId.ExeInNetwork,problem.Ui)||Texte.IsAny(TextId.ExeBehindLink,problem.Ui)?Texte.Both(TextId.AllowNetworkHint):Msg.Plain("")));
   string exe=Path.GetFullPath(e.Exe);
-  if(!System.IO.File.Exists(exe))throw new FileNotFoundException("Programmdatei fehlt: "+e.Exe);
+  if(!System.IO.File.Exists(exe))throw Texte.Fail(TextId.ErrExeMissing,e.Exe);
   var info=new ProcessStartInfo(exe,e.Args??""){WorkingDirectory=Path.GetDirectoryName(exe),UseShellExecute=false};
   try {using(Process.Start(info)){}}
   catch(System.ComponentModel.Win32Exception ex) {
@@ -469,14 +468,14 @@ public static class Store {
  // Pfadprüfung der Programmdatei (ab 2.68) vor jedem Dateisystemzugriff auf sie: zuerst ohne Zugriff (Text und
  // Laufwerkstyp) Netzwerkpfade erkennen, erst danach lokal nach Reparse Points suchen (von der Wurzel abwärts, an
  // einem Reparse Point wird nicht weiter abgefragt). Mit "AllowNetwork" entfallen Netzwerk- und Reparse-Prüfung.
- public static string ProgramPathProblem(Entry e) {
-  if(String.IsNullOrEmpty(e.Exe))return "Keine Programmdatei eingetragen";
+ public static Msg ProgramPathProblem(Entry e) {
+  if(String.IsNullOrEmpty(e.Exe))return Texte.Both(TextId.ExeMissingEntry);
   string exe;
-  try {exe=Path.GetFullPath(e.Exe);} catch {return "Ungültiger Pfad der Programmdatei";}
-  if(!exe.EndsWith(".exe",StringComparison.OrdinalIgnoreCase))return "Programmdatei ist keine .exe-Datei";
+  try {exe=Path.GetFullPath(e.Exe);} catch {return Texte.Both(TextId.ExeInvalidPath);}
+  if(!exe.EndsWith(".exe",StringComparison.OrdinalIgnoreCase))return Texte.Both(TextId.ExeNotExe);
   if(e.AllowNetwork)return null;
-  if(IsNetworkPath(exe))return "Programmdatei liegt im Netzwerk oder auf einem Laufwerk unbekannter Art";
-  if(HasReparsePoint(exe,Path.GetPathRoot(exe)))return "Programmdatei liegt hinter einer Verknüpfung (Reparse Point)";
+  if(IsNetworkPath(exe))return Texte.Both(TextId.ExeInNetwork);
+  if(HasReparsePoint(exe,Path.GetPathRoot(exe)))return Texte.Both(TextId.ExeBehindLink);
   return null;
  }
  // Programmdatei vorhanden? Abgefragt wird nur nach bestandener Pfadprüfung, sonst false ohne Zugriff.
@@ -487,9 +486,9 @@ public static class Store {
  public static string ExplorerExe{get{return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows),"explorer.exe");}}
  public static string SystemExe(string name){return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System),name);}
  // Programmdatei: nur .exe (keine Verknüpfung, kein Skript), sonst würde der Start etwas anderes ausführen.
- public static string ProgramFileProblem(Entry e) {
+ public static Msg ProgramFileProblem(Entry e) {
   if(String.IsNullOrEmpty(e.Exe))return null;
-  return e.Exe.TrimEnd().EndsWith(".exe",StringComparison.OrdinalIgnoreCase)?null:"Programmdatei ist keine .exe-Datei";
+  return e.Exe.TrimEnd().EndsWith(".exe",StringComparison.OrdinalIgnoreCase)?null:Texte.Both(TextId.ExeNotExe);
  }
  // Indirektes Ziel: Programmdatei oder Positionsdatei hinter einem Reparse Point (z.B. App-Ausführungsalias,
  // Junction, symbolischer Link). Wohin Windows dann tatsächlich geht, lässt sich vorab nicht sicher sagen; solche
@@ -632,7 +631,7 @@ public static class Store {
   string temp=Profiles+".import-"+Guid.NewGuid().ToString("N")+".tmp",backup=null;
   try {
    System.IO.File.WriteAllText(temp,Json().Serialize(data),new UTF8Encoding(false));
-   if(Read(temp)==null)throw new Exception("Die Hilfsdatei ist nicht lesbar.");
+   if(Read(temp)==null)throw Texte.Fail(TextId.ErrTempUnreadable);
    if(System.IO.File.Exists(Profiles))backup=BackupFile(Profiles,"vor-Import");
    if(System.IO.File.Exists(Profiles))System.IO.File.Replace(temp,Profiles,null);
    else System.IO.File.Move(temp,Profiles);
@@ -651,7 +650,7 @@ public static class Store {
  public const int ReadMaxBytes=16*1024*1024;
  public static Dictionary<string,object> Read(string path) {
   string text=SafeIo.ReadText(path,ReadMaxBytes,Encoding.UTF8);
-  if(text==null)throw new InvalidDataException("Die Datei ist zu groß (höchstens 16 MB): "+path);
+  if(text==null)throw Texte.Fail(TextId.ErrFileTooLarge,path);
   return Json().Deserialize<Dictionary<string,object>>(text);
  }
  public static void Write(string path, object value) {
@@ -773,12 +772,12 @@ public static class Store {
  // Automatischer Zugriff (Globale Richtlinien 25.11.2026, „Automatische Dateizugriffe“): Startwerte.json wird nur
  // gelesen, wenn der Programmordner lokal ist und über keine Umleitung führt (SafeToTouch); sonst leere Startwerte und
  // ein Hinweis im Protokoll (StartNote).
- public static string StartNote;
+ public static Msg StartNote;
  static Dictionary<string,object> LoadStart() {
   string folder=AppDomain.CurrentDomain.BaseDirectory;
   bool missing;
   if(StartOverride==null&&!SafeToTouch(folder,out missing)) {
-   StartNote="Startwerte.json nicht gelesen: Der Programmordner liegt im Netzwerk, in OneDrive oder hinter einer Verknüpfung (Reparse Point).";
+   StartNote=Texte.Both(TextId.LogStartValuesNotRead);
    return new Dictionary<string,object>();
   }
   string start=StartOverride??Path.Combine(folder,"Resources","Startwerte.json");
@@ -846,7 +845,7 @@ public static class Store {
  static string InFolder(string dir,string name) {
   string folder=Path.GetFullPath(dir).TrimEnd('\\')+"\\";
   string full=Path.GetFullPath(Path.Combine(folder,name));
-  if(!full.StartsWith(folder,StringComparison.OrdinalIgnoreCase)||full.IndexOf('\\',folder.Length)>=0)throw new Exception("Ungültiger Name der Sicherungsdatei.");
+  if(!full.StartsWith(folder,StringComparison.OrdinalIgnoreCase)||full.IndexOf('\\',folder.Length)>=0)throw Texte.Fail(TextId.ErrBackupName);
   return full;
  }
  public static Dictionary<string,object> Capture(Entry e) {
@@ -854,17 +853,17 @@ public static class Store {
   // Positionsdatei bzw. Registry-Schlüssel nur lesen, wenn er ein zugelassenes Ziel ist (Datei: kein Netzwerk, kein
   // Reparse Point; Registry: HKCU\Software ohne gesperrte Bereiche; ab 2.68). Gelesen werden nur die Werte aus Keys.
   if(!e.WindowOnly) {
-   string problem=WriteTargetProblem(e);
-   if(problem!=null)throw new Exception(problem+" – nicht gelesen.");
+   Msg problem=WriteTargetProblem(e);
+   if(problem!=null)throw new TextException(problem+Texte.Both(TextId.NotReadSuffix));
   }
   if(e.Registry) {
    // Werteart und Rohwert (ab 2.68): ohne Expansion gelesen, Werteart je Wert in "_Registrytypen"
    var types=new Dictionary<string,object>();
    using(var key=Registry.CurrentUser.OpenSubKey(e.RegistryPath)) {
-    if(key==null) throw new Exception("Registry-Schluessel fehlt.");
+    if(key==null) throw Texte.Fail(TextId.ErrRegKeyMissing);
     foreach(string name in e.Keys) {
      object value=key.GetValue(name,null,RegistryValueOptions.DoNotExpandEnvironmentNames);
-     if(value==null) throw new Exception("Registry-Wert fehlt: "+name);
+     if(value==null) throw Texte.Fail(TextId.ErrRegValueMissing,name);
      var kind=key.GetValueKind(name);
      result[name]=RegistryToJson(name,value,kind);
      types[name]=kind.ToString();
@@ -874,7 +873,7 @@ public static class Store {
   } else {
    var data=Read(e.File);
    foreach(string key in e.Keys) {
-    if(!data.ContainsKey(key)) throw new Exception("Positionsfeld fehlt: "+key);
+    if(!data.ContainsKey(key)) throw Texte.Fail(TextId.ErrPosFieldMissing,key);
     result[key]=data[key];
    }
   }
@@ -896,17 +895,17 @@ public static class Store {
    case RegistryValueKind.String:
    case RegistryValueKind.ExpandString: return (string)value;
    case RegistryValueKind.MultiString: return new List<object>((string[])value);
-   default: throw new Exception("Registry-Wert „"+name+"“ hat eine nicht unterstützte Werteart ("+kind+").");
+   default: throw Texte.Fail(TextId.ErrRegKindUnsupported,name,kind);
   }
  }
  static object RegistryFromJson(object stored,RegistryValueKind kind) {
   var inv=System.Globalization.CultureInfo.InvariantCulture;
   if(kind==RegistryValueKind.MultiString) {
    var list=stored as System.Collections.IEnumerable;
-   if(list==null||stored is string)throw new Exception("Liste erwartet.");
+   if(list==null||stored is string)throw Texte.Fail(TextId.ErrListExpected);
    var result=new List<string>();
    foreach(object item in list) {
-    if(!(item is string))throw new Exception("Liste mit Text erwartet.");
+    if(!(item is string))throw Texte.Fail(TextId.ErrTextListExpected);
     result.Add((string)item);
    }
    return result.ToArray();
@@ -924,19 +923,19 @@ public static class Store {
    if(kind==RegistryValueKind.DWord)return checked((int)Convert.ToInt64(stored,inv));
    return Convert.ToInt64(stored,inv);
   }
-  throw new Exception("Wert passt nicht zur Werteart "+kind+".");
+  throw Texte.Fail(TextId.ErrValueKindMismatch,kind);
  }
  public static void Restore(Entry e,Dictionary<string,object> positions) {
-  foreach(string k in e.Keys) if(!positions.ContainsKey(k)) throw new Exception("Gespeicherter Positionswert fehlt: "+k);
+  foreach(string k in e.Keys) if(!positions.ContainsKey(k)) throw Texte.Fail(TextId.PositionValueMissing,k);
   // Schreibziel vor jedem Schreiben prüfen (ab 2.68, siehe WriteTargetProblem)
-  string problem=WriteTargetProblem(e);
-  if(problem!=null)throw new Exception(problem+" – nicht geschrieben.");
+  Msg problem=WriteTargetProblem(e);
+  if(problem!=null)throw new TextException(problem+Texte.Both(TextId.NotWrittenSuffix));
   if(e.Registry) {
    var current=Capture(e);
    string backup=InFolder(Path.Combine(Root,"Sicherungen"),DateTime.Now.ToString("yyyyMMdd-HHmmss-fff")+"-"+SafeName(e.Id)+"-"+Guid.NewGuid().ToString("N").Substring(0,6)+".json");
    Write(backup,current);
    using(var key=Registry.CurrentUser.OpenSubKey(e.RegistryPath,true)) {
-    if(key==null) throw new Exception("Registry-Schluessel fehlt.");
+    if(key==null) throw Texte.Fail(TextId.ErrRegKeyMissing);
     // Werteart wie vorhanden: Binärwerte stehen als Base64 in Positionen.json (z.B. DU Meter), Zahlen als Text,
     // Zeichenfolgenlisten als Liste. Ab 2.68 alles oder nichts: erst alle Werte prüfen und umwandeln (Werteart muss
     // zur gespeicherten passen, nicht unterstützte Arten werden abgelehnt), dann schreiben; scheitert ein
@@ -946,18 +945,18 @@ public static class Store {
     var original=new List<Tuple<string,object,RegistryValueKind>>();
     foreach(string name in e.Keys) {
      object old=key.GetValue(name,null,RegistryValueOptions.DoNotExpandEnvironmentNames);
-     if(old==null) throw new Exception("Registry-Wert fehlt: "+name);
+     if(old==null) throw Texte.Fail(TextId.ErrRegValueMissing,name);
      var kind=key.GetValueKind(name);
-     if(!SupportedKind(kind))throw new Exception("Registry-Wert „"+name+"“ hat eine nicht unterstützte Werteart ("+kind+") – nichts geändert.");
+     if(!SupportedKind(kind))throw Texte.Fail(TextId.ErrRegKindUnsupportedNothing,name,kind);
      if(types!=null&&types.ContainsKey(name)) {
       string saved=Convert.ToString(types[name],System.Globalization.CultureInfo.InvariantCulture);
       if(!String.Equals(saved,kind.ToString(),StringComparison.Ordinal))
-       throw new Exception("Die Werteart von „"+name+"“ hat sich geändert (gespeichert "+saved+", jetzt "+kind+") – nichts geändert. Bitte die Position neu speichern.");
+       throw Texte.Fail(TextId.ErrRegKindChanged,name,saved,kind);
      } else if(kind==RegistryValueKind.ExpandString||kind==RegistryValueKind.MultiString)
-      throw new Exception("Für „"+name+"“ fehlt die gespeicherte Werteart – nichts geändert. Bitte die Position neu speichern.");
+      throw Texte.Fail(TextId.ErrRegKindMissing,name);
      object value;
      try {value=RegistryFromJson(positions[name],kind);}
-     catch(Exception ex) {throw new Exception("Gespeicherter Wert „"+name+"“ ist ungültig – nichts geändert. "+ex.Message,ex);}
+     catch(Exception ex) {throw new TextException(Texte.Both(TextId.ErrSavedValueInvalid,name,ex),ex);}
      planned.Add(Tuple.Create(name,value,kind));
      original.Add(Tuple.Create(name,old,kind));
     }
@@ -971,13 +970,13 @@ public static class Store {
       try {key.SetValue(original[i].Item1,original[i].Item2,original[i].Item3);}
       catch(Exception undo) {failed.Add(original[i].Item1+": "+undo.Message);}
      }
-     if(failed.Count>0)throw new Exception("Registry-Werte nur teilweise geschrieben und nicht vollständig zurückgesetzt ("+String.Join("; ",failed.ToArray())+"). Sicherung der vorherigen Werte: "+Display(backup)+". Ursache: "+ex.Message,ex);
-     throw new Exception("Registry-Werte konnten nicht geschrieben werden; die vorherigen Werte wurden zurückgesetzt. "+ex.Message,ex);
+     if(failed.Count>0)throw new TextException(Texte.Both(TextId.ErrRegPartlyWritten,String.Join("; ",failed.ToArray()),Display(backup),ex),ex);
+     throw new TextException(Texte.Both(TextId.ErrRegNotWritten,ex),ex);
     }
    }
   } else {
    var data=Read(e.File);
-   foreach(string k in e.Keys) if(!data.ContainsKey(k)) throw new Exception("Positionsfeld fehlt: "+k);
+   foreach(string k in e.Keys) if(!data.ContainsKey(k)) throw Texte.Fail(TextId.ErrPosFieldMissing,k);
    BackupFile(e.File,e.Id);
    foreach(string k in e.Keys) data[k]=positions[k];
    Write(e.File,data);

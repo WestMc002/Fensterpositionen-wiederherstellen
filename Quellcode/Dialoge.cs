@@ -22,7 +22,7 @@ using System.Drawing.Drawing2D;
 namespace Fensterpositionen {
 public class AboutForm:FixedSizeForm {
  public AboutForm(Bitmap logo,Icon icon,EventHandler openBackups,UpdateHooks updates) {
-  Text="Info über "+AppInfo.Product;
+  Text=Texte.Get(TextId.AboutTitle,AppInfo.Product);
   // Normaler Rahmen wie die Hauptfenster (Icon mit gleichem Abstand), Größe fest: siehe FixedSizeForm.
   StartPosition=FormStartPosition.CenterParent;AutoScaleMode=AutoScaleMode.None;
   Font=Ui.UiFont;BackColor=Ui.Bg;ForeColor=Ui.TextColor;Icon=icon;
@@ -33,14 +33,14 @@ public class AboutForm:FixedSizeForm {
   }
   Controls.Add(new Label{Text="Fensterpositionen wiederherstellen",Font=Ui.HeadingFont,ForeColor=Ui.TextColor,BackColor=Ui.Bg,TextAlign=ContentAlignment.MiddleCenter,Bounds=new Rectangle(0,y,w,Ui.Px(34))});
   y+=Ui.Px(34);
-  Controls.Add(new Label{Text="Version "+AppInfo.Version,Font=Ui.SmallFont,ForeColor=Ui.Accent,BackColor=Ui.Bg,TextAlign=ContentAlignment.MiddleCenter,Bounds=new Rectangle(0,y,w,Ui.Px(24))});
+  Controls.Add(new Label{Text=Texte.Get(TextId.VersionLabel,AppInfo.Version),Font=Ui.SmallFont,ForeColor=Ui.Accent,BackColor=Ui.Bg,TextAlign=ContentAlignment.MiddleCenter,Bounds=new Rectangle(0,y,w,Ui.Px(24))});
   y+=Ui.Px(36);
   string built="";int year=DateTime.Now.Year;
-  try{DateTime stamp=System.IO.File.GetLastWriteTime(Application.ExecutablePath);built=stamp.ToString("dd.MM.yyyy");year=stamp.Year;}catch{}
+  try{DateTime stamp=System.IO.File.GetLastWriteTime(Application.ExecutablePath);built=Texte.Date(stamp);year=stamp.Year;}catch{}
   string root=Store.Root;
   string local=Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
   if(root.StartsWith(local,StringComparison.OrdinalIgnoreCase))root="%LOCALAPPDATA%"+root.Substring(local.Length);
-  var lines=new[]{new[]{"Entwickler","Günther Schoder"},new[]{"Erstellt",built},new[]{"Farbschema",(Ui.Dark?"dunkel":"hell")+" (folgt Windows)"},new[]{"Positionen",root}};
+  var lines=new[]{new[]{Texte.Get(TextId.Developer),"Günther Schoder"},new[]{Texte.Get(TextId.BuildDate),built},new[]{Texte.Get(TextId.ColorScheme),Texte.Get(Ui.Dark?TextId.DarkFollowsWindows:TextId.LightFollowsWindows)},new[]{Texte.Get(TextId.PositionsFolder),root}};
   // Updates: "Updates" (49), "Automatisch prüfen" (32) und ggf. "Automatisch aktualisieren" (32).
   int lineH=Ui.Px(26),updateH=updates!=null?Ui.Px(49)+Ui.Px(32)+(updates.AutoInstall!=null?Ui.Px(32):0):0,cardH=lines.Length*lineH+Ui.Px(24)+updateH;
   var card=new Card{Bounds=new Rectangle(pad,y,w-2*pad,cardH),Padding=new Padding(0)};
@@ -51,18 +51,18 @@ public class AboutForm:FixedSizeForm {
   if(updates!=null)AddUpdateRows(card,Ui.Px(12)+lines.Length*lineH,updates);
   Controls.Add(card);
   y+=cardH+Ui.Px(18);
-  string guide=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"Anleitung.txt");
-  var guideButton=new ModernButton("Anleitung",ButtonKind.Secondary,"\uE8A5");
+  string guide=Texte.ManualPath; // Anleitung.txt bzw. Manual.txt in der eingestellten Sprache
+  var guideButton=new ModernButton(Texte.Get(TextId.Manual),ButtonKind.Secondary,"\uE8A5");
   guideButton.Enabled=System.IO.File.Exists(guide);
   guideButton.Click+=(s,e)=>{try{Process.Start(guide);}catch(Exception ex){MessageBox.Show(this,ex.Message);}};
-  var backupButton=new ModernButton("Sicherungen",ButtonKind.Secondary,"\uE838");
+  var backupButton=new ModernButton(Texte.Get(TextId.Backups),ButtonKind.Secondary,"\uE838");
   backupButton.Click+=openBackups;
-  var traceButton=new ModernButton("Protokolle",ButtonKind.Secondary,"\uE81C");
+  var traceButton=new ModernButton(Texte.Get(TextId.Logs),ButtonKind.Secondary,"\uE81C");
   traceButton.Click+=(s,e)=>{
    try{Directory.CreateDirectory(TraceLog.Folder);Process.Start(Store.ExplorerExe,"\""+TraceLog.Folder+"\"");}
    catch(Exception ex){MessageBox.Show(this,ex.Message);}
   };
-  var closeButton=new ModernButton("Schließen",ButtonKind.Primary,null);
+  var closeButton=new ModernButton(Texte.Get(TextId.Close),ButtonKind.Primary,null);
   closeButton.DialogResult=DialogResult.OK;
   var buttons=new[]{guideButton,backupButton,traceButton,closeButton};
   int total=0;foreach(var b in buttons)total+=b.Width;total+=Ui.Px(8)*(buttons.Length-1);
@@ -98,17 +98,17 @@ public class AboutForm:FixedSizeForm {
   if(detailFont==null)detailFont=new Font("Segoe UI",8.75f);
   if(smallGlyphFont==null&&Ui.IconFont!=null)smallGlyphFont=new Font(Ui.IconFont.FontFamily,10f);
   updateTips=new ModernToolTip();
-  card.Controls.Add(new Label{Text="Updates",Font=Ui.SmallFont,ForeColor=Ui.Muted,BackColor=Ui.Surface,TextAlign=ContentAlignment.MiddleLeft,Bounds=new Rectangle(Ui.Px(16),uy+Ui.Px(2),Ui.Px(96),Ui.Px(22))});
+  card.Controls.Add(new Label{Text=Texte.Get(TextId.Updates),Font=Ui.SmallFont,ForeColor=Ui.Muted,BackColor=Ui.Surface,TextAlign=ContentAlignment.MiddleLeft,Bounds=new Rectangle(Ui.Px(16),uy+Ui.Px(2),Ui.Px(96),Ui.Px(22))});
   statusGlyph=new GlyphView{BackColor=Ui.Surface,Bounds=new Rectangle(X0,uy+Ui.Px(2),Ui.Px(20),Ui.Px(22))};
   statusText=new Label{Font=titleFont,ForeColor=Ui.TextColor,BackColor=Ui.Surface,AutoEllipsis=true,UseMnemonic=false,TextAlign=ContentAlignment.MiddleLeft};
   statusDetail=new Label{Font=detailFont,ForeColor=Ui.Muted,BackColor=Ui.Surface,AutoEllipsis=true,UseMnemonic=false,TextAlign=ContentAlignment.TopLeft};
-  moreLink=new Label{Text="Details",Font=detailFont,ForeColor=Ui.Accent,BackColor=Ui.Surface,UseMnemonic=false,TextAlign=ContentAlignment.TopLeft,Cursor=Cursors.Hand,Visible=false};
+  moreLink=new Label{Text=Texte.Get(TextId.Details),Font=detailFont,ForeColor=Ui.Accent,BackColor=Ui.Surface,UseMnemonic=false,TextAlign=ContentAlignment.TopLeft,Cursor=Cursors.Hand,Visible=false};
   moreLink.Click+=(s,e)=>SetDetailsOpen(!moreOpen);
   // Aufgeklapptes Feld mit dem technischen Originaltext (markier- und kopierbar), kein Pop-up.
   moreBox=new Panel{BackColor=Ui.Bg,Visible=false,Padding=new Padding(Ui.Px(8),Ui.Px(6),Ui.Px(8),Ui.Px(6))};
   moreText=new TextBox{Multiline=true,ReadOnly=true,WordWrap=true,BorderStyle=BorderStyle.None,BackColor=Ui.Bg,ForeColor=Ui.TextColor,Font=detailFont,Dock=DockStyle.Fill,TabStop=false};
   moreBox.Controls.Add(moreText);
-  statusButton=new ModernButton("Jetzt prüfen",ButtonKind.Secondary,"\uE72C"){Height=Ui.Px(30),Margin=new Padding(0),GlyphFont=smallGlyphFont};
+  statusButton=new ModernButton(Texte.Get(TextId.CheckNow),ButtonKind.Secondary,"\uE72C"){Height=Ui.Px(30),Margin=new Padding(0),GlyphFont=smallGlyphFont};
   statusButton.Click+=async(s,e)=>await StatusButtonClick();
   foreach(Control c in new Control[]{statusGlyph,statusText,statusDetail,moreLink,moreBox,statusButton})card.Controls.Add(c);
   statusButton.BringToFront();
@@ -117,7 +117,7 @@ public class AboutForm:FixedSizeForm {
   var toggle=new ToggleSwitch{Checked=updates.Auto(),BackColor=Ui.Surface};
   toggle.Location=new Point(ValuesRight-toggle.Width,autoTop+(Ui.Px(32)-toggle.Height)/2);
   toggle.CheckedChanged+=(s,e)=>updates.SetAuto(toggle.Checked);
-  var autoText=new Label{Text="Automatisch prüfen",Font=Ui.SmallFont,ForeColor=Ui.TextColor,BackColor=Ui.Surface,Cursor=Cursors.Hand,TextAlign=ContentAlignment.MiddleLeft,AutoEllipsis=true,Bounds=new Rectangle(X0,autoTop,toggle.Left-Ui.Px(8)-X0,Ui.Px(32))};
+  var autoText=new Label{Text=Texte.Get(TextId.CheckAutomatically),Font=Ui.SmallFont,ForeColor=Ui.TextColor,BackColor=Ui.Surface,Cursor=Cursors.Hand,TextAlign=ContentAlignment.MiddleLeft,AutoEllipsis=true,Bounds=new Rectangle(X0,autoTop,toggle.Left-Ui.Px(8)-X0,Ui.Px(32))};
   autoText.Click+=(s,e)=>toggle.Checked=!toggle.Checked;
   card.Controls.Add(autoText);card.Controls.Add(toggle);
   belowDetails.Add(autoText);belowDetails.Add(toggle);
@@ -127,9 +127,9 @@ public class AboutForm:FixedSizeForm {
    var inst=new ToggleSwitch{Checked=updates.AutoInstall(),BackColor=Ui.Surface};
    inst.Location=new Point(ValuesRight-inst.Width,instTop+(Ui.Px(32)-inst.Height)/2);
    inst.CheckedChanged+=(s,e)=>{if(updates.SetAutoInstall!=null)updates.SetAutoInstall(inst.Checked);};
-   var instText=new Label{Text="Automatisch aktualisieren",Font=Ui.SmallFont,ForeColor=Ui.TextColor,BackColor=Ui.Surface,TextAlign=ContentAlignment.MiddleLeft,AutoEllipsis=true,Bounds=new Rectangle(X0,instTop,inst.Left-Ui.Px(8)-X0,Ui.Px(32))};
+   var instText=new Label{Text=Texte.Get(TextId.UpdateAutomatically),Font=Ui.SmallFont,ForeColor=Ui.TextColor,BackColor=Ui.Surface,TextAlign=ContentAlignment.MiddleLeft,AutoEllipsis=true,Bounds=new Rectangle(X0,instTop,inst.Left-Ui.Px(8)-X0,Ui.Px(32))};
    instText.Click+=(s,e)=>{if(inst.Enabled)inst.Checked=!inst.Checked;};
-   string tip="Eine neue Version ohne Rückfrage installieren, sobald "+AppInfo.Product+" nicht beschäftigt ist. "+AppInfo.Product+" startet danach von selbst neu.";
+   string tip=Texte.Get(TextId.UpdateAutomaticallyTip,AppInfo.Product);
    updateTips.SetToolTip(inst,tip);updateTips.SetToolTip(instText,tip);
    Action sync=()=>{
     inst.Enabled=toggle.Checked;
@@ -174,7 +174,7 @@ public class AboutForm:FixedSizeForm {
   } else on=false;
   moreOpen=on;
   moreText.Text=moreValue;
-  moreLink.Text=on?"Weniger":"Details";
+  moreLink.Text=Texte.Get(on?TextId.ShowLess:TextId.Details);
   moreBox.Visible=on;
   int d=want-boxHeight;
   boxHeight=want;
@@ -210,11 +210,11 @@ public class AboutForm:FixedSizeForm {
   moreValue=st.More??"";
   moreLink.Visible=moreValue.Length>0;
   if(st.State==UpdateState.Available&&hooks.CanInstall!=null&&hooks.CanInstall()) {
-   mode=ButtonMode.Install;statusButton.Text="Aktualisieren";statusButton.Kind=ButtonKind.Primary;statusButton.Glyph="\uE896";
+   mode=ButtonMode.Install;statusButton.Text=Texte.Get(TextId.UpdateButton);statusButton.Kind=ButtonKind.Primary;statusButton.Glyph="\uE896";
   } else if(st.State==UpdateState.Available) {
-   mode=ButtonMode.Page;statusButton.Text="Release-Seite";statusButton.Kind=ButtonKind.Secondary;statusButton.Glyph="\uE71B";
+   mode=ButtonMode.Page;statusButton.Text=Texte.Get(TextId.ReleasePage);statusButton.Kind=ButtonKind.Secondary;statusButton.Glyph="\uE71B";
   } else {
-   mode=ButtonMode.Check;statusButton.Text="Jetzt prüfen";statusButton.Kind=ButtonKind.Secondary;statusButton.Glyph="\uE72C";
+   mode=ButtonMode.Check;statusButton.Text=Texte.Get(TextId.CheckNow);statusButton.Kind=ButtonKind.Secondary;statusButton.Glyph="\uE72C";
   }
   statusButton.Enabled=st.State!=UpdateState.Checking;
   // Neuer Stand: Feld schließen (auch wenn er keinen Detailtext hat).
@@ -223,7 +223,7 @@ public class AboutForm:FixedSizeForm {
  async Task StatusButtonClick() {
   if(mode==ButtonMode.Install){Close();if(hooks.Install!=null)hooks.Install();return;}
   if(mode==ButtonMode.Page){if(hooks.OpenPage!=null)hooks.OpenPage();return;}
-  ShowStatus(new UpdateStatus{State=UpdateState.Checking,Text="Prüfe auf GitHub …",Detail=""});
+  ShowStatus(new UpdateStatus{State=UpdateState.Checking,Text=Texte.Get(TextId.CheckingGitHub),Detail=""});
   UpdateStatus result;
   try {result=await hooks.CheckNow();}
   catch(Exception ex){result=UpdateStatus.FromError(ex);}
@@ -241,9 +241,9 @@ public class UpdateStatus {
  // Fehler der Prüfung als Stand: feste Kurzmeldung (Message) mit Originaltext in Data["Detail"];
  // unbekannte Fehler nur mit "Details". "Nur Vorabversionen" ist kein Fehler.
  public static UpdateStatus FromError(Exception ex) {
-  if(ex.Data.Contains("Prerelease"))return new UpdateStatus{State=UpdateState.Unknown,Text="Nur Vorabversionen",Detail="Noch keine fertige Version."};
-  if(ex.Data.Contains("Detail"))return new UpdateStatus{State=UpdateState.Error,Text="Prüfung nicht möglich",Detail=ex.Message,More=ex.Data["Detail"] as string??""};
-  return new UpdateStatus{State=UpdateState.Error,Text="Prüfung nicht möglich",Detail="",More=ex.Message};
+  if(ex.Data.Contains("Prerelease"))return new UpdateStatus{State=UpdateState.Unknown,Text=Texte.Get(TextId.OnlyPrereleases),Detail=Texte.Get(TextId.NoFinalVersion)};
+  if(ex.Data.Contains("Detail"))return new UpdateStatus{State=UpdateState.Error,Text=Texte.Get(TextId.CheckFailed),Detail=ex.Message,More=ex.Data["Detail"] as string??""};
+  return new UpdateStatus{State=UpdateState.Error,Text=Texte.Get(TextId.CheckFailed),Detail="",More=ex.Message};
  }
 }
 // Verbindung des Info-Fensters zur Update-Prüfung im Hauptfenster (Globale Richtlinien, Abschnitt "Updates").
@@ -294,17 +294,17 @@ public class AddProgramForm:FixedSizeForm {
    if(!String.IsNullOrEmpty(entry.AltProcessName))excluded.Add(entry.AltProcessName);
    usedIds.Add(entry.Id);
   }
-  Text="Programm hinzufügen";
+  Text=Texte.Get(TextId.AddProgram);
   StartPosition=FormStartPosition.CenterParent;AutoScaleMode=AutoScaleMode.None;
   Font=Ui.UiFont;BackColor=Ui.Bg;ForeColor=Ui.TextColor;Icon=icon;
   int w=Ui.Px(640),pad=Ui.Px(24),y=Ui.Px(4),inner=w-2*pad;
-  var intro=new Label{Text="Wähle ein geöffnetes Fenster. Gespeichert wird nur seine Position und Größe – das Programm wird dafür nicht beendet.",Font=Ui.SmallFont,ForeColor=Ui.Muted,BackColor=Ui.Bg,Tag="muted",Bounds=new Rectangle(pad,y,inner,Ui.Px(40))};
+  var intro=new Label{Text=Texte.Get(TextId.AddIntro),Font=Ui.SmallFont,ForeColor=Ui.Muted,BackColor=Ui.Bg,Tag="muted",Bounds=new Rectangle(pad,y,inner,Ui.Px(40))};
   Controls.Add(intro);
   y+=Ui.Px(46);
   // Suche (ab 2.52): filtert nach Fenstertitel, Programm (.exe) und Beschreibung.
   var searchCard=new Card{Bounds=new Rectangle(pad,y,inner,Ui.Px(36)),Padding=new Padding(Ui.Px(10),Ui.Px(8),Ui.Px(10),0)};
   searchBox.Dock=DockStyle.Fill;searchBox.BorderStyle=BorderStyle.None;searchBox.BackColor=Ui.Surface;searchBox.ForeColor=Ui.TextColor;searchBox.Font=Ui.UiFont;
-  searchBox.HandleCreated+=(s,e)=>SendMessage(searchBox.Handle,0x1501,new IntPtr(1),"Suchen – Fenstertitel oder Programm, z.B. Steam");
+  searchBox.HandleCreated+=(s,e)=>SendMessage(searchBox.Handle,0x1501,new IntPtr(1),Texte.Get(TextId.AddSearchHint));
   searchBox.TextChanged+=(s,e)=>ApplyFilter();
   searchBox.KeyDown+=(s,e)=>{
    // Pfeiltasten wählen in der Liste, Enter fügt hinzu.
@@ -329,7 +329,7 @@ public class AddProgramForm:FixedSizeForm {
     onlyThis.Checked=choice.Shared||choice.Listed;
     // Steht das Programm schon ohne Fenstertitel in der Liste, geht nur "dieses Fenster".
     onlyThis.Enabled=!choice.Listed;
-    onlyThisLabel.Text="Nur das Fenster „"+choice.Title+"“ (für Programme mit mehreren Fenstern, z.B. Steam und Freundesliste)";
+    onlyThisLabel.Text=Texte.Get(TextId.AddOnlyThisWindow,choice.Title);
    }
    UpdateButtons();
   };
@@ -337,7 +337,7 @@ public class AddProgramForm:FixedSizeForm {
   listCard.Controls.Add(windows);
   Controls.Add(listCard);
   y+=listCard.Height+Ui.Px(14);
-  var nameLabel=new Label{Text="Name in der Liste",Font=Ui.SmallFont,ForeColor=Ui.Muted,BackColor=Ui.Bg,Tag="muted",Bounds=new Rectangle(pad,y,inner,Ui.Px(22))};
+  var nameLabel=new Label{Text=Texte.Get(TextId.AddNameInList),Font=Ui.SmallFont,ForeColor=Ui.Muted,BackColor=Ui.Bg,Tag="muted",Bounds=new Rectangle(pad,y,inner,Ui.Px(22))};
   Controls.Add(nameLabel);
   y+=Ui.Px(24);
   var nameCard=new Card{Bounds=new Rectangle(pad,y,inner,Ui.Px(36)),Padding=new Padding(Ui.Px(10),Ui.Px(8),Ui.Px(10),0)};
@@ -354,12 +354,12 @@ public class AddProgramForm:FixedSizeForm {
   onlyThisLabel.Click+=(s,e)=>{if(onlyThis.Enabled)onlyThis.Checked=!onlyThis.Checked;};
   Controls.Add(onlyThis);Controls.Add(onlyThisLabel);
   y+=Ui.Px(28)+Ui.Px(14);
-  var refresh=new ModernButton("Aktualisieren",ButtonKind.Secondary,"\uE72C");
+  var refresh=new ModernButton(Texte.Get(TextId.Refresh),ButtonKind.Secondary,"\uE72C");
   refresh.Location=new Point(pad,y);
   refresh.Click+=(s,e)=>LoadWindows();
   Controls.Add(refresh);
-  addButton=new ModernButton("Hinzufügen",ButtonKind.Primary,null);
-  var cancel=new ModernButton("Abbrechen",ButtonKind.Secondary,null);
+  addButton=new ModernButton(Texte.Get(TextId.Add),ButtonKind.Primary,null);
+  var cancel=new ModernButton(Texte.Get(TextId.Cancel),ButtonKind.Secondary,null);
   cancel.DialogResult=DialogResult.Cancel;
   // Wie bei den Einstellungsseiten: "Abbrechen" links, Primärknopf ganz rechts, 10 Abstand.
   addButton.Location=new Point(w-pad-addButton.Width,y);
@@ -465,7 +465,7 @@ public class AddProgramForm:FixedSizeForm {
   var flags=TextFormatFlags.SingleLine|TextFormatFlags.NoPrefix|TextFormatFlags.EndEllipsis|TextFormatFlags.Left|TextFormatFlags.NoPadding;
   int x=r.X+Ui.Px(14),width=r.Width-Ui.Px(24);
   TextRenderer.DrawText(g,choice.Title,Ui.UiSemibold,new Rectangle(x,r.Y+Ui.Px(4),width,Ui.Px(20)),Ui.TextColor,flags);
-  string detail=choice.Process+".exe"+(String.IsNullOrEmpty(choice.Description)?"":" · "+choice.Description)+(choice.Listed?" · schon in der Liste – nur mit Fenstertitel":choice.Shared?" · mehrere Fenster":"")+(choice.Exe==null?" · Pfad nicht lesbar (Administrator?)":"");
+  string detail=choice.Process+".exe"+(String.IsNullOrEmpty(choice.Description)?"":" · "+choice.Description)+(choice.Listed?Texte.Get(TextId.AddAlreadyListed):choice.Shared?Texte.Get(TextId.AddSeveralWindows):"")+(choice.Exe==null?Texte.Get(TextId.AddPathUnreadable):"");
   TextRenderer.DrawText(g,detail,Ui.SmallFont,new Rectangle(x,r.Y+Ui.Px(22),width,Ui.Px(18)),Ui.Muted,flags);
  }
  void Accept() {
@@ -501,7 +501,7 @@ public class OneTimeAlignForm:FixedSizeForm {
  class Result {public DateTime Time;public string Title,Text;public bool Failed;}
  static readonly List<Result> recent=new List<Result>();
  readonly Func<int> gap;
- readonly Action<string> log;
+ readonly Action<Msg> log;
  readonly Label intro,windowTitle,windowDetail,status,listTitle,recentTitle,recentEmpty;
  readonly Card card,listCard,recentCard;
  readonly ModernButton pick,refresh;
@@ -518,25 +518,25 @@ public class OneTimeAlignForm:FixedSizeForm {
  public bool Working{get{return working;}}
  // Vom Hauptfenster gesetzt: true = ein Update ist bestätigt, kein neues Ausrichten mehr starten.
  public Func<bool> Blocked;
- public OneTimeAlignForm(Icon icon,Func<int> gap,Action<string> log) {
+ public OneTimeAlignForm(Icon icon,Func<int> gap,Action<Msg> log) {
   this.gap=gap;this.log=log;
-  Text="Einmalig ausrichten";
+  Text=Texte.Get(TextId.OneTimeTitle);
   StartPosition=FormStartPosition.CenterParent;AutoScaleMode=AutoScaleMode.None;
   Font=Ui.UiFont;BackColor=Ui.Bg;ForeColor=Ui.TextColor;Icon=icon;
   KeyPreview=true;
   int w=Ui.Px(760);
-  intro=new Label{Text="Ein beliebiges offenes Fenster anklicken oder unten in der Liste wählen, dann die Richtung anklicken. Es wird nicht in die Liste der Programme aufgenommen und nichts gespeichert.",Font=Ui.SmallFont,ForeColor=Ui.Muted,BackColor=Ui.Bg,Tag="muted"};
+  intro=new Label{Text=Texte.Get(TextId.OneTimeIntro),Font=Ui.SmallFont,ForeColor=Ui.Muted,BackColor=Ui.Bg,Tag="muted"};
   Controls.Add(intro);
   card=new Card{Size=new Size(Ui.Px(600),Ui.Px(64))};
-  pick=new ModernButton("Fenster anklicken",ButtonKind.Primary,"\uE7C9");
+  pick=new ModernButton(Texte.Get(TextId.PickWindow),ButtonKind.Primary,"\uE7C9");
   pick.Click+=(s,e)=>StartPick();
-  windowTitle=new Label{Text="Noch kein Fenster gewählt",Font=Ui.UiSemibold,ForeColor=Ui.TextColor,BackColor=Ui.Surface,AutoEllipsis=true,UseMnemonic=false};
-  windowDetail=new Label{Text="„Fenster anklicken“ und danach auf das gewünschte Fenster klicken – oder unten in der Liste wählen",Font=Ui.SmallFont,ForeColor=Ui.Muted,BackColor=Ui.Surface,Tag="muted",AutoEllipsis=true,UseMnemonic=false};
+  windowTitle=new Label{Text=Texte.Get(TextId.NoWindowChosen),Font=Ui.UiSemibold,ForeColor=Ui.TextColor,BackColor=Ui.Surface,AutoEllipsis=true,UseMnemonic=false};
+  windowDetail=new Label{Text=Texte.Get(TextId.PickHint),Font=Ui.SmallFont,ForeColor=Ui.Muted,BackColor=Ui.Surface,Tag="muted",AutoEllipsis=true,UseMnemonic=false};
   card.Controls.Add(windowTitle);card.Controls.Add(windowDetail);card.Controls.Add(pick);
   card.Resize+=(s,e)=>LayoutCard();
   Controls.Add(card);
   string[] modes={"top","bottom","left","right","hcenter","vcenter"};
-  string[] names={"Oben","Unten","Links","Rechts","↔ Mitte","↕ Mitte"};
+  string[] names={Texte.Get(TextId.EdgeTop),Texte.Get(TextId.EdgeBottom),Texte.Get(TextId.EdgeLeft),Texte.Get(TextId.EdgeRight),Texte.Get(TextId.HCenterButton),Texte.Get(TextId.VCenterButton)};
   string[] glyphs={"\uE74A","\uE74B","\uE72B","\uE72A",null,null};
   for(int i=0;i<modes.Length;i++) {
    var button=new ModernButton(names[i],ButtonKind.Secondary,glyphs[i]);
@@ -547,9 +547,9 @@ public class OneTimeAlignForm:FixedSizeForm {
   status=new Label{Text="",Font=Ui.SmallFont,ForeColor=Ui.Muted,BackColor=Ui.Bg,Tag="muted",AutoEllipsis=true,UseMnemonic=false};
   Controls.Add(status);
   // Links: offene Fenster zum Auswählen (falls das Fenster verdeckt ist), rechts: zuletzt ausgerichtet.
-  listTitle=new Label{Text="Offene Fenster",Font=Ui.UiSemibold,ForeColor=Ui.TextColor,BackColor=Ui.Bg,AutoSize=true};
+  listTitle=new Label{Text=Texte.Get(TextId.OpenWindows),Font=Ui.UiSemibold,ForeColor=Ui.TextColor,BackColor=Ui.Bg,AutoSize=true};
   Controls.Add(listTitle);
-  refresh=new ModernButton("Aktualisieren",ButtonKind.Ghost,"\uE72C");
+  refresh=new ModernButton(Texte.Get(TextId.Refresh),ButtonKind.Ghost,"\uE72C");
   refresh.Height=Ui.Px(32);refresh.Margin=new Padding(0);
   refresh.Click+=(s,e)=>LoadWindows();
   Controls.Add(refresh);
@@ -558,12 +558,12 @@ public class OneTimeAlignForm:FixedSizeForm {
   windows.SelectedIndexChanged+=(s,e)=>ChooseFromList();
   listCard.Controls.Add(windows);
   Controls.Add(listCard);
-  recentTitle=new Label{Text="Zuletzt ausgerichtet",Font=Ui.UiSemibold,ForeColor=Ui.TextColor,BackColor=Ui.Bg,AutoSize=true};
+  recentTitle=new Label{Text=Texte.Get(TextId.RecentlyAligned),Font=Ui.UiSemibold,ForeColor=Ui.TextColor,BackColor=Ui.Bg,AutoSize=true};
   Controls.Add(recentTitle);
   recentCard=new Card{Padding=new Padding(Ui.Px(4))};
   SetupList(results,Ui.Px(44),DrawResult);
   results.SelectionMode=SelectionMode.None;
-  recentEmpty=new Label{Text="Noch nichts ausgerichtet.",Font=Ui.SmallFont,ForeColor=Ui.Muted,BackColor=Ui.Surface,Tag="muted",TextAlign=ContentAlignment.MiddleCenter,Dock=DockStyle.Fill};
+  recentEmpty=new Label{Text=Texte.Get(TextId.NothingAlignedYet),Font=Ui.SmallFont,ForeColor=Ui.Muted,BackColor=Ui.Surface,Tag="muted",TextAlign=ContentAlignment.MiddleCenter,Dock=DockStyle.Fill};
   recentCard.Controls.Add(results);recentCard.Controls.Add(recentEmpty);
   Controls.Add(recentCard);
   ClientSize=new Size(w,Ui.Px(560));
@@ -627,7 +627,7 @@ public class OneTimeAlignForm:FixedSizeForm {
   base.OnKeyDown(e);
   if(e.KeyCode!=Keys.Escape)return;
   e.Handled=true;
-  if(picking){StopPick();status.Text="Auswahl abgebrochen.";}
+  if(picking){StopPick();status.Text=Texte.Get(TextId.PickCancelled);}
   else Close();
  }
  void UpdateButtons() {
@@ -639,7 +639,7 @@ public class OneTimeAlignForm:FixedSizeForm {
  void StartPick() {
   if(working)return;
   picking=true;
-  status.Text="Jetzt auf das gewünschte Fenster klicken … (Esc = abbrechen)";
+  status.Text=Texte.Get(TextId.PickNow);
   timer.Start();
   UpdateButtons();
  }
@@ -667,11 +667,11 @@ public class OneTimeAlignForm:FixedSizeForm {
  }
  void SetTarget(IntPtr handle,string title,string processName) {
   target=handle;
-  targetName=title.Length>0?title:(processName.Length>0?processName:"Fenster");
+  targetName=title.Length>0?title:(processName.Length>0?processName:Texte.Get(TextId.WindowWord));
   windowTitle.Text=targetName;
-  windowDetail.Text=processName.Length>0?processName:"Prozess nicht lesbar";
+  windowDetail.Text=processName.Length>0?processName:Texte.Get(TextId.ProcessUnreadable);
   StopPick();
-  status.Text="Fenster gewählt – jetzt die Richtung anklicken. Mehrere Richtungen nacheinander ergänzen sich.";
+  status.Text=Texte.Get(TextId.WindowChosen);
   // Auswahl in der Liste mitführen (ohne erneut auszuwählen).
   loading=true;
   int index=-1;
@@ -683,7 +683,7 @@ public class OneTimeAlignForm:FixedSizeForm {
   if(loading)return;
   var item=windows.SelectedItem as WindowItem;
   if(item==null||item.Handle==IntPtr.Zero)return;
-  if(!IsWindow(item.Handle)){status.Text="Das Fenster ist nicht mehr geöffnet – „Aktualisieren“ lädt die Liste neu.";return;}
+  if(!IsWindow(item.Handle)){status.Text=Texte.Get(TextId.WindowGoneRefresh);return;}
   SetTarget(item.Handle,item.Title,item.Process);
  }
  void LoadWindows() {
@@ -780,29 +780,29 @@ public class OneTimeAlignForm:FixedSizeForm {
   recent.Add(new Result{Time=DateTime.Today.AddHours(22).AddMinutes(4),Title="Unbenannt – Editor",Text="Rechts: 18 px"});
   recent.Add(new Result{Time=DateTime.Today.AddHours(22).AddMinutes(3),Title="Unbenannt – Editor",Text="Unten: 18 px"});
   recent.Add(new Result{Time=DateTime.Today.AddHours(21).AddMinutes(58),Title="Rechner",Text="Waagerecht mittig"});
-  status.Text="Fenster gewählt – jetzt die Richtung anklicken. Mehrere Richtungen nacheinander ergänzen sich.";
+  status.Text=Texte.Get(TextId.WindowChosen);
   ShowResults();
   UpdateButtons();
  }
  async Task Apply(string mode,string name) {
   if(demo||target==IntPtr.Zero||working||picking)return;
-  if(Blocked!=null&&Blocked()){status.Text=AppInfo.Product+" wird gerade aktualisiert – nichts ausgerichtet.";return;}
+  if(Blocked!=null&&Blocked()){status.Text=Texte.Get(TextId.UpdatingNothingAligned,AppInfo.Product);return;}
   if(!IsWindow(target)) {
-   target=IntPtr.Zero;windowTitle.Text="Noch kein Fenster gewählt";windowDetail.Text="Das Fenster ist nicht mehr geöffnet";
-   status.Text="Bitte erneut „Fenster anklicken“ oder ein Fenster in der Liste wählen.";UpdateButtons();LoadWindows();return;
+   target=IntPtr.Zero;windowTitle.Text=Texte.Get(TextId.NoWindowChosen);windowDetail.Text=Texte.Get(TextId.WindowGone);
+   status.Text=Texte.Get(TextId.PickAgain);UpdateButtons();LoadWindows();return;
   }
   working=true;UpdateButtons();
   IntPtr handle=target;int pixels=gap();
   status.Text=name+" …";
   try {
-   string result=await Task.Run(()=>VisibleAlignment.AlignHandle(handle,pixels,mode));
-   status.Text=result;
-   AddResult(result,false);
-   log("Einmalig ausrichten – "+targetName+": "+result);
+   Msg result=await Task.Run(()=>VisibleAlignment.AlignHandle(handle,pixels,mode));
+   status.Text=result.Ui;
+   AddResult(result.Ui,false);
+   log(Texte.Both(TextId.LogOneTime,targetName,result));
   } catch(Exception ex) {
    status.Text=ex.Message;
    AddResult(ex.Message,true);
-   log("Einmalig ausrichten – "+targetName+": "+ex.Message);
+   log(Texte.Both(TextId.LogOneTime,targetName,ex));
   } finally {working=false;UpdateButtons();}
  }
 }
@@ -812,7 +812,7 @@ public class OneTimeAlignForm:FixedSizeForm {
 public class AlignRulesForm:FixedSizeForm {
  [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern IntPtr SendMessage(IntPtr hwnd,int msg,IntPtr wParam,string lParam);
  static readonly string[] Directions={"top","bottom","left","right","hcenter","vcenter"};
- static readonly string[] Titles={"Oben","Unten","Links","Rechts","↔ Mitte","↕ Mitte"};
+ static string[] Titles{get{return new[]{Texte.Get(TextId.EdgeTop),Texte.Get(TextId.EdgeBottom),Texte.Get(TextId.EdgeLeft),Texte.Get(TextId.EdgeRight),Texte.Get(TextId.HCenterButton),Texte.Get(TextId.VCenterButton)};}}
  // Nur Oben/Unten/Links/Rechts haben einen eigenen Abstand; bei Mitte wird gleich verteilt.
  const int EdgeCount=4;
  readonly List<Entry> programs;
@@ -852,7 +852,7 @@ public class AlignRulesForm:FixedSizeForm {
   if(sortMode==1)order=order.OrderBy(k=>programs[k].Name,StringComparer.CurrentCultureIgnoreCase).ToList();
   else if(sortMode==2)order=order.OrderByDescending(k=>programs[k].Name,StringComparer.CurrentCultureIgnoreCase).ToList();
   for(int i=0;i<order.Count;i++)slot[order[i]]=i;
-  programHead.Text="Programm"+(sortMode==1?"  ↑ A–Z":sortMode==2?"  ↓ Z–A":"");
+  programHead.Text=Texte.Get(TextId.ProgramColumn)+(sortMode==1?"  ↑ A–Z":sortMode==2?"  ↓ Z–A":"");
  }
  public AlignRulesForm(Icon icon,IEnumerable<Entry> list,Dictionary<string,HashSet<string>> current,Dictionary<string,Dictionary<string,int>> currentGaps,Dictionary<string,Dictionary<string,string>> currentRefs,int globalGap) {
   programs=new List<Entry>(list);
@@ -860,13 +860,13 @@ public class AlignRulesForm:FixedSizeForm {
   refMenu.Opened+=(s,e)=>MenuStyle.RoundCorners(refMenu);
   Rules=new Dictionary<string,HashSet<string>>(StringComparer.OrdinalIgnoreCase);
   Gaps=new Dictionary<string,Dictionary<string,int>>(StringComparer.OrdinalIgnoreCase);
-  Text="Kanten je Programm";
+  Text=Texte.Get(TextId.EdgesTitle);
   StartPosition=FormStartPosition.CenterParent;AutoScaleMode=AutoScaleMode.None;
   Font=Ui.UiFont;BackColor=Ui.Bg;ForeColor=Ui.TextColor;Icon=icon;
   int w=Ui.Px(944),pad=Ui.Px(24),inner=w-2*pad;
   // Ab 2.52 flacher (vorher 64): Zeile 28 hoch, Bezug ("am Rand") direkt darunter.
   head=Ui.Px(32);rowH=Ui.Px(50);
-  description=new Label{Text="Angehakte Kanten werden ausgerichtet, nicht angehakte bleiben, wie sie sind. Neben dem Haken steht der Abstand in px: leer = allgemeiner Abstand ("+globalGap+" px), sonst gilt die Zahl nur für dieses Programm. Darunter steht, wovon der Abstand gilt: vom Bildschirmrand oder von einem Nachbarprogramm (anklicken zum Ändern). „Messen“ übernimmt die aktuellen Abstände des offenen Fensters für die angehakten Kanten.\r\n„Automatisch“ richtet alle angehakten Kanten zusammen aus (Oben + Unten = volle Höhe, Links + Rechts = volle Breite). Die Vorgabe steht in der Programmliste; selbst hinzugefügte Programme haben keine.",Font=Ui.SmallFont,ForeColor=Ui.Muted,BackColor=Ui.Bg,Tag="muted"};
+  description=new Label{Text=Texte.Get(TextId.EdgesIntro,globalGap),Font=Ui.SmallFont,ForeColor=Ui.Muted,BackColor=Ui.Bg,Tag="muted"};
   Controls.Add(description);
   // Höchstens 10 Zeilen, auf kleinen Bildschirmen weniger (darüber wird in der Tabelle gescrollt).
   int fitRows=(Screen.PrimaryScreen.WorkingArea.Height-Ui.Px(540))/rowH;
@@ -876,7 +876,7 @@ public class AlignRulesForm:FixedSizeForm {
   // Sortieren (ab 2.52): Klick auf "Programm" wechselt Name A–Z, Name Z–A und die Reihenfolge der Programmliste.
   programHead=new Label{Font=Ui.SmallFont,ForeColor=Ui.Muted,BackColor=Ui.Surface,Tag="muted",TextAlign=ContentAlignment.MiddleLeft,Cursor=Cursors.Hand,UseMnemonic=false};
   programHead.Click+=(s,e)=>{sortMode=(sortMode+1)%3;ApplySort();Arrange();};
-  tips.SetToolTip(programHead,"Klicken zum Sortieren: Name A–Z, Name Z–A, Reihenfolge der Programmliste");
+  tips.SetToolTip(programHead,Texte.Get(TextId.SortTip));
   header.Controls.Add(programHead);
   slot=new int[programs.Count];
   ApplySort();
@@ -940,7 +940,7 @@ public class AlignRulesForm:FixedSizeForm {
     rowPanel.Controls.Add(field);rowPanel.Controls.Add(refLabel);
     fields[i]=box;labels[i]=refLabel;
    }
-   var measure=new ModernButton("Messen",ButtonKind.Ghost,null);
+   var measure=new ModernButton(Texte.Get(TextId.Measure),ButtonKind.Ghost,null);
    measure.Height=Ui.Px(28);measure.Margin=new Padding(0);
    placers.Add(()=>measure.Location=new Point(colX+colW.Sum()+(measureW-measure.Width)/2,lineTop+(lineH-measure.Height)/2));
    var measured=entry;
@@ -955,10 +955,10 @@ public class AlignRulesForm:FixedSizeForm {
   status=new Label{Text="",Font=Ui.SmallFont,ForeColor=Ui.Muted,BackColor=Ui.Bg,Tag="muted",AutoEllipsis=true,UseMnemonic=false,TextAlign=ContentAlignment.MiddleLeft};
   status.TextChanged+=(s,e)=>tips.SetToolTip(status,status.Text);
   Controls.Add(status);
-  standard=new ModernButton("Standard",ButtonKind.Secondary,"");
+  standard=new ModernButton(Texte.Get(TextId.Defaults),ButtonKind.Secondary,"");
   standard.Click+=(s,e)=>ResetToDefaults();
-  ok=new ModernButton("Speichern",ButtonKind.Primary,null);
-  cancel=new ModernButton("Abbrechen",ButtonKind.Secondary,null);
+  ok=new ModernButton(Texte.Get(TextId.Save),ButtonKind.Primary,null);
+  cancel=new ModernButton(Texte.Get(TextId.Cancel),ButtonKind.Secondary,null);
   cancel.DialogResult=DialogResult.Cancel;
   ok.Click+=(s,e)=>Accept();
   // Rote Fehlerzeile links neben den Knöpfen auf gleicher Höhe.
@@ -1033,14 +1033,14 @@ public class AlignRulesForm:FixedSizeForm {
   if(groups.Count>0) {
    var parts=groups.Select(g=>NameList(g.Select(x=>"„"+x.Name+"“").ToList())).ToArray();
    bool pair=groups.All(g=>g.Count==2);
-   note="Hinweis: "+String.Join("; ",parts)+(pair?" beziehen sich gegenseitig":" beziehen sich im Kreis aufeinander")+" (orange markiert). Beim Ausrichten zählt dann die Lage, die das andere Fenster gerade hat.";
+   note=Texte.Get(pair?TextId.CycleNotePair:TextId.CycleNoteRing,String.Join("; ",parts));
   }
   if(status.Text.Length==0||status.Text==cycleNote)status.Text=note;
   cycleNote=note;
  }
  static string NameList(List<string> names) {
   if(names.Count<2)return names.Count==1?names[0]:"";
-  return String.Join(", ",names.Take(names.Count-1).ToArray())+" und "+names[names.Count-1];
+  return String.Join(", ",names.Take(names.Count-1).ToArray())+Texte.Get(TextId.AndWord)+names[names.Count-1];
  }
  int DescriptionHeight(int width) {
   return TextRenderer.MeasureText(description.Text,description.Font,new Size(width,0),TextFormatFlags.WordBreak|TextFormatFlags.NoPrefix).Height+Ui.Px(4);
@@ -1094,21 +1094,21 @@ public class AlignRulesForm:FixedSizeForm {
  Entry NeighborOf(string id){return id==null?null:programs.FirstOrDefault(x=>String.Equals(x.Id,id,StringComparison.OrdinalIgnoreCase));}
  void UpdateRefLabel(string id,int index) {
   var neighbor=NeighborOf(refs[id][index]);
-  refLabels[id][index].Text=neighbor==null?"am Rand ▾":"an "+neighbor.Name+" ▾";
+  refLabels[id][index].Text=neighbor==null?Texte.Get(TextId.RefAtEdge):Texte.Get(TextId.RefAtNeighbor,neighbor.Name);
  }
  // Auswahl, wovon der Abstand gilt: Bildschirmrand oder ein anderes Programm der Liste.
  void ShowRefMenu(Entry entry,int index,Label anchor) {
   MenuStyle.Prepare(refMenu);
   refMenu.Items.Add(MenuStyle.TopSpacer());
   string current=refs[entry.Id][index];
-  refMenu.Items.Add(MenuStyle.Choice("Bildschirmrand",current==null,(s,a)=>{refs[entry.Id][index]=null;UpdateRefLabel(entry.Id,index);UpdateCycles();}));
+  refMenu.Items.Add(MenuStyle.Choice(Texte.Get(TextId.ScreenEdge),current==null,(s,a)=>{refs[entry.Id][index]=null;UpdateRefLabel(entry.Id,index);UpdateCycles();}));
   refMenu.Items.Add(new ToolStripSeparator());
-  string side=Directions[index]=="left"?"rechts neben":Directions[index]=="right"?"links neben":Directions[index]=="top"?"unter":"über";
+  TextId side=Directions[index]=="left"?TextId.RightOf:Directions[index]=="right"?TextId.LeftOf:Directions[index]=="top"?TextId.Below:TextId.Above;
   foreach(var other in programs) {
    if(other.Id==entry.Id)continue;
    var target=other;
    bool isCurrent=String.Equals(current,other.Id,StringComparison.OrdinalIgnoreCase);
-   refMenu.Items.Add(MenuStyle.Choice(side+" "+other.Name,isCurrent,(s,a)=>{refs[entry.Id][index]=target.Id;UpdateRefLabel(entry.Id,index);UpdateCycles();}));
+   refMenu.Items.Add(MenuStyle.Choice(Texte.Get(side,other.Name),isCurrent,(s,a)=>{refs[entry.Id][index]=target.Id;UpdateRefLabel(entry.Id,index);UpdateCycles();}));
   }
   refMenu.Items.Add(MenuStyle.BottomSpacer());
   MenuStyle.ShowOnScreen(refMenu,anchor,new Point(0,anchor.Height),ToolStripDropDownDirection.BelowRight);
@@ -1130,17 +1130,17 @@ public class AlignRulesForm:FixedSizeForm {
    if(neighbor!=null) {
     // Abstand zur gegenüberliegenden Kante des Nachbarprogramms.
     Rectangle r;
-    if(!VisibleAlignment.TryVisibleRect(neighbor,out r)){taken.Add(Titles[i]+": "+neighbor.Name+" ist nicht offen");continue;}
+    if(!VisibleAlignment.TryVisibleRect(neighbor,out r)){taken.Add(Texte.Get(TextId.NeighborNotOpen,Titles[i],neighbor.Name));continue;}
     measured=Directions[i]=="left"?own.Left-r.Right:Directions[i]=="right"?r.Left-own.Right:Directions[i]=="top"?own.Top-r.Bottom:r.Top-own.Bottom;
-    suffix=" bis "+neighbor.Name;
-    if(measured<0)suffix+=" (überlappt, 0 gesetzt)";
+    suffix=Texte.Get(TextId.UpToNeighbor,neighbor.Name);
+    if(measured<0)suffix+=Texte.Get(TextId.OverlapZero);
    }
    int value=Math.Max(0,Math.Min(MainForm.MaxEdgeGap,measured));
    fields[i].Text=value.ToString();
    taken.Add(Titles[i]+" "+value+" px"+suffix);
   }
-  string all="oben "+m["top"]+", unten "+m["bottom"]+", links "+m["left"]+", rechts "+m["right"]+" px";
-  status.Text=taken.Count>0?entry.Name+" gemessen ("+all+" zum Rand) – übernommen: "+String.Join(", ",taken.ToArray())+".":entry.Name+" gemessen ("+all+"). Keine Kante angehakt – zuerst die Kanten anhaken, die übernommen werden sollen.";
+  string all=Texte.Get(TextId.MeasuredAll,m["top"],m["bottom"],m["left"],m["right"]);
+  status.Text=taken.Count>0?Texte.Get(TextId.MeasuredTaken,entry.Name,all,String.Join(", ",taken.ToArray())):Texte.Get(TextId.MeasuredNoEdge,entry.Name,all);
  }
  void ResetToDefaults() {
   foreach(var entry in programs) {
@@ -1152,7 +1152,7 @@ public class AlignRulesForm:FixedSizeForm {
   }
   status.Text="";
   UpdateCycles();
-  status.Text="Vorgaben wiederhergestellt (erst mit „Speichern“ übernommen).";
+  status.Text=Texte.Get(TextId.DefaultsRestored);
  }
  void Accept() {
   error.Text="";
@@ -1172,7 +1172,7 @@ public class AlignRulesForm:FixedSizeForm {
     int value;
     // Erst alles prüfen, dann speichern.
     if(!Int32.TryParse(text,out value)||value<0||value>MainForm.MaxEdgeGap) {
-     error.Text=entry.Name+", "+Titles[i]+": Abstand 0 bis "+MainForm.MaxEdgeGap+" px";
+     error.Text=Texte.Get(TextId.GapRange,entry.Name,Titles[i],MainForm.MaxEdgeGap);
      fields[i].Focus();fields[i].SelectAll();
      return;
     }
@@ -1190,7 +1190,7 @@ public class AlignRulesForm:FixedSizeForm {
   initialState=State();
   ShowSaved();
  }
- const string SavedText="Gespeichert – gilt ab jetzt für „Wiederherstellen“ und das Ausrichten.";
+ static string SavedText{get{return Texte.Get(TextId.EdgesSaved);}}
  System.Windows.Forms.Timer savedTimer;
  void ShowSaved() {
   status.Tag="success";
@@ -1227,15 +1227,12 @@ public class ImportPreviewForm:FixedSizeForm {
  public List<string> ApprovedIds{get{return items.Items.Cast<ImportItem>().Where(x=>x.Approved).Select(x=>x.Key).ToList();}}
  const TextFormatFlags Wrap=TextFormatFlags.WordBreak|TextFormatFlags.NoPrefix|TextFormatFlags.Left|TextFormatFlags.NoPadding|TextFormatFlags.TextBoxControl;
  public ImportPreviewForm(Icon icon,string file,List<ImportItem> programs,int arrangements) {
-  Text="Einstellungen importieren";
+  Text=Texte.Get(TextId.ImportSettingsTitle);
   StartPosition=FormStartPosition.CenterParent;AutoScaleMode=AutoScaleMode.None;
   Font=Ui.UiFont;BackColor=Ui.Bg;ForeColor=Ui.TextColor;Icon=icon;
   int w=Ui.Px(700),pad=Ui.Px(24),y=Ui.Px(4),inner=w-2*pad;
   int networkCount=programs.Count(x=>x.Network),specialCount=programs.Count(x=>x.Special!=null);
-  var intro=new Label{Text="„"+Path.GetFileName(file)+"“: "+programs.Count+" Programm"+(programs.Count==1?"":"e")+", "+arrangements+" Anordnung"+(arrangements==1?"":"en")+". "+
-   "Programmliste, Positionen, Kanten und Anordnungen werden ersetzt; Update-Einstellungen und Navigation bleiben wie auf diesem PC. "+
-   "Startbefehl und Schreibziel eines Programms gelten nur, wenn sie schon so auf diesem PC stehen oder hier angehakt sind – sonst bleiben die Angaben dieses PCs bzw. nur die Fensterposition. "+
-   "Die bisherigen Einstellungen werden vorher gesichert, danach startet "+AppInfo.Product+" neu.",
+  var intro=new Label{Text=Texte.Get(TextId.ImportIntro,Path.GetFileName(file),Texte.Get(programs.Count==1?TextId.GroupCountOne:TextId.GroupCountMany,programs.Count),Texte.Get(arrangements==1?TextId.ArrangementCountOne:TextId.ArrangementCountMany,arrangements),AppInfo.Product),
    Font=Ui.SmallFont,ForeColor=Ui.Muted,BackColor=Ui.Bg,Tag="muted",UseMnemonic=false,Bounds=new Rectangle(pad,y,inner,Ui.Px(76))};
   Controls.Add(intro);
   y+=Ui.Px(82);
@@ -1261,15 +1258,15 @@ public class ImportPreviewForm:FixedSizeForm {
   listCard.Controls.Add(items);
   Controls.Add(listCard);
   y+=listCard.Height+Ui.Px(14);
-  y=AddSwitch(network,"Programme mit Netzwerkpfad oder indirektem Ziel übernehmen ("+networkCount+") – Windows meldet sich dabei eventuell mit deinem Benutzerkonto am Server an",networkCount>0,pad,y,inner);
-  y=AddSwitch(special,"Sonderfälle freigegebener Programme übernehmen ("+specialCount+") – Dienst neu starten, geplante Aufgabe beenden",specialCount>0,pad,y,inner);
+  y=AddSwitch(network,Texte.Get(TextId.ImportNetworkSwitch,networkCount),networkCount>0,pad,y,inner);
+  y=AddSwitch(special,Texte.Get(TextId.ImportSpecialSwitch,specialCount),specialCount>0,pad,y,inner);
   y+=Ui.Px(14);
-  var all=new ModernButton("Alle anhaken",ButtonKind.Secondary,null);
+  var all=new ModernButton(Texte.Get(TextId.CheckAll),ButtonKind.Secondary,null);
   all.Location=new Point(pad,y);
   all.Enabled=programs.Any(NeedsApproval);
   all.Click+=(s,e)=>{foreach(ImportItem item in items.Items)if(NeedsApproval(item))item.Approved=true;items.Invalidate();};
-  var import=new ModernButton("Importieren",ButtonKind.Primary,null);
-  var cancel=new ModernButton("Abbrechen",ButtonKind.Secondary,null);
+  var import=new ModernButton(Texte.Get(TextId.Import),ButtonKind.Primary,null);
+  var cancel=new ModernButton(Texte.Get(TextId.Cancel),ButtonKind.Secondary,null);
   import.DialogResult=DialogResult.OK;cancel.DialogResult=DialogResult.Cancel;
   import.Location=new Point(w-pad-import.Width,y);
   cancel.Location=new Point(import.Left-Ui.Px(10)-cancel.Width,y);
@@ -1288,23 +1285,23 @@ public class ImportPreviewForm:FixedSizeForm {
   item.Approved=!item.Approved;
   items.Invalidate(items.GetItemRectangle(index));
  }
- static string StartText(ImportItem item){return item.Start.Length>0?"Start: "+item.Start:"Start: –";}
- static string TargetText(ImportItem item){return item.Target.Length>0?"Schreibt: "+item.Target:"Schreibt: nur Fensterposition";}
+ static string StartText(ImportItem item){return Texte.Get(TextId.ImportStart,item.Start.Length>0?item.Start:"–");}
+ static string TargetText(ImportItem item){return item.Target.Length>0?Texte.Get(TextId.ImportWrites,item.Target):Texte.Get(TextId.ImportWritesWindowOnly);}
  static string StatusText(ImportItem item) {
-  if(item.Blocked!=null)return "Nicht zugelassen: "+item.Blocked+" – "+(item.Local?"es bleiben die Angaben dieses PCs.":"nur die Fensterposition wird übernommen.");
-  if(item.Known)return "Wie auf diesem PC.";
-  if(item.Approved)return "Freigegeben: Startbefehl und Schreibziel aus der Datei.";
-  return item.Local?"Nicht angehakt: Startbefehl und Schreibziel bleiben wie auf diesem PC.":"Nicht angehakt: nur Name, Gruppe und Fensterposition – kein Start, kein Schreibziel.";
+  if(item.Blocked!=null)return Texte.Get(item.Local?TextId.ImportBlockedLocal:TextId.ImportBlockedWindow,item.Blocked);
+  if(item.Known)return Texte.Get(TextId.ImportKnown);
+  if(item.Approved)return Texte.Get(TextId.ImportApproved);
+  return Texte.Get(item.Local?TextId.ImportNotCheckedLocal:TextId.ImportNotCheckedWindow);
  }
  static string Notes(ImportItem item) {
   var notes=new List<string>();
-  if(item.Network)notes.Add(item.Indirect?"Indirektes Ziel":"Netzwerkpfad");
-  if(item.Special!=null)notes.Add("Sonderfall: "+item.Special);
+  if(item.Network)notes.Add(Texte.Get(item.Indirect?TextId.IndirectTarget:TextId.NetworkPath));
+  if(item.Special!=null)notes.Add(Texte.Get(TextId.SpecialCase,item.Special));
   return String.Join(" · ",notes);
  }
  static string Describe(ImportItem item) {
   string notes=Notes(item);
-  return item.Name+(String.IsNullOrEmpty(item.Group)?"":" (Gruppe "+item.Group+")")+"\r\n"+StartText(item)+"\r\n"+TargetText(item)+(notes.Length>0?"\r\n"+notes:"")+"\r\n"+StatusText(item);
+  return item.Name+(String.IsNullOrEmpty(item.Group)?"":Texte.Get(TextId.InGroup,item.Group))+"\r\n"+StartText(item)+"\r\n"+TargetText(item)+(notes.Length>0?"\r\n"+notes:"")+"\r\n"+StatusText(item);
  }
  // Textbreite fest aus der Breite der Liste (MeasureItem läuft schon beim Hinzufügen, vor dem Layout)
  int textWidth;
@@ -1368,22 +1365,20 @@ public class ImportPreviewForm:FixedSizeForm {
 public class ForceKillForm:FixedSizeForm {
  public string Answer;
  public ForceKillForm(Icon icon,string name,string process,List<string> ids) {
-  Text="Programm beenden";
+  Text=Texte.Get(TextId.EndProgramTitle);
   StartPosition=FormStartPosition.CenterScreen;TopMost=true;AutoScaleMode=AutoScaleMode.None;
   Font=Ui.UiFont;BackColor=Ui.Bg;ForeColor=Ui.TextColor;Icon=icon;
   int w=Ui.Px(560),pad=Ui.Px(24),y=Ui.Px(16),inner=w-2*pad;
-  var title=new Label{Text="„"+name+"“ reagiert nicht auf das normale Schließen.",Font=Ui.UiSemibold,ForeColor=Ui.TextColor,BackColor=Ui.Bg,UseMnemonic=false,AutoEllipsis=true,Bounds=new Rectangle(pad,y,inner,Ui.Px(24))};
+  var title=new Label{Text=Texte.Get(TextId.EndNotResponding,name),Font=Ui.UiSemibold,ForeColor=Ui.TextColor,BackColor=Ui.Bg,UseMnemonic=false,AutoEllipsis=true,Bounds=new Rectangle(pad,y,inner,Ui.Px(24))};
   Controls.Add(title);
   y+=Ui.Px(30);
-  var text=new Label{Text="Damit die Position gespeichert bzw. wiederhergestellt werden kann, muss das Programm beendet sein. "+
-   "„Beenden“ beendet genau diese Prozesse ("+process+".exe, PID "+String.Join(", ",ids.ToArray())+"); ungespeicherte Daten darin gehen verloren. "+
-   "„Immer ohne Rückfrage“ merkt sich das für dieses Programm (\"ForceKill\" in Positionen.json).",
+  var text=new Label{Text=Texte.Get(TextId.EndExplain,process,String.Join(", ",ids.ToArray())),
    Font=Ui.SmallFont,ForeColor=Ui.Muted,BackColor=Ui.Bg,Tag="muted",UseMnemonic=false,Bounds=new Rectangle(pad,y,inner,Ui.Px(76))};
   Controls.Add(text);
   y+=Ui.Px(88);
-  var always=new ModernButton("Immer ohne Rückfrage",ButtonKind.Secondary,null);
-  var keep=new ModernButton("Nicht beenden",ButtonKind.Secondary,null);
-  var kill=new ModernButton("Beenden",ButtonKind.Primary,null);
+  var always=new ModernButton(Texte.Get(TextId.EndAlways),ButtonKind.Secondary,null);
+  var keep=new ModernButton(Texte.Get(TextId.EndKeep),ButtonKind.Secondary,null);
+  var kill=new ModernButton(Texte.Get(TextId.EndKill),ButtonKind.Primary,null);
   always.Location=new Point(pad,y);
   kill.Location=new Point(w-pad-kill.Width,y);
   keep.Location=new Point(kill.Left-Ui.Px(10)-keep.Width,y);

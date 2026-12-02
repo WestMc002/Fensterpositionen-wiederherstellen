@@ -1,6 +1,6 @@
 # Fensterpositionen wiederherstellen - Release aus dem signierten Release-Paket
 # Das Paket entsteht auf dem PC des Herausgebers (Erstellen.bat: ZIP mit "Fensterpositionen
-# wiederherstellen.exe" und Anleitung.txt, dazu ein mit dem privaten Schluessel signiertes Manifest)
+# wiederherstellen.exe", Anleitung.txt und Manual.txt, dazu ein mit dem privaten Schluessel signiertes Manifest)
 # und liegt im Ordner Release. Der Workflow baut nichts selbst: Er prueft, dass ZIP und Manifest zur
 # Version passen (Name, Version, SHA-256 - die Signatur prueft erst das Programm, der Schluessel ist
 # nicht auf GitHub), und haengt beide an das Release.
@@ -8,6 +8,8 @@
 # (Eingabe der Versionsnummer). Ohne Eingabe gilt die Version aus dem neuesten
 # Commit "Fensterpositionen wiederherstellen <Version> - Aenderungen".
 # Gibt es das Release zur Version schon, wird nur der Text aufgefrischt.
+# Release-Text zweisprachig (ab 2.77): im Versions-Commit erst die deutschen Punkte ("- "), dann eine Zeile
+# "English:" und dieselben Punkte auf Englisch; daraus "## Änderungen", "## Changes" und "## Installation".
 # Vorabversion: steht im Titel des Versions-Commits "Vorabversion", wird das Release als
 # Vorabversion (Pre-release) angelegt. Per Hand: Eingabe "vorab" = ja/nein, auto = wie im Commit.
 # Vorabversionen liefert /releases/latest nicht aus - die Update-Pruefung bietet sie nicht an.
@@ -79,18 +81,31 @@ jobs:
           $ver = '${{ steps.ver.outputs.ver }}'
           # neuester Commit, dessen Text die Versionsnummer nennt
           $sha = git log --format=%H -F --grep="$ver" -n 1
-          $punkte = @()
+          # Text des Versions-Commits: Zeilen mit "- " auf Deutsch, danach eine Zeile "English:" und dieselben
+          # Punkte auf Englisch. Ohne "English:" gelten alle Punkte als deutsch (Versionen vor der Umstellung).
+          $punkte = @(); $points = @()
           if($sha) {
-            $punkte = @(git log -1 --format=%B $sha | Where-Object { $_ -match '^\s*- ' } | ForEach-Object { $_.Trim() })
+            $englisch = $false
+            foreach($z in @(git log -1 --format=%B $sha)) {
+              if($z -match '^\s*English:\s*$') { $englisch = $true; continue }
+              if($z -match '^\s*- ') { if($englisch) { $points += $z.Trim() } else { $punkte += $z.Trim() } }
+            }
           }
           $zeilen = New-Object System.Collections.Generic.List[string]
           if('${{ steps.ver.outputs.pre }}' -eq '1') {
             $zeilen.Add('> **Vorabversion** zum Testen. Die automatische Update-Prüfung bietet Vorabversionen nicht an.')
+            $zeilen.Add('>')
+            $zeilen.Add('> **Pre-release** for testing. The automatic update check does not offer pre-releases.')
             $zeilen.Add('')
           }
           if($punkte.Count -gt 0) {
             $zeilen.Add('## Änderungen'); $zeilen.Add('')
             foreach($p in $punkte) { $zeilen.Add($p) }
+            $zeilen.Add('')
+          }
+          if($points.Count -gt 0) {
+            $zeilen.Add('## Changes'); $zeilen.Add('')
+            foreach($p in $points) { $zeilen.Add($p) }
             $zeilen.Add('')
           }
           $zeilen.Add('## Installation')
@@ -100,6 +115,12 @@ jobs:
           $zeilen.Add('3. Fenster anordnen, Programme anhaken und „Positionen speichern“ anklicken; weitere Programme über „Programm hinzufügen“ aufnehmen.')
           $zeilen.Add('')
           $zeilen.Add('Voraussetzung: Windows 10/11 mit .NET Framework 4.5 oder neuer (in Windows enthalten). Update: Das Programm sieht selbst auf GitHub nach neuen Versionen und aktualisiert sich auf Klick. Signatur: `Fensterpositionen-wiederherstellen-<Version>.manifest` ist die signierte Prüfsumme des ZIP; installiert wird nur mit gültiger Signatur. Gespeicherte Positionen, Sicherungen und Protokolle liegen unter `%LOCALAPPDATA%\Fensterpositionen wiederherstellen`. Ausführliche Beschreibung und Versionsgeschichte: `Anleitung.txt` im ZIP.')
+          $zeilen.Add('')
+          $zeilen.Add("1. Download ``Fensterpositionen-wiederherstellen-$ver.zip`` and extract it into a folder of its own with write access (needed for automatic updates), e.g. ``C:\Tools\Fensterpositionen wiederherstellen``.")
+          $zeilen.Add('2. Start `Fensterpositionen wiederherstellen.exe` by double-clicking it.')
+          $zeilen.Add('3. Arrange the windows, check the programs and click “Save positions”; add more programs via “Add program”.')
+          $zeilen.Add('')
+          $zeilen.Add('Requirements: Windows 10/11 with .NET Framework 4.5 or later (included in Windows). Update: the program checks GitHub for new versions itself and updates with one click. Signature: `Fensterpositionen-wiederherstellen-<version>.manifest` is the signed checksum of the ZIP; updates are only installed with a valid signature. Saved positions, backups and logs are stored under `%LOCALAPPDATA%\Fensterpositionen wiederherstellen`. Full description and version history: `Manual.txt` in the ZIP; the language (German/English) can be chosen under Settings › Language.')
           [IO.File]::WriteAllText("$PWD\notes.md", ($zeilen -join "`n"), (New-Object System.Text.UTF8Encoding($false)))
           Get-Content notes.md -Encoding utf8
 
@@ -127,6 +148,7 @@ jobs:
           try { $namen = @($z.Entries | ForEach-Object { $_.FullName }) } finally { $z.Dispose() }
           if($namen -notcontains 'Fensterpositionen wiederherstellen.exe') { throw 'Im ZIP fehlt Fensterpositionen wiederherstellen.exe' }
           if($namen -notcontains 'Anleitung.txt') { throw 'Im ZIP fehlt Anleitung.txt' }
+          if($namen -notcontains 'Manual.txt') { throw 'Im ZIP fehlt Manual.txt' }
           Write-Host "Release-Paket in Ordnung: $($namen -join ', ') - SHA256 $hash, Schluessel $($werte['Schluessel'])"
 
       - name: Release anlegen

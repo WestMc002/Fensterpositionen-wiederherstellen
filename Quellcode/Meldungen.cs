@@ -76,11 +76,11 @@ public class MsgDialog:FixedSizeForm {
   // Knöpfe: Reihenfolge wie bei Windows, deutsche Beschriftungen.
   DialogResult escape;
   switch(kind) {
-   case MessageBoxButtons.OKCancel: Add("OK",DialogResult.OK);Add("Abbrechen",DialogResult.Cancel);escape=DialogResult.Cancel;break;
-   case MessageBoxButtons.YesNo: Add("Ja",DialogResult.Yes);Add("Nein",DialogResult.No);escape=DialogResult.No;break;
-   case MessageBoxButtons.YesNoCancel: Add("Ja",DialogResult.Yes);Add("Nein",DialogResult.No);Add("Abbrechen",DialogResult.Cancel);escape=DialogResult.Cancel;break;
-   case MessageBoxButtons.RetryCancel: Add("Wiederholen",DialogResult.Retry);Add("Abbrechen",DialogResult.Cancel);escape=DialogResult.Cancel;break;
-   case MessageBoxButtons.AbortRetryIgnore: Add("Abbrechen",DialogResult.Abort);Add("Wiederholen",DialogResult.Retry);Add("Ignorieren",DialogResult.Ignore);escape=DialogResult.Abort;break;
+   case MessageBoxButtons.OKCancel: Add("OK",DialogResult.OK);Add(Texte.Get(TextId.Cancel),DialogResult.Cancel);escape=DialogResult.Cancel;break;
+   case MessageBoxButtons.YesNo: Add(Texte.Get(TextId.Yes),DialogResult.Yes);Add(Texte.Get(TextId.No),DialogResult.No);escape=DialogResult.No;break;
+   case MessageBoxButtons.YesNoCancel: Add(Texte.Get(TextId.Yes),DialogResult.Yes);Add(Texte.Get(TextId.No),DialogResult.No);Add(Texte.Get(TextId.Cancel),DialogResult.Cancel);escape=DialogResult.Cancel;break;
+   case MessageBoxButtons.RetryCancel: Add(Texte.Get(TextId.Retry),DialogResult.Retry);Add(Texte.Get(TextId.Cancel),DialogResult.Cancel);escape=DialogResult.Cancel;break;
+   case MessageBoxButtons.AbortRetryIgnore: Add(Texte.Get(TextId.Abort),DialogResult.Abort);Add(Texte.Get(TextId.Retry),DialogResult.Retry);Add(Texte.Get(TextId.Ignore),DialogResult.Ignore);escape=DialogResult.Abort;break;
    default: Add("OK",DialogResult.OK);escape=DialogResult.OK;break;
   }
   result=escape;
@@ -194,7 +194,7 @@ public class InputDialog:FixedSizeForm {
   Controls.Add(error);
   y+=Ui.Px(20)+Ui.Px(14);
   var ok=new ModernButton(okText,ButtonKind.Primary,null){Margin=new Padding(0)};
-  var cancel=new ModernButton("Abbrechen",ButtonKind.Secondary,null){Margin=new Padding(0)};
+  var cancel=new ModernButton(Texte.Get(TextId.Cancel),ButtonKind.Secondary,null){Margin=new Padding(0)};
   ok.Width=Math.Max(Ui.Px(110),ok.Width);cancel.Width=Math.Max(Ui.Px(110),cancel.Width);
   ok.Location=new Point(width-pad-ok.Width,y);
   cancel.Location=new Point(ok.Left-Ui.Px(10)-cancel.Width,y);

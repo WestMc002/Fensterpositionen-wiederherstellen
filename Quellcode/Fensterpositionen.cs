@@ -41,6 +41,7 @@ static class Program {
   if(args.Length>0 && args[0]=="--screenshots"){
    // Screenshots für GitHub aus Beispieldaten (Demo.cs); Ziel standardmäßig der Ordner Screenshots neben der EXE.
    string dir=args.Length>1?args[1]:Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"Screenshots");
+   Texte.Language=UiLanguage.DE; // Screenshots für GitHub immer deutsch
    if(!Demo.RunScreenshots(dir))Environment.ExitCode=1;
    return;
   }
@@ -67,6 +68,9 @@ static class Program {
    MainForm.AutoRestore=true;
    if(restore+1<args.Length&&!args[restore+1].StartsWith("--"))Store.Override=args[restore+1];
   }
+  // Sprache der Oberfläche (ab 2.77) vor dem ersten Fenster setzen, auch für Felder, die beim Anlegen Texte holen
+  // (z. B. die Hinweisleiste). Unlesbare Einstellungen: Automatisch.
+  try {Texte.Language=MainForm.StartLanguage();} catch {}
   try {Application.Run(new MainForm());}catch(Exception e){MessageBox.Show(e.Message,"Fensterpositionen",MessageBoxButtons.OK,MessageBoxIcon.Error);}
  }
 }

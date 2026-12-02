@@ -1,0 +1,1158 @@
+﻿FENSTERPOSITIONEN (RESTORE WINDOW POSITIONS)
+============================================
+Version 2.77 (the build date is appended, e.g. 2.77.2026.1202)
+Deutsche Anleitung: Anleitung.txt
+Start: double-click "Fensterpositionen wiederherstellen.exe".
+If the folder Resources with Startwerte.json is next to the EXE, these values
+(program list and positions) are used as long as no positions of your own
+have been saved.
+Without start values (e.g. only the EXE from GitHub) the program starts with
+an empty list: add programs via "Add program" or import exported settings,
+then click "Save positions".
+Requires Windows with .NET Framework 4.x (included in Windows 10 and 11).
+
+Navigation
+----------
+The navigation is on the left of the window:
+- Programs: start page with the program list, Restore, Save positions,
+  Align and the log.
+- Edges per program: settings page for the edges (see below).
+- Align once: click any open window or choose it from the list and align it.
+- Settings (bottom, gear): menu with "Open backups", "Open logs",
+  "Open manual", "Show hidden programs again", "Export/Import settings",
+  "Language" and "About Fensterpositionen".
+☰ collapses the navigation (icons only) or expands it. The pin pins it:
+pinned, it stays open and pushes the content aside (default); otherwise it
+expands over the content (also when the mouse rests on it briefly) and
+collapses again after a selection or when the mouse leaves it. The choice is
+saved in Positionen.json (_nav).
+If you switch to another page via the navigation or close the window while
+"Edges per program" has unsaved changes, the program asks "Discard changes?"
+("No" is preselected and stays on the page). "Cancel" on the page discards
+without asking.
+
+Language
+--------
+The interface is available in German and English. Navigation > Settings >
+"Language" offers "Automatic" (like the Windows display language: German on a
+German Windows, otherwise English; the detected language is shown in
+brackets), "Deutsch" and "English". The new language applies after a restart,
+which the program offers right away. Saved in Positionen.json (_sprache); the
+choice belongs to this PC and is not taken over when importing.
+The log in the window appears in the selected language, including all error
+messages. Remain in German: the log files (TraceLogs), technical "Details" of
+update errors, the helper scripts of the update, the names of programs,
+groups and arrangements (e.g. "Standard") and the demo view of the
+screenshots. Texts from Windows (e.g. "Access is denied") appear in the
+language of Windows. "Open manual" and the "Manual" button in the About window open
+Manual.txt (English) or Anleitung.txt (German); if the file is missing, the
+other one.
+
+Arrangements
+------------
+To the right of "Save positions" is the active arrangement (default:
+"Standard"). Each arrangement has its own saved positions, its own edges per
+program and its own gap, e.g. "Work" and "Gaming".
+The program list, hidden programs, navigation, update settings and language
+apply to all arrangements.
+The arrangement menu offers:
+- the arrangements to switch between (check mark = active),
+- "New arrangement …": takes over positions and edges of the active
+  arrangement; then arrange the windows and click "Save positions",
+- "Rename …" and "Delete …" (not for "Standard"; deleting asks first, the
+  windows themselves stay as they are),
+- "Create desktop shortcut" (see below).
+Saved in Positionen.json: the values of "Standard" directly as before,
+further arrangements under _anordnungen, the active one under _anordnung.
+
+Restoring via a shortcut (without a window)
+-------------------------------------------
+Arrangement menu > "Create desktop shortcut" creates "Restore windows.lnk" or
+"Restore windows (<arrangement>).lnk" on the desktop (with the German
+interface "Fenster wiederherstellen …"). A double-click starts
+Fensterpositionen minimised, restores the arrangement and closes after
+1.5 seconds if everything worked. If there are errors, the window opens with
+the log.
+Restored are the programs that were checked the last time "Restore" or
+"Save positions" was used (per arrangement, _auswahl); without such a
+selection all programs with a saved position.
+Manual call: "Fensterpositionen wiederherstellen.exe" --wiederherstellen
+["name of the arrangement"]. Without a name the active arrangement is used;
+the active arrangement is not switched by this.
+The shortcut can be moved e.g. into the startup folder (Win+R,
+shell:startup). After renaming an arrangement, create the shortcut again.
+
+Restore
+Select programs and click "Restore".
+The selected programs are closed, their positions restored and then they are
+started. Backups are created before any change.
+First they are closed normally (WM_CLOSE). If the program is still running
+after 5 seconds (e.g. Discord stays in the notification area), the program
+asks: "Close" ends exactly the listed processes, "Don't close" (preselected)
+cancels for this program, "Always without asking" remembers this for this
+program ("ForceKill" in Positionen.json). Even then only the processes are
+ended that were bound at that moment via an open handle (process ID and start
+time), and only via exactly this handle; processes started later remain
+untouched. Processes of this program are only those with the same process
+name, in the same Windows session, in your own user account and with the
+program file in the folder of the registered EXE (or below it, e.g.
+Discord\app-…). Processes with the same name from other folders, sessions or
+accounts remain untouched (note in the log); without a registered program
+file nothing is ever closed. If the program from this folder runs with
+administrator rights or under another account, nothing is changed for this
+program (please close it yourself).
+Only an .exe is started, and its path is checked immediately beforehand (not
+on the network, no reparse point – unless the entry allows it with
+"AllowNetwork" –, only then is it checked whether it exists; a network path is
+never queried without permission, not even for the program list); the EXE is
+started directly, only via the shell if Windows demands administrator rights
+(e.g. Task Manager).
+Finish open, unsaved work beforehand.
+After that the checked edges from "Edges per program" are aligned with their
+gaps (like "Automatic"), also for TeamSpeak 3, Easy2Sync and your own
+programs. Programs without a checked edge stay exactly at the saved position.
+So "Edges per program" determines where a window should be; the saved
+position applies to everything else (e.g. the width with only Top/Bottom).
+
+Why "Save positions" when there is "Edges per program"?
+"Save positions" remembers the position, size and screen of each window.
+This is still needed for:
+- everything that is not checked under "Edges per program", e.g. width and
+  horizontal position if only Top and Bottom are checked,
+- the screen: aligning is done on the screen on which the window is after
+  restoring,
+- programs without a checked edge (e.g. new programs of your own),
+- programs that are restarted (Task Manager, DU Meter, Franz, TeamSpeak 6,
+  Discord, GPU-Z): they start right at the saved position before the
+  correction takes effect.
+If all four edges are checked for a program, "Edges per program" determines
+position and size completely; it then only has to be saved once so that the
+correct screen is known.
+
+Save positions
+First move the windows to the desired places.
+Select the desired programs and click "Save positions".
+The programs are closed so that their settings are written.
+Programs that were running before are started again afterwards.
+The new values apply to future restores.
+
+Start values
+Task Manager: position values from settings_bak.json.
+Franz: windowState from app-state.json.
+Discord: WINDOW_BOUNDS, IS_MAXIMIZED and IS_MINIMIZED from settings.json.
+TeamSpeak 6: ts_main_window from placement.json.
+DU Meter and GPU-Z: values from the specified REG files.
+The start values were taken over on 19.10.2026.
+Other settings in the JSON files are preserved in content; the formatting of
+the files may change.
+
+TeamSpeak 3
+Handled like Easy2Sync: "Save positions" measures the open TeamSpeak 3 window
+(position and size), "Restore" moves it directly. TeamSpeak 3 is not closed
+for this, settings.db is not changed (bookmarks, identities and settings stay
+untouched). If TeamSpeak 3 is not running, it is started and the window is
+placed afterwards; TeamSpeak 3 remembers the position itself the next time it
+is closed.
+Up to version 2.30 the whole database was backed up and replaced instead.
+After the update, click "Save positions" once with TeamSpeak 3 open. Old
+database backups in the Sicherungen folder are kept.
+
+Storage locations
+Settings folder (from version 2.13):
+%LOCALAPPDATA%\Fensterpositionen wiederherstellen
+Own positions and program list:
+%LOCALAPPDATA%\Fensterpositionen wiederherstellen\Positionen.json
+Backups:
+%LOCALAPPDATA%\Fensterpositionen wiederherstellen\Sicherungen
+Log files (one file per day, files older than 30 days are deleted; one line
+per entry, line breaks and control characters e.g. from window titles appear
+there as \n, \r, \t or \uXXXX):
+%LOCALAPPDATA%\Fensterpositionen wiederherstellen\TraceLogs\Protokoll-YYYY-MM-DD.txt
+"Open backups" (Navigation > Settings) opens the Sicherungen folder, "Open
+logs" the TraceLogs folder; both are also available in the About window.
+Up to version 2.12 everything was stored under
+%LOCALAPPDATA%\WestMc\Fensterpositionen. On the first start of 2.13,
+Positionen.json and backups are copied from there into the new folder once
+(noted in the log). The old folder remains unchanged and can be deleted
+manually afterwards.
+Startwerte.json is only used as long as no Positionen.json of your own exists.
+File backups can be copied back manually while the target program is closed.
+Registry backups are stored as JSON: DU Meter as a Base64 binary value, GPU-Z
+as strings. They are not directly importable REG files.
+
+Errors
+Each program gets its own status message; details are in the log.
+If permissions are missing (e.g. a Task Manager started elevated), starting as
+administrator may be necessary.
+No automatic elevation is requested.
+
+Testing
+EXE compiled; restoring and backups tested with test files, as well as the
+protection of other settings and the rejection of missing values.
+Self-test: "Fensterpositionen wiederherstellen.exe" --self-test
+It works only in the temp folder (%TEMP%\Fensterpositionen wiederherstellen),
+the result is written there to Testergebnis.txt ("OK: ..." or "FEHLER: ...").
+The test data is deleted again after a successful test.
+Interface checked visually.
+The actual programs and the registry were not changed during the test.
+
+Folders in the project
+----------------------
+Quellcode         Fensterpositionen.cs   program start, name, EXE details
+                  Hauptfenster.cs        main window and procedures
+                  Dialoge.cs             About window and the pages "Add
+                                         program", "Align once",
+                                         "Edges per program"
+                  Meldungen.cs           messages and questions in the
+                                         program design
+                  Oberflaeche.cs         colours, fonts, controls
+                  Ausrichten.cs          measure, align and move windows
+                  Speicher.cs            positions, backups, log, self-test
+                  Demo.cs                screenshots for GitHub (--screenshots)
+                  Update.cs              update check via GitHub, self-update
+                  Texte.cs               all interface texts in German and
+                                         English (Texte.Get, TextId)
+                  VersionInfo.cs         generated by Erstellen.bat
+Resources         Fensterpositionen.ico, GS-Logo.png, Startwerte.json
+                  (needed by the program or embedded)
+Design            drafts and images only, not needed by the program:
+  Icon-Vorschläge   icon drafts (ICO, SVG, overview image)
+  Vorschau          earlier preview images (no longer generated)
+Backup            backup of the whole project per version
+Screenshots       images for GitHub (README.md), in light/dark pairs:
+                  hell/dunkel (main window), ablauf-, kanten-, hinzufuegen-,
+                  einmalig- and info-;
+                  generated by the program on request during the build
+The project folder itself only contains Erstellen.bat, the EXE, Anleitung.txt,
+Manual.txt, README.md, README.en.md, .gitignore and the folders (Erstellen.log
+is created during the build).
+In addition, the shortcut "Fensterpositionen wiederherstellen.lnk" stays there
+on purpose.
+There is no TraceLogs folder in the project: the log files are stored, like
+positions and backups, under %LOCALAPPDATA%\Fensterpositionen wiederherstellen.
+
+Aligning visible window edges
+-----------------------------
+Align (second row of buttons): "Top", "Bottom", "Left" and "Right" move the
+selected windows to the respective edge;
+"↔ Centre" centres them horizontally (same gap left and right),
+"↕ Centre" vertically (same gap top and bottom), the size is kept;
+"Automatic" aligns all edges that are checked under "Edges per program" at
+once (see below).
+To the right is the gap in screen pixels (default 18, 0 to 200); the value
+last used is saved. The following sections use 18 px as an example. Several
+directions one after another add up (e.g. "Bottom" and then "Left"). The
+buttons only move; what is checked under "Edges per program" applies
+permanently.
+
+The "Bottom" button moves the selected, already open windows. It measures the
+visible bottom edge via DWM and takes invisible Windows window borders and DPI
+scaling into account.
+Target: 18 physical screen pixels gap to the bottom edge of the work area.
+With the taskbar at the bottom this corresponds to the gap to the taskbar.
+Edges per program: via "Edges per program" (navigation on the left, at the
+top of the program list header or by right-clicking in the list) you can set
+for each program, also your own, at which edges it is aligned:
+Top, Bottom, Left, Right, ↔ Centre (horizontal) and ↕ Centre (vertical).
+- "Automatic" aligns all checked edges together.
+  Top + Bottom = full height, Left + Right = full width.
+  ↔ Centre only applies if neither Left nor Right is checked,
+  ↕ Centre only if neither Top nor Bottom is checked.
+- The individual buttons only align programs for which this column is
+  checked; the others show "Alignment skipped".
+- Unchecked edges stay as they are (e.g. Left not checked: the horizontal
+  position of the window is kept).
+Own gap per edge: with Top, Bottom, Left or Right checked, a field for the gap
+in px (0 to 5000) appears next to it.
+- Field empty: the general gap from the Align row applies.
+- Number entered: this gap applies only to this program and this edge, e.g.
+  TeamSpeak 6 top and bottom empty (18 px), left 1200 px.
+- "Measure" takes the current gaps of the open window into the fields of the
+  checked edges. This lets you define a moved window as the new alignment:
+  move the window there, check the edges, "Measure", "Save".
+- Measured from the visible window edge to the edge of the work area of the
+  screen on which the window is.
+- The own gaps apply to "Automatic", the individual buttons, "Restore" and the
+  correction at start-up. "Defaults" empties the fields and sets all
+  references to the screen edge.
+Neighbouring program: below the px field it says what the gap refers to
+("at the edge ▾"). Clicking it opens the selection: screen edge or another
+program of the list, e.g. for TeamSpeak 3 "Left: right of Discord" with
+18 px. Then the left edge of TeamSpeak 3 is always 18 px to the right of
+Discord, even if Discord becomes wider or narrower.
+- Reference per edge: Left = right of, Right = left of, Top = below,
+  Bottom = above the neighbouring program.
+- For such edges "Measure" measures the gap to the neighbouring window.
+- When aligning and restoring, neighbouring programs are processed first if
+  they are also checked.
+- If the neighbouring program is not open, this edge stays unchanged (note in
+  the log).
+- The window must still fit completely into the work area.
+Saved in Positionen.json (_edgerefs).
+If programs refer to each other (e.g. Task Manager left at TeamSpeak 3 and
+TeamSpeak 3 right at Task Manager) or in a circle, these references are marked
+orange and the status line names them. This works, but when aligning, the
+position the other window currently has is what counts.
+Defaults ("Defaults", as up to version 2.23):
+  Task Manager   Bottom, Right
+  DU Meter       Top, Right
+  Franz          Top, Bottom, Left
+  TeamSpeak 3    Top
+  TeamSpeak 6    Top, Bottom
+  Discord        Bottom, Left
+  Easy2Sync      ↔ Centre
+  GPU-Z          Bottom
+  own programs   no default (freely selectable)
+Changes are applied only with "Save", "Cancel" (Esc) discards all changes.
+Invalid values (e.g. more than 5000 px) are reported in a red line to the left
+of the buttons; the page then stays open. Notes (Measure, Defaults, mutual
+references) are shown in grey next to "Defaults". The buttons are placed as
+usual: "Cancel" on the left, "Save" on the far right. After saving, the page
+stays open and shows a green "Saved" for 4 seconds; the details are in the
+log.
+Saved in Positionen.json (_edges, own gaps in _edgegaps).
+If no edge is checked for a program (default for your own programs), it is not
+aligned and shows "No edges set".
+
+Align once: the page "Align once" (navigation on the left) aligns any open
+window without adding it to the list.
+1. Click "Align once"; the page immediately waits for the selection.
+2. Click the desired window (Esc cancels) or choose it at the bottom left in
+   the list "Open windows" – handy if it is covered by the program window
+   ("Refresh" reloads the list). Title and program appear on the page,
+   Fensterpositionen comes to the front again; "Click window" chooses
+   another one.
+3. Click Top, Bottom, Left, Right, ↔ Centre or ↕ Centre. Several directions
+   one after another add up (e.g. "Bottom" and "↔ Centre").
+The set gap applies. Nothing is saved: no position, no rule and no correction
+at start-up. The result appears at the bottom right under "Recently aligned"
+(until the program is closed, newest at the top) and in the log.
+Windows of programs with administrator rights can only be moved if this
+program also runs as administrator.
+Minimised or maximised windows must first be restored to normal.
+Window sizes and horizontal positions are kept.
+The function checks the new visible edge and reports deviations.
+Then click "Save positions" to keep the values permanently.
+An actual alignment of the user windows was not tested in the development
+environment; the new EXE was compiled, the file handling tested and the
+interface checked visually.
+
+Aligning at the top and on the sides
+------------------------------------
+1. Open TeamSpeak 3, TeamSpeak 6, Franz and Task Manager normally.
+2. Select these four programs in the program.
+3. Click "Automatic".
+   TeamSpeak 3: 18 physical screen pixels at the top.
+   TeamSpeak 6: 18 physical screen pixels at the top and bottom; the height is
+   adjusted.
+   Franz: 18 physical screen pixels each at the top, bottom and left; the
+   height is adjusted.
+   Task Manager: 18 physical screen pixels on the right;
+   its vertical position is kept.
+   The reference is the work area of the respective screen.
+4. Click "Save positions" to keep the result permanently.
+DU Meter: 18 physical screen pixels each at the top and right.
+Discord is aligned left and bottom at 18 screen pixels; the height is kept.
+GPU-Z stays unchanged with this button.
+For Franz and TeamSpeak 6 the height is adjusted to the work area; the width
+is kept. DU Meter and Task Manager are only moved.
+
+
+DU Meter service
+----------------
+After DU Meter has been aligned successfully, the program restarts DUMeterSvc
+and waits for the service status each time.
+This applies to aligning via the buttons. With bottom alignment, DU Meter
+continues to be skipped.
+Restarting usually requires administrator rights:
+if needed, start "Fensterpositionen wiederherstellen.exe" as administrator via
+right-click.
+If the restart fails, the log shows that the window has already been aligned
+but the service restart failed.
+The service was not actually restarted during the development test.
+
+Correction at start-up
+----------------------
+After starting via "Restore" and after the restart when saving, the checked
+edges from "Edges per program" (with own gaps and neighbouring programs) are
+applied again and checked during the loading phase. This takes about
+14 seconds per program, with a delayed start up to about 27. Programs without
+a checked edge are not corrected.
+Up to version 2.32 the alignment used last applied instead.
+For DU Meter a service restart also follows the start-up correction.
+Direct starts via Windows shortcuts or autostart are not monitored.
+The program must start the programs itself to correct them.
+At 175 % scaling, Windows may round by one pixel.
+
+The geometry function was tested on a separate test window:
+top/bottom/left 18 px with at most 1 px rounding, width kept, repeated
+alignment stable. The start-up of Franz and Discord could not be tested in the
+development environment.
+
+DU Meter after restoring
+------------------------
+After DU Meter has been restored, DUMeterSvc is now restarted regardless of a
+saved alignment rule.
+If a rule exists, the service restart follows the start-up correction. Only
+one service restart takes place per restore.
+The restart is also attempted if the start-up correction failed.
+A failed registry import does not reach this step.
+Success or failure of the service restart is logged.
+Restarting the service usually requires administrator rights.
+The actual service was not changed during the development test.
+
+Accent colour
+-------------
+The main button, check marks, version badge, progress bar and the website link
+use the Windows accent colour (Settings > Personalisation > Colours).
+As in Windows 11: in light mode a darker shade with white text, in dark mode a
+lighter shade with black text. If an accent colour is too light or too dark,
+it is adjusted automatically for good readability.
+Green, red and yellow for the status stay fixed. The accent colour is noted in
+the log at start-up; a change in Windows is applied immediately.
+
+Easy2Sync
+---------
+Easy2Sync stores its window position in a binary file of its own
+(%APPDATA%\Itsth\Easy2Sync\easy2sync.odb), which is not changed.
+Instead the program measures the open Easy2Sync window directly:
+"Save positions" reads the current position and size without closing
+Easy2Sync. "Restore" moves the open window to this position; if Easy2Sync is
+not running, it is started and the window is then placed several times.
+Easy2Sync remembers the new position itself the next time it is closed.
+Easy2Sync64Bit.exe is used (if present), otherwise Easy2Sync.exe, from
+C:\Program Files (x86)\Easy2Sync. Both variants are recognised.
+"Top", "Bottom", "Left" and "Right" also work for Easy2Sync.
+If Easy2Sync runs with administrator rights, a normally started program may
+not move its window (message "Access denied"). Then click "As administrator"
+at the top; the program restarts with administrator rights (the title bar
+shows "(Administrator)").
+"Automatic" centres Easy2Sync horizontally (default: only ↔ Centre); size and
+height are kept. Then click "Save positions".
+Further open Easy2Sync windows (e.g. the window "Synchronisation: ...") are
+placed horizontally centred over the Easy2Sync main window after each
+alignment and restore of Easy2Sync, regardless of the edges under "Edges per
+program". Size, height and vertical position stay; if the window then sticks
+out of the screen, it is pushed back in.
+Easy2Sync remembers their position itself when they are closed. If the window
+is not open at the moment, it stays unchanged; then click again the next time
+with the window open.
+
+Program list (from 2.52)
+------------------------
+All programs are stored in Positionen.json under "_programme"; no program list
+is built into the program any more (up to 2.51, Task Manager, DU Meter, Franz,
+TeamSpeak 3/6, Discord, Easy2Sync and GPU-Z were built in). On the first start
+of 2.52 the list is created once: from "_programme" in
+Resources\Startwerte.json (if present) and your own programs (previously
+"_custom"). Before that, Positionen.json is copied into the Sicherungen folder
+("vor-Programmliste-Positionen.json").
+Saved positions, edges, arrangements and hidden programs remain unchanged. If
+Startwerte.json was missing at that time, programs and positions can be taken
+over later from Startwerte.json with "Import settings …" (replaces the current
+settings).
+After that only this list applies; it can be edited, e.g. to change a path or
+to add a program with a settings file.
+An entry:
+  Id              unique name, e.g. "discord" (not starting with _)
+  Name            display in the list
+  ProcessName     process without .exe; AltProcessName: second process name
+  Exe, Args       program file (for starting, only .exe) and start parameters
+  File + Keys     the position is stored in a JSON file of the program
+                  (fields); only .json under %LOCALAPPDATA% or %APPDATA%, not
+                  on the network, not behind a link (reparse point)
+  RegistryPath + Keys
+                  the position is stored in the registry (HKEY_CURRENT_USER,
+                  values; the value kind is saved as well, supported: binary,
+                  DWord, QWord, string, expandable string, multi-string; the
+                  name "_Registrytypen" is reserved for this);
+                  only under Software\…, not under Classes, Policies,
+                  Wow6432Node, Microsoft\Windows\CurrentVersion (e.g. Run),
+                  Microsoft\Windows NT\CurrentVersion and Command Processor
+                  without File/RegistryPath: the window is measured and moved
+                  directly (as with "Add program")
+  DefaultEdges    default for "Edges per program": top, bottom, left,
+                  right, hcenter, vcenter
+  CenterOthers    true: further windows centred over the main window
+                  (Easy2Sync)
+  RestartService  restart a service after changing/restoring (DU Meter:
+                  DUMeterSvc)
+  EndTask         stop a scheduled task before closing (Task Manager:
+                  "Task Manager starten"); if it is missing or still running
+                  after 5 seconds, nothing is changed for the program
+  AllowNetwork    true: the program file may be on the network or behind a
+                  reparse point (otherwise it is not started)
+  ForceKill       true: if the program does not respond to normal closing,
+                  end it without asking
+  Group           group in the program list (empty = no group)
+  WindowTitle     only the window with this title (otherwise one that
+                  contains it); empty = main window of the program
+Paths are written with placeholders without user names, e.g. %LOCALAPPDATA%,
+%APPDATA%, %ProgramFiles%, %ProgramFiles(x86)%, %WINDIR%. Only edit the file
+while the program is closed; invalid entries (without Id or ProcessName) are
+skipped.
+
+Exporting and importing settings
+--------------------------------
+Navigation > Settings > "Export settings …" saves the whole Positionen.json as
+a JSON file: program list, saved positions, edges per program, all
+arrangements, hidden programs, navigation and update settings (e.g. as a
+backup or for another PC).
+"Import settings …" replaces all settings with such a file:
+- The file is first read and checked completely: at most 8 MB, 500 programs
+  and 100 arrangements, each program ID only once.
+- Then a preview shows all programs in the file, each in full with start
+  command (program file and parameters) and write target (position file with
+  fields or registry key with value names); the tooltip shows the whole text.
+- A program's start command and write target only apply if they are already
+  set exactly like this on this PC ("As on this PC"; this PC's settings are
+  then taken over) or if the program is checked in the preview (by click,
+  space bar or "Check all"). The check mark applies to exactly the displayed
+  entry with all its details. Otherwise, for a program known here (same ID),
+  this PC's settings are kept; an unknown program only comes into the list
+  with name, group and window position (no start, no write target).
+  Write targets that are not permitted (see program list, File/RegistryPath)
+  and program files that are not an .exe are never taken over.
+- Highlighted are programs with a network path (\\Server\…, //Server/…,
+  file://…, mapped network drives, also in the parameters) or an indirect
+  target (program or position file behind a reparse point, e.g. app execution
+  alias, junction, symbolic link) and special cases (restart service, end
+  scheduled task, close without asking). They are only taken over if the
+  respective switch is on (default off): otherwise these programs are dropped,
+  or for special cases only these details. Special cases also only apply to
+  checked programs. A checked program with a network path or indirect target
+  gets "AllowNetwork". "Cancel" is preselected.
+- Update settings ("Check automatically", "Update automatically", last
+  check), the pin of the navigation and the language belong to this PC and are
+  never taken over from the file.
+- The new settings are first written completely into a helper file, then the
+  current Positionen.json is stored in the Sicherungen folder
+  ("vor-Import-Positionen.json"; if this fails, everything stays as it is)
+  and only then replaced. If an error occurs after that, the old state is
+  restored. Then the program restarts.
+A Positionen.json, a Startwerte.json or files of older versions can also be
+imported (the program list is then created as during the update).
+
+Groups
+------
+Programs can be organised in groups, e.g. "Communication" (Discord,
+TeamSpeak) and "System" (Task Manager, DU Meter). Programs without a group are
+at the top, below them one heading line per group (aligned with the programs
+without a group) with check box, name, number of programs and on the right the
+arrow to expand/collapse; the programs of the group are indented.
+- Into a group: right-click the program > "Group …" > choose a group,
+  "New group …" or "No group"; or drag the program below the heading or
+  between the programs of a group.
+- Clicking the heading (or arrow left/right) collapses or expands the group;
+  the check box checks or unchecks all programs of the group (dash = only
+  some checked). Collapsed programs stay checked and are processed as well.
+- Moving groups: drag the heading with the mouse to another position (the
+  group moves with all its programs) or Ctrl+arrow up/down on the heading.
+  Programs without a group stay at the top.
+- Right-click the heading: "Rename group … …", "Dissolve group …" (the
+  programs stay, only without a group), "Collapse/Expand all groups".
+Groups and collapsed groups apply to all arrangements; saved in the program
+list ("Group") and under "_gruppenzu".
+
+Order
+-----
+Programs can be dragged to another position in the list with the mouse (a line
+in the accent colour shows the insertion point, Esc cancels) or moved with
+Ctrl+arrow up/down. Sorting by name (right-click):
+- on a group heading or a program of a group: "Sort group … by name" sorts
+  only this group,
+- on a program without a group: "Sort programs without a group by name",
+- "Sort each group by name" (without groups: "Sort by name") sorts the
+  programs within each group.
+The order of the groups themselves always stays as it is. The order is saved
+immediately in the program list ("_programme") and applies to all
+arrangements; hidden programs keep their place.
+
+In "Edges per program", clicking the column heading "Program" sorts the table
+by name (A–Z, Z–A) or back into the order of the program list; this does not
+change any settings.
+
+Programs with several windows (e.g. Steam)
+------------------------------------------
+Some programs have several separate windows of the same process, e.g. Steam:
+the main window and the friends list both belong to steamwebhelper.exe. Then
+add each window separately:
+1. Open Steam and the friends list, choose "Add program" and enter "Steam" or
+   "steamwebhelper" in the search at the top.
+2. Choose the window "Steam"; "Only the window “Steam”" is already checked
+   (the list shows "several windows"). Add.
+3. Add the window "Friends" (or whatever it is called for you) in the same
+   way.
+4. In "Edges per program" align the main window as usual, for the friends list
+   e.g. Left "at Steam" with gap 0 and Top and Bottom as for the main window:
+   it then sits directly to the right of it with the same height, as if
+   docked.
+The window title is saved ("WindowTitle"); the search looks first for exactly
+this title, otherwise for a title that contains it. Without a matching window
+nothing is moved. If a program changes its title all the time (e.g. with file
+names), do not set the check mark.
+"Align once" also lists all windows of a program.
+If a program is already in the list without a window title, "Add program"
+shows its windows with the note "already in the list – only with window
+title"; they can then only be added as a single window.
+
+Renaming a program
+------------------
+Right-click a program > "Rename … …" changes the name in the list, e.g. "Epic
+Games Launcher" to "Epic". Saved positions, edges, neighbour references and
+group are kept (they are tied to the ID, not to the name). Two programs must
+not have the same name.
+
+Hiding and removing programs
+----------------------------
+Programs whose program file is missing and which are not running do not
+appear in the list (noted in the log at start-up).
+Installed but unneeded programs: right-click the row > "Hide …". Saved
+positions are kept.
+Show again: right-click in the list > "Show hidden programs again" (also
+under Navigation > Settings).
+The selection is saved in Positionen.json (_hidden).
+Right-click > "Remove … …" deletes the program (after asking) from the program
+list, together with its saved position and edges in the active arrangement.
+The program itself stays unchanged. To get it back: add the program again or
+import exported settings.
+
+Adding your own programs
+------------------------
+"Add program" (top right in the program list) lets you add any open window,
+e.g. browsers, Explorer programs or tools.
+1. Open the program and move its window to the desired place.
+2. Click "Add program": the page lists the open windows; the search field at
+   the top filters by window title, program (.exe) or description (arrow keys
+   select, Enter adds).
+   Select the window, change the name if needed, then click "Add" ("Cancel"
+   returns to the program list without changes).
+   The current position and size are saved right away.
+Your own programs are handled like Easy2Sync and TeamSpeak 3: they are never
+closed, "Save positions" measures the open window, "Restore" moves it back.
+If the program is not running, it is started (if the program path is known)
+and the window is placed afterwards.
+Aligning also applies to your own programs; you set their edges under "Edges
+per program" (default: none, freely selectable).
+The program is recognised by its process name (e.g. notepad.exe); its main
+window is used. The program is added at the end of the program list.
+Hiding and removing as for all programs (see above).
+Programs with administrator rights appear without a program path; they are
+then not started automatically. To move such windows, use "As administrator".
+
+Publishing on GitHub
+--------------------
+Repository: https://github.com/WestMc002/Fensterpositionen-wiederherstellen
+Licence: GNU General Public License v3.0 or later (file LICENSE).
+Exception: the GS logo (Resources\GS-Logo.png) is excluded from the GPL, all
+rights reserved; it may only be passed on unchanged together with the program.
+Uploaded are the source code (without VersionInfo.cs), Resources (without
+Startwerte.json), Screenshots, Erstellen.bat, Anleitung.txt, Manual.txt,
+README.md (German), README.en.md (English), LICENSE, .gitignore,
+.gitattributes and the folder Release (signed release package).
+Not uploaded are Backup, Design, the EXE, Erstellen.log, the shortcut (.lnk)
+and Resources\Startwerte.json; this is controlled by the file .gitignore.
+Startwerte.json contains the window coordinates of the own monitor setup and
+stays only in the project folder.
+Screenshots: "Fensterpositionen wiederherstellen.exe" --screenshots [target
+folder] (default: folder Screenshots next to the EXE). Erstellen.bat asks for
+this (default No after 10 seconds, never with /nopause). The windows are shown
+briefly in the middle of the main screen and captured once each against a
+black and a white background; from this, round transparent corners and the
+Windows shadow are created. Do not use mouse and keyboard during this.
+The images show a demo view (always in German): without your own programs,
+without the administrator note and with %LOCALAPPDATA% instead of the user
+folder. The log also shows paths like this. Generated in light and dark each:
+main window, a demo sequence (own program added, windows aligned), the page
+"Edges per program" with the defaults, the page "Add program" and the page
+"Align once" with fixed demo lists instead of the open windows, and the About
+window. Errors are written to Screenshots\Fehler.txt (not uploaded).
+Downloads (releases): Erstellen.bat creates the release package in the folder
+Release – a ZIP with the EXE, Anleitung.txt and this manual, plus the manifest
+signed with the private key (key and Signieren.ps1 are in ..\Signatur, never in
+the repository). The folder Release is uploaded as well; GitHub builds nothing
+itself, but checks name, version and checksum and attaches ZIP and manifest
+unchanged to the release. The release page shows the changes of the version
+at the top in German ("Änderungen") and English ("Changes"): the changes
+commit first lists the German points, then a line "English:" and the same
+points in English. .gitattributes ensures that manifest and ZIP stay
+byte-identical.
+
+About and signature
+-------------------
+At the bottom, as in Monitor Dimmer, "© year · Fensterpositionen" is on the
+left, on the right the GS logo with "Günther Schoder" and "www.westmc002.de";
+clicking it opens the website. Clicking the version badge at the top opens the
+About window (version, build date, colour scheme, storage location, updates,
+manual, backups, logs).
+
+Updates
+-------
+Fensterpositionen asks GitHub for the latest version
+(github.com/WestMc002/Fensterpositionen-wiederherstellen, Releases).
+Only the public release list is read; no data is transmitted and no sign-in
+is needed.
+- Shortly after each start (about 15 seconds) a silent check is made. It can
+  be switched off in the About window with the switch "Check automatically".
+  When restoring via a shortcut, no check is made.
+- In the About window the row "Updates" shows the state with a symbol (Up to
+  date, Version x available, Pre-releases only, Check not possible, Not
+  checked yet) and below it briefly the date of the last check or the reason
+  ("Not reachable.", "No connection.", "No response.", "Too many
+  requests.", "Response unreadable."). Clicking "Details" expands the
+  original technical text (selectable and copyable, in German), "Less"
+  collapses it again. The button on the right is called "Check now", with a
+  new version "Update" (closes the About window and starts the update) or in
+  the project folder "Release page". The result of a manual check is shown
+  only there; in the main window a note appears only for a new version.
+- "Update automatically" (About window, default off, only together with
+  "Check automatically"): if the check at start-up finds a new version, it is
+  installed without asking as soon as Fensterpositionen is not busy (no
+  restore/save running, no unsaved changes in "Edges per program", no dialog
+  open) – otherwise a new attempt every 5 minutes. Fensterpositionen then
+  restarts by itself.
+- From the confirmation of an update (or the automatic start) no new
+  alignment begins, not even under "Align once". A running alignment and a
+  further instance of Fensterpositionen (second window or "Restore" via a
+  shortcut) are waited for up to 2 minutes and checked again immediately
+  before the replacement; if something is still running then, the update is
+  postponed (automatic: new attempt after 5 minutes, manual: note). If a
+  further instance starts exactly between this check and the replacement, the
+  EXE cannot be replaced; then the previous version stays and starts again.
+  If the program is under "Program Files", Windows asks for administrator
+  rights at every update. If it fails, the note at the top stays and the About
+  window shows the reason.
+- If there is a newer version, a note appears at the top of the main window:
+  "Update now" downloads the ZIP, closes Fensterpositionen, replaces the EXE
+  and the manuals and restarts the program. Saved positions and settings
+  (%LOCALAPPDATA%) are kept; the result is then in the log. "Release page"
+  opens the page in the browser, "Later" hides the note until the next check.
+  If the window is narrow, the note has two lines ("New version x", below it
+  "Installed is y").
+- Signed updates: only a ZIP with exactly the expected name
+  ("Fensterpositionen-wiederherstellen-<version>.zip") from the download
+  address of this repository is installed, if the signed manifest
+  ("….manifest", RSA signature with the publisher's main or reserve key) is
+  valid and the SHA-256 checksum of the ZIP matches it.
+  If the signature is missing or does not match, the note or the About window
+  shows the reason ("Not signed.", "Signature invalid.") and "Update now" only
+  opens the release page. Size of the ZIP at most 64 MB; only the EXE,
+  Anleitung.txt and Manual.txt are taken over (Manual.txt only reaches the PC
+  with the second update after 2.77, because the update script comes from the
+  previous version; with the first one it is only in the ZIP).
+- Replacement: a helper script waits until Fensterpositionen has closed,
+  checks manifest and checksum again and replaces the EXE and the manuals one
+  by one via helper files. Before that it creates a journal (all planned
+  files, a backup with checksum for each file, written durably to disk); if
+  something fails, the previous version is restored and started again. The
+  result is stored in a separate file per update attempt and then in the log.
+- If an update remains incomplete (e.g. crash, power failure): if according to
+  the journal nothing was changed, Fensterpositionen silently cleans up the
+  remains. Otherwise "Update now" offers to restore the previous version; after
+  that the update can be installed again. Before that the whole journal is
+  checked (structure, unique targets, checksums of the backups). If something
+  does not match or the restore breaks off after the first file has been reset,
+  the result is "OFFEN" (open): nothing more is changed, Fensterpositionen does
+  not restart by itself. Installing, restoring and cleaning up use the same
+  lock.
+  A restore with administrator rights (program folder without write access)
+  only resets backups with a checksum in the journal. An update left over from
+  2.67 has none: then please download Fensterpositionen again (the message
+  offers the download page).
+- If Fensterpositionen runs with administrator rights (started "As
+  administrator"), it does not update with these rights: after asking,
+  Fensterpositionen has itself restarted by Windows Explorer with normal
+  rights (like a double-click) and installs the update there without asking
+  again (with "Update automatically" without asking as soon as nothing is
+  running). The previous instance closes only once the new one is running (at
+  most 10 seconds). The restart stays in the same user account: if the Windows
+  desktop belongs to another account (e.g. "Run as different user"),
+  Fensterpositionen does not restart but asks you to start it normally in your
+  own account. It installs only once the previous instance has definitely
+  closed (at most 10 seconds), otherwise a note appears. If the PC verifiably
+  has no normal rights (User Account Control off or the built-in
+  "Administrator" account without filtering, e.g. on Windows Server), update
+  and restore run with administrator rights, but always via a protected folder
+  under %ProgramData%. The helper scripts also check their actual rights.
+- If the program folder is under "Program Files" or similar without write
+  access, Windows asks for administrator rights when updating. The script then
+  works in a protected folder under %ProgramData% and only changes something
+  once the invisible restart helper is ready and has confirmed receipt;
+  Fensterpositionen then starts again with normal rights.
+  If the elevated script can only be tracked via its process ID (no access, no
+  start time), only its result counts: if it does not arrive within 2 minutes,
+  the restart helper reports "OFFEN" and does not restart. If a version before
+  2.68 is restored this way, the restart helper shows the result itself and
+  starts it normally.
+- Restore with administrator rights: working folder, journal, folder Alt and
+  every backup must be protected (no reparse point, owner Administrators or
+  SYSTEM, no write, delete or permission-change rights for other accounts).
+  Otherwise nothing is restored and nothing is written into the working
+  folder; the log then reports "Ergebnis unbekannt" (result unknown).
+- In the project folder (with Erstellen.bat) nothing is ever replaced, because
+  the EXE is created there by the build; "Update now" then opens the release
+  page.
+- Download, helper script and Update.log are stored in the temp folder under
+  "Fensterpositionen wiederherstellen-Update".
+
+The logo GS-Logo.png is embedded into the EXE during the build.
+File properties of the EXE: copyright "© 2026 Günther Schoder", no company
+name.
+
+Versions
+--------
+Pattern: major.minor.year.monthday, e.g. 2.1.2026.1029.
+The major version is in Erstellen.bat (SET "MAJOR=2").
+Erstellen.bat increases the minor version by 1 automatically with each build
+(2.1, 2.2, 2.3 ...), based on the highest version of the current EXE and the
+EXE files in the folder Backup. Year and monthday come from the date.
+The number is written to VersionInfo.cs and taken over into the EXE
+(right-click > Properties > Details). It also appears in the title bar, in the
+header and in the log.
+
+Build and backup
+----------------
+Run Erstellen.bat by double-clicking it (replaces the former Erstellen.ps1).
+The program must be closed; otherwise the script waits for it.
+Erstellen.bat stops if it is started from a backup (folder Backup) – always
+start the one in the project folder.
+Procedure:
+1. Increase the minor version by 1, build the version number and write
+   VersionInfo.cs.
+2. Compile into "Fensterpositionen wiederherstellen.neu.exe".
+   If there are errors, the previous EXE stays unchanged; details in
+   Erstellen.log.
+3. If the previous EXE has no folder in Backup yet, it is moved there
+   (folder "<name> v<old version>").
+4. The new EXE becomes "Fensterpositionen wiederherstellen.exe".
+5. On request, the screenshots for GitHub are generated (see above).
+6. If the screenshots were confirmed with J, the release package is then also
+   created and signed without a further question; otherwise only on request
+   (default No after 10 seconds, never with /nopause): in the folder Release
+   the ZIP "Fensterpositionen-wiederherstellen-<version>.zip" (EXE,
+   Anleitung.txt, Manual.txt) and the manifest for it (an older package is
+   replaced). If this fails, the package is deleted and Erstellen.bat reports
+   the error in red.
+7. The whole project (EXE, source code, icons, manuals, screenshots etc.) is
+   copied to "Backup\Fensterpositionen wiederherstellen v<version>",
+   e.g. "Backup\Fensterpositionen wiederherstellen v2.2.2026.1029".
+   Excluded are the folders Backup and Release as well as Erstellen.log.
+Folder names in the project are capitalised (Backup, Design, Quellcode,
+Resources).
+Since every build gets a new minor version, every folder name is unique, even
+with several builds on the same day (v2.1..., v2.2..., v2.3...).
+For a new major version, change MAJOR in Erstellen.bat (e.g. 3); the minor
+version then starts again at 0.
+
+Version history
+---------------
+2.77           German and English (global guidelines of 01.12.2026):
+               - All interface texts are in Texte.cs in German and English
+                 (windows, menus, messages, questions, tooltips, About window
+                 with the update rows, notification bar).
+               - Navigation > Settings > "Language": Automatic (like Windows),
+                 Deutsch or English; applies after a restart. Saved in
+                 Positionen.json (_sprache), stays local when importing.
+               - The log in the window appears in the selected language,
+                 including all error messages (global guidelines of
+                 02.12.2026); the log files stay in German, as do technical
+                 details, helper scripts and the demo view of the
+                 screenshots.
+               - English manual Manual.txt in the ZIP; update and repair
+                 script know it as a fixed target (1 MB, in the journal).
+                 README.en.md on GitHub, bilingual release notes.
+
+2.76           Global guidelines of 29 and 30.11.2026:
+               - Background work before closing: from the confirmation of an
+                 update or a restore no new alignment starts (not even "Align
+                 once"). A running alignment and further instances of the
+                 same EXE (second window, "Restore" via a shortcut) are waited
+                 for up to 2 minutes and checked again immediately before the
+                 update script starts, otherwise the update is postponed
+                 (automatic: new attempt after 5 minutes).
+               - Erstellen.bat: answering J to the screenshot question also
+                 creates and signs the release package without a further
+                 question; only with N is the package question asked.
+
+2.75           Global guidelines of 27 and 29.11.2026:
+               - Restart with normal rights for an update via Windows Explorer
+                 (like a double-click) instead of via a copy of its access
+                 token; the token is only read now. The previous instance
+                 closes only once the new one is running.
+               - Update with administrator rights only if there verifiably
+                 are no normal rights (User Account Control off or built-in
+                 "Administrator" account without filtering); if in doubt, a
+                 note to start Fensterpositionen normally.
+               - Files with a size limit (status and journal of an update,
+                 also in the repair script, import, Positionen.json and
+                 position files up to 16 MB, icon) are opened only once, the
+                 limit applies while reading.
+               - Cleaning up old update folders in the temp folder never with
+                 administrator rights and only locally without redirection.
+               - Import: relative paths (program, position file, paths in the
+                 parameters) are resolved as on later access and only then
+                 checked for network and redirection.
+
+2.74           Security review of 2.73: the restart with normal rights for an
+               update never switches the user account (comparison of the
+               user SID with the Windows desktop, otherwise a note); the new
+               instance only installs once the end of the previous one is
+               certain (otherwise a note, no update).
+
+2.73           Update from an instance with administrator rights (global
+               guidelines of 27.11.2026): instead of "Please start normally",
+               Fensterpositionen restarts with normal rights (token of the
+               Windows desktop, "--aktualisieren") and installs there; without
+               normal rights (User Account Control off, built-in
+               administrator) update and restore via the protected folder
+               under %ProgramData%.
+
+2.72           Regex checks of external data (global guidelines of
+               25.11.2026): manifest, restore journal, folder names, start
+               message and parameters from imported settings only with a time
+               limit of 250 ms; a timeout counts as not reliably checkable and
+               leads to rejection. Unambiguous patterns (path fields in the
+               journal without "|"), result evaluation without regex.
+
+2.71           Global guidelines of 24 and 25.11.2026:
+               - Closing only own processes (folder of the EXE, own session,
+                 own user account), each bound via an open handle (process ID
+                 and start time); first closed normally (WM_CLOSE), after
+                 5 seconds ended via the handle (after asking or with
+                 "ForceKill"). If the program runs with admin rights or under
+                 another account, nothing is changed.
+               - Update: control files (release, start message, confirmation)
+                 are only read with a limit (at most 256 bytes).
+               - Restart helper as in RDP Pilot 1.58: without handle and start
+                 time only the result of this attempt counts (otherwise "OFFEN"
+                 after 2 minutes, no restart); attempt folder only deleted when
+                 the end is proven; when going back to a version before 2.68,
+                 the result is shown by the helper itself, start without
+                 --nach-update, the shared Update.log is no longer written.
+               - Automatic file access: Startwerte.json and images from the
+                 program folder are only read if the folder is local and does
+                 not lead through a redirection (no network, no OneDrive, no
+                 reparse point); otherwise a note in the log.
+               - Repair with administrator rights only with a checksum per
+                 backup from the journal; backups from 2.67 (without checksum)
+                 are not reset this way, instead a note about the signed
+                 package with a link to the download page.
+
+2.70           Security (2.68 and 2.69 were internal builds only):
+               - Import settings: start command and write target only "as on
+                 this PC" (then with this PC's settings) or checked per entry
+                 (the check mark applies to exactly this record), full display
+                 in the preview, duplicate program IDs rejected, field lists
+                 compared individually.
+               - Permitted write targets (file only .json under AppData,
+                 registry only HKCU\Software without Run/Policies/Classes
+                 etc.), checked before every read and write; registry all or
+                 nothing (on an error the previous values are restored), value
+                 kind and raw value are kept (ExpandString not expanded,
+                 MultiString as a list, other kinds rejected).
+               - Scheduled task (EndTask) ended via the Task Scheduler; if
+                 this fails, nothing is changed for this program.
+               - A drive of unknown type counts like a network path; the
+                 restart helper recognises a reused process ID of the update
+                 by its start time.
+               - Shared checked program start: only .exe, network and reparse
+                 points checked before every access (only with
+                 "AllowNetwork"), EXE directly without shell.
+               - Closing only the processes of this program (folder of the
+                 EXE, same session), forced only after asking or with
+                 "ForceKill" and only the recorded processes (PID and start
+                 time).
+               - Backup files with cleaned-up names; the log masks line breaks
+                 and control characters; system programs (Explorer, schtasks)
+                 via fixed paths.
+               - Update according to the global guidelines of 22.11.2026 (like
+                 Wake on LAN 1.73): journal format 2 with plan and checksums,
+                 written durably, full check before every restore, shared
+                 lock, silent cleanup only without changes, repair via checked
+                 loader, result per attempt, elevated procedure via restart
+                 helper with ready message and receipt confirmation; no
+                 restore from an instance with admin rights, scripts check
+                 their actual rights, elevated restore only from protected
+                 files.
+               - Erstellen.bat stops if it is started from a backup.
+2.67           Updates according to the global guidelines: only signed updates
+               (manifest with main/reserve key, SHA-256, exact file name and
+               download address, size limit), replacement with journal and
+               rollback, restore after an aborted update, no update with
+               administrator rights. Notification bar with two lines when
+               space is short. Erstellen.bat creates the signed release
+               package on request (folder Release).
+               Import settings: limits, preview, network paths and special
+               cases only with their own switch, update settings and pin stay
+               local, replacement via a helper file.
+2.66           Notification bar "New version": "Later" without a light box,
+               buttons sit cleanly on the tinted bar.
+2.65           Footer: spacing of the two lines on the right depending on the
+               scaling (100 % 1 px, 125 % 2 px, from 150 % 3 × scaling closer).
+2.64           Footer: name and website on the right set a little closer so
+               that the text block does not look taller than the GS logo.
+2.52 to 2.63   Program list in Positionen.json ("_programme"): no built-in
+               programs any more; the list is created on the first start from
+               Resources\Startwerte.json and your own programs (backup
+               first). Special cases as settings (DefaultEdges, CenterOthers,
+               RestartService, EndTask). New: "Export/Import settings" (whole
+               Positionen.json with positions and arrangements); every program
+               can be hidden or removed. Flatter program list (rows 32 instead
+               of 42, up to 16 programs without scrolling), likewise "Edges
+               per program" (rows 50 instead of 64, up to 10).
+               Order by dragging, Ctrl+arrow or sorting by name (single group
+               or each group on its own).
+               Groups: heading lines to expand/collapse and to check/uncheck
+               all programs of the group; assignment by right-click or
+               dragging; move groups by dragging the heading or Ctrl+arrow.
+               Window title ("WindowTitle"): add several windows of a program
+               separately (e.g. Steam and friends list); "Add program" and
+               "Align once" show all windows.
+               "Add program" with a search field (title, program,
+               description; arrow keys select, Enter adds).
+               Rename programs (right-click).
+               "Edges per program": clicking "Program" sorts by name.
+2.51           Updates as in all programs: check shortly after each start
+               (without daily limit), new switch "Update automatically"
+               (default off). About window: row "Updates" rebuilt, short error
+               messages with expandable "Details", "Pre-releases only" is not
+               an error.
+               Tooltips only as wide as needed.
+2.50           Navigation: when not pinned it expands if the mouse rests on it
+               briefly (about 0.4 s); stays open as long as the "Settings"
+               menu is open.
+               With several screens, menus stay on the screen on which they
+               are opened. Selection menus (arrangement, neighbouring program)
+               show the selection as a dot in the accent colour.
+2.48 to 2.49   Several arrangements (e.g. "Work" and "Gaming") with their own
+               positions and edges, switchable next to "Save positions".
+               Shortcut "Restore windows" on the desktop: restores an
+               arrangement minimised and closes on success
+               (--wiederherstellen).
+               Align once: list of open windows to choose from and list
+               "Recently aligned".
+               Edges per program: question "Discard changes?" when leaving
+               with unsaved changes; mutual neighbour references are marked
+               orange; more space below the description, status line next to
+               "Defaults"; "Save" stays on the page and briefly reports
+               "Saved" in green.
+               Tooltips in the program design (light/dark, visible for
+               15 seconds).
+2.47           The pages use the full width and height of the window: in
+               "Edges per program" the columns grow, the table fills the
+               height; in "Add program" the window list grows.
+2.45 to 2.46   Navigation on the left as in the other programs: "Programs",
+               "Edges per program" and "Align once" are pages in the main
+               window instead of separate windows, as is "Add program"; at the
+               bottom "Settings" with backups, logs, manual and About.
+               Collapsible and pinnable (default: pinned).
+               Messages and questions in the program design (light/dark,
+               symbol as a coloured circle, German buttons) instead of Windows
+               message boxes; when removing a program "No" is preselected.
+               "Cancel" on the left, "Save" or "Add" on the far right; input
+               errors appear as a red line, the page stays open.
+               Version badge again vertically centred to the name as in all
+               programs.
+2.44           Version badge vertically centred to the capital letters of the
+               name (previously a little too high).
+2.39 to 2.43   Update check via GitHub: at start-up (at most daily) and in the
+               About window (state with symbol, "Check now", switch "Check
+               automatically"); note with "Update now" and "Release page".
+               Version badge in the header standardised.
+2.37 to 2.38   Hint text and tooltips explain "Save positions" and "Restore"
+               together with "Edges per program".
+2.34 to 2.36   Further Easy2Sync windows always horizontally centred over the
+               main window. Programs without a reported main window (e.g.
+               DU Meter) are recognised by their largest visible window.
+               If a gap differs because of Windows rounding, the target value
+               is noted in the log.
+2.33           "Restore" then aligns the checked edges from "Edges per
+               program" (also TeamSpeak 3, Easy2Sync, own programs); the
+               start-up correction also uses the table.
+               Gap to a neighbouring program per edge ("right of Discord"),
+               "Measure" also measures the gap to the neighbour.
+2.32           Edges per program: own gap in px per edge and program,
+               "Measure" takes the current gaps of the open window.
+2.31           TeamSpeak 3: only the window is measured and moved (like
+               Easy2Sync); the database is no longer replaced, the file
+               selection when restoring is no longer needed.
+2.30           "Align once": click any open window and align it without
+               adding it to the list. Own programs no longer have a default
+               for the edges (freely selectable).
+2.29           New buttons "↔ Centre" and "↕ Centre" (centre horizontally or
+               vertically), also as columns under "Edges per program"; this
+               button is now at the top of the program list header.
+2.24 to 2.28   Aligning separately by Top, Bottom, Left and Right, plus
+               "Automatic" (previously "Top / Sides"); freely selectable gap
+               (default 18 px), saved and used for the start-up correction.
+               Set edges per program yourself (Top, Bottom, Left, Right,
+               Centre); "Automatic" aligns all checked edges at once,
+               Left + Right = full width.
+               New program icon.
+2.23           Built-in programs that are not installed are not shown; others
+               can be hidden and shown again via right-click.
+2.22           Screenshots for GitHub according to the global guidelines:
+               --screenshots instead of --preview, real windows against a
+               black/white background (round corners and shadow), only on
+               request during the build, without the administrator note;
+               errors in Screenshots\Fehler.txt.
+2.19 to 2.21   Preparation for GitHub: README.md, .gitignore, licence header
+               (GPL v3) in all source files, light/dark screenshots from the
+               preview (main window, demo sequence, About window, "Add
+               program"). Preview as a demo view without own programs and user
+               paths; paths in the log with %LOCALAPPDATA%. Start without
+               Startwerte.json possible (then starts empty); Startwerte.json is
+               not published.
+2.13           "Add program": add any open window, remove via right-click.
+               Source code split into several files.
+               Settings folder now %LOCALAPPDATA%\Fensterpositionen
+               wiederherstellen (old data is taken over once). Log also as a
+               daily file in TraceLogs. The self-test works in the temp
+               folder.
+               Icon overview image (Design\Icon-Vorschläge) renewed with the
+               current icon.
+               Context menu like Monitor Dimmer/WindowGrid (sizes, text
+               centre, symbol, gap symbol -> text 8, without the old square
+               shadow).
+               About window and "Add program": fixed size without resize
+               arrows at the window edge.
+2.12           Folder structure as in the other programs: Quellcode, Resources
+               and Design (icon drafts, preview images); Erstellen.bat
+               according to the template, without grey window background
+               (COLOR 80 removed).
+2.9            About window with a normal window frame (icon as in the main
+               windows), size still fixed.
+               Global guidelines: no company name in the EXE properties,
+               footer on the left only "© year · Fensterpositionen".
+2.8            Windows 11 colours: neutral grey (light #F3F3F3, dark
+               #202020/#2B2B2B), status colours as in Windows; rounding 4 px
+               (controls) and 8 px (cards).
+               Erstellen.bat: header as in the other programs, colour
+               grey/green/red.
+2.4 to 2.7     Easy2Sync: the synchronisation window is also centred.
+               Accent colour from Windows (Personalisation > Colours) for
+               buttons, check marks, badge, progress bar and link; a change is
+               applied immediately.
+               Footer consistent with Monitor Dimmer (logo, name, website).
+2.3            At start-up no program is checked; only what is checked is
+               processed.
+               Button "As administrator" (restart with administrator rights);
+               more precise message if Windows refuses to move a window.
+2.2            Easy2Sync: "Top / Sides" centres the window horizontally.
+               Backup saves the whole project into a folder of its own per
+               version with every build; the build waits until the program
+               has closed.
+2.1            Easy2Sync added (window is measured/moved directly),
+               About window with logo, signature at the bottom right,
+               manufacturer/copyright "Günther Schoder" in the EXE.
+               Backup versioning during the build (Erstellen.bat),
+               light/dark preview images, icon "Layout" with a fine frame.
+2.0.2026.1029  New dark interface: program list with coloured status
+               displays, buttons with symbols, progress bar during
+               processing, dark title bar (Windows 11), sharp display at high
+               scaling (e.g. 175 %).
+               Light or dark design matching the Windows setting "Default app
+               mode"; a change is applied immediately.
+               Program icon embedded in the EXE.
+               New icon "Layout" (template: Design\Icon-Vorschläge).
+               Program logic unchanged.

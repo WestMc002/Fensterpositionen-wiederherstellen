@@ -180,11 +180,13 @@ public static class Ui {
   }
   g.DrawImage(logo,dest);
  }
+ // Farbe nach dem Statustext; erkennt deutsche und englische Texte (Fehler/fehl/error/failed, „Nicht …“/„Not …“, übersprungen/skipped).
  public static Color StatusColor(string status) {
-  if(String.IsNullOrEmpty(status)||status=="Bereit")return Muted;
-  if(status.Contains("Fehler")||status.Contains("fehl")||status.StartsWith("Nicht"))return ErrorColor;
+  if(String.IsNullOrEmpty(status)||Texte.IsAny(TextId.StatusReady,status))return Muted;
+  if(status.Contains("Fehler")||status.Contains("fehl")||status.StartsWith("Nicht")||
+     status.IndexOf("error",StringComparison.OrdinalIgnoreCase)>=0||status.IndexOf("failed",StringComparison.OrdinalIgnoreCase)>=0||status.StartsWith("Not "))return ErrorColor;
   if(status.Contains("…"))return Accent;
-  if(status.Contains("übersprungen"))return WarningColor;
+  if(status.Contains("übersprungen")||status.Contains("skipped"))return WarningColor;
   return SuccessColor;
  }
 }
@@ -361,7 +363,7 @@ public class HeaderPanel:Panel {
   base.OnMouseMove(e);
   bool over=badgeRect.Contains(e.Location);
   Cursor=over?Cursors.Hand:Cursors.Default;
-  tip.SetToolTip(this,over?"Info anzeigen":"");
+  tip.SetToolTip(this,over?Texte.Get(TextId.ShowInfo):"");
  }
  protected override void OnMouseClick(MouseEventArgs e) {
   base.OnMouseClick(e);
@@ -477,7 +479,7 @@ public class ProgramRow {
  public Entry Entry;
  public string Name;
  bool isChecked;
- string status="Bereit";
+ string status=Texte.Get(TextId.StatusReady);
  public bool Checked {
   get{return isChecked;}
   set{if(isChecked==value)return;isChecked=value;if(Owner!=null)Owner.RowChanged(true);}
@@ -585,10 +587,10 @@ public class ProgramList:Panel {
  }
  string TipText(int index) {
   var line=lines[index];
-  if(line.Row==null)return "Gruppe „"+line.Group+"“\r\nKlick: ein-/ausklappen – Kästchen: alle an-/abhaken – Ziehen: Gruppe verschieben – Rechtsklick: umbenennen oder auflösen";
+  if(line.Row==null)return Texte.Get(TextId.GroupTip,line.Group);
   var row=line.Row;
   string text=row.Name+": "+row.Status;
-  if(row.Entry!=null)text+="\r\nZiehen zum Verschieben (auch in eine Gruppe) – Rechtsklick für Gruppe, Sortieren, Ausblenden oder Entfernen";
+  if(row.Entry!=null)text+="\r\n"+Texte.Get(TextId.RowTip);
   return text;
  }
  internal void RowChanged(bool checkedChanged) {
@@ -826,7 +828,7 @@ public class ProgramList:Panel {
     var nameRect=new Rectangle(gbox.Right+Ui.Px(14),row.Y,Math.Max(0,w-gbox.Right-Ui.Px(70)),h);
     int nameWidth=TextRenderer.MeasureText(g,line.Group,Ui.UiSemibold,Size.Empty,TextFormatFlags.SingleLine|TextFormatFlags.NoPrefix|TextFormatFlags.NoPadding).Width;
     TextRenderer.DrawText(g,line.Group,Ui.UiSemibold,nameRect,Enabled?Ui.TextColor:Ui.Muted,flags|TextFormatFlags.Left|TextFormatFlags.NoPadding);
-    string info=members.Count+(members.Count==1?" Programm":" Programme")+(on>0?", "+on+" ausgewählt":"");
+    string info=Texte.Get(members.Count==1?TextId.GroupCountOne:TextId.GroupCountMany,members.Count)+(on>0?Texte.Get(TextId.GroupSelected,on):"");
     int infoX=nameRect.X+Math.Min(nameWidth,nameRect.Width)+Ui.Px(12);
     if(infoX<row.Right-Ui.Px(100))
      TextRenderer.DrawText(g,info,Ui.SmallFont,new Rectangle(infoX,row.Y,row.Right-Ui.Px(52)-infoX,h),Ui.Muted,flags|TextFormatFlags.Left|TextFormatFlags.NoPadding);

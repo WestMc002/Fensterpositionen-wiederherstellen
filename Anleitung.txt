@@ -1,6 +1,7 @@
 ﻿FENSTERPOSITIONEN
 ================
-Version 2.76 (Build-Datum wird angehängt, z.B. 2.76.2026.1130)
+Version 2.77 (Build-Datum wird angehängt, z.B. 2.77.2026.1202)
+English manual: Manual.txt
 Start: "Fensterpositionen wiederherstellen.exe" per Doppelklick.
 Liegt neben der EXE der Ordner Resources mit Startwerte.json, werden diese
 Werte (Programmliste und Positionen) verwendet, solange noch keine eigenen
@@ -20,7 +21,8 @@ Links im Fenster steht die Navigation:
   Liste wählen und ausrichten.
 - Einstellungen (unten, Zahnrad): Menü mit "Sicherungen öffnen",
   "Protokolle öffnen", "Anleitung öffnen", "Ausgeblendete wieder anzeigen",
-  "Einstellungen exportieren/importieren" und "Info über Fensterpositionen".
+  "Einstellungen exportieren/importieren", "Sprache" und "Info über
+  Fensterpositionen".
 ☰ klappt die Navigation ein (nur Symbole) bzw. aus. Die Stecknadel pinnt
 sie an: angepinnt bleibt sie offen und schiebt den Inhalt (Standard), sonst
 klappt sie über dem Inhalt aus (auch, wenn die Maus kurz darauf verweilt)
@@ -30,6 +32,23 @@ Wechselt man über die Navigation zu einer anderen Seite oder schließt das
 Fenster, während "Kanten je Programm" ungespeicherte Änderungen hat, fragt
 das Programm "Änderungen verwerfen?" ("Nein" ist vorausgewählt und bleibt auf
 der Seite). "Abbrechen" auf der Seite verwirft ohne Rückfrage.
+
+Sprache
+-------
+Die Oberfläche gibt es auf Deutsch und Englisch. Navigation > Einstellungen >
+"Sprache" bietet "Automatisch" (wie die Windows-Anzeigesprache: Deutsch bei
+deutschem Windows, sonst Englisch; in Klammern steht die erkannte Sprache),
+"Deutsch" und "English". Die neue Sprache gilt nach einem Neustart, den das
+Programm gleich anbietet. Gespeichert in Positionen.json (_sprache); die Wahl
+gehört zu diesem PC und wird beim Import nicht übernommen.
+Das Protokoll im Fenster erscheint in der eingestellten Sprache, auch alle
+Fehlermeldungen. Deutsch bleiben: die Protokolldateien (TraceLogs), technische
+"Details" bei Update-Fehlern, die Hilfsskripte des Updates, die Namen der
+Programme, Gruppen und Anordnungen (z.B. "Standard") und die Demo-Ansicht der
+Screenshots. Texte von Windows (z.B. "Zugriff verweigert") erscheinen in der
+Sprache von Windows. "Anleitung öffnen" und der Knopf "Anleitung" im Info-Fenster
+öffnen Anleitung.txt (Deutsch) bzw. Manual.txt (Englisch); fehlt die Datei,
+die andere.
 
 Anordnungen
 -----------
@@ -192,6 +211,8 @@ Quellcode         Fensterpositionen.cs   Programmstart, Name, EXE-Angaben
                   Speicher.cs            Positionen, Sicherungen, Protokoll, Selbsttest
                   Demo.cs                Screenshots für GitHub (--screenshots)
                   Update.cs              Update-Prüfung über GitHub, Selbst-Update
+                  Texte.cs               alle Texte der Oberfläche auf Deutsch
+                                         und Englisch (Texte.Get, TextId)
                   VersionInfo.cs         von Erstellen.bat erzeugt
 Resources         Fensterpositionen.ico, GS-Logo.png, Startwerte.json
                   (wird vom Programm gebraucht oder eingebettet)
@@ -204,7 +225,8 @@ Screenshots       Bilder für GitHub (README.md), paarweise hell/dunkel:
                   einmalig- und info-;
                   erzeugt das Programm auf Nachfrage beim Erstellen
 Im Projektordner selbst liegen nur Erstellen.bat, die EXE, Anleitung.txt,
-README.md, .gitignore und die Ordner (Erstellen.log entsteht beim Erstellen).
+Manual.txt, README.md, README.en.md, .gitignore und die Ordner (Erstellen.log
+entsteht beim Erstellen).
 Zusätzlich bleibt bewusst die Verknüpfung "Fensterpositionen wiederherstellen.lnk" dort.
 Ein Ordner TraceLogs gibt es im Projekt nicht: Die Protokolldateien liegen
 wie Positionen und Sicherungen unter %LOCALAPPDATA%\Fensterpositionen wiederherstellen.
@@ -502,8 +524,8 @@ Datei:
   Programm mit Netzwerkpfad oder indirektem Ziel bekommt "AllowNetwork".
   Vorausgewählt ist "Abbrechen".
 - Update-Einstellungen ("Automatisch prüfen", "Automatisch aktualisieren",
-  letzte Prüfung) und die Stecknadel der Navigation gehören zu diesem PC und
-  werden nie aus der Datei übernommen.
+  letzte Prüfung), die Stecknadel der Navigation und die Sprache gehören zu
+  diesem PC und werden nie aus der Datei übernommen.
 - Die neuen Einstellungen werden erst vollständig in eine Hilfsdatei
   geschrieben, dann wird die bisherige Positionen.json im Ordner Sicherungen
   abgelegt ("vor-Import-Positionen.json"; klappt das nicht, bleibt alles wie
@@ -630,9 +652,9 @@ Ausnahme: Das GS-Logo (Resources\GS-Logo.png) ist von der GPL ausgenommen,
 alle Rechte vorbehalten; es darf nur unverändert mit dem Programm
 weitergegeben werden.
 Hochgeladen werden Quellcode (ohne VersionInfo.cs), Resources (ohne
-Startwerte.json), Screenshots, Erstellen.bat, Anleitung.txt, README.md,
-LICENSE, .gitignore, .gitattributes und der Ordner Release (signiertes
-Release-Paket).
+Startwerte.json), Screenshots, Erstellen.bat, Anleitung.txt, Manual.txt,
+README.md (Deutsch), README.en.md (Englisch), LICENSE, .gitignore,
+.gitattributes und der Ordner Release (signiertes Release-Paket).
 Nicht hochgeladen werden Backup, Design, die EXE, Erstellen.log, die
 Verknüpfung (.lnk) und Resources\Startwerte.json; das regelt die Datei
 .gitignore. Startwerte.json enthält die Fensterkoordinaten des eigenen
@@ -652,13 +674,15 @@ ausgerichtet), die Seite "Kanten je Programm" mit den Vorgaben, die Seite
 Demo-Listen statt der offenen Fenster und das Info-Fenster. Fehler stehen in
 Screenshots\Fehler.txt (wird nicht hochgeladen).
 Downloads (Releases): Erstellen.bat legt das Release-Paket im
-Ordner Release an – ZIP mit der EXE und dieser Anleitung und dazu das mit dem
-privaten Schlüssel signierte Manifest (Schlüssel und Signieren.ps1 liegen in
+Ordner Release an – ZIP mit der EXE, dieser Anleitung und Manual.txt und
+dazu das mit dem privaten Schlüssel signierte Manifest (Schlüssel und Signieren.ps1 liegen in
 ..\Signatur, nie im Repository). Der Ordner Release wird mit hochgeladen;
 GitHub baut nichts selbst, sondern prüft Name, Version und Prüfsumme und hängt
 ZIP und Manifest unverändert an das Release. Die Release-Seite zeigt oben die
-Änderungen der Version. .gitattributes sorgt dafür, dass Manifest und ZIP
-bytegleich bleiben.
+Änderungen der Version auf Deutsch ("Änderungen") und Englisch ("Changes"):
+Im Änderungen-Commit stehen erst die deutschen Punkte, dann eine Zeile
+"English:" und dieselben Punkte auf Englisch. .gitattributes sorgt dafür,
+dass Manifest und ZIP bytegleich bleiben.
 
 Info und Signatur
 -----------------
@@ -707,7 +731,7 @@ Daten übertragen und keine Anmeldung gebraucht.
   und das Info-Fenster zeigt den Grund.
 - Gibt es eine neuere Version, erscheint oben im Hauptfenster ein Hinweis:
   "Jetzt aktualisieren" lädt das ZIP, beendet Fensterpositionen, ersetzt EXE
-  und Anleitung und startet das Programm neu. Gespeicherte Positionen und
+  und Anleitungen und startet das Programm neu. Gespeicherte Positionen und
   Einstellungen (%LOCALAPPDATA%) bleiben erhalten; das Ergebnis steht danach
   im Protokoll. "Release-Seite" öffnet die Seite im Browser, "Später" blendet
   den Hinweis bis zur nächsten Prüfung aus. Ist das Fenster schmal, steht der
@@ -720,9 +744,12 @@ Daten übertragen und keine Anmeldung gebraucht.
   Fehlt die Signatur oder passt sie nicht, zeigt der Hinweis bzw. das
   Info-Fenster den Grund ("Nicht signiert.", "Signatur ungültig.") und
   "Jetzt aktualisieren" öffnet nur die Release-Seite. Größe des ZIP
-  höchstens 64 MB; übernommen werden nur EXE und Anleitung.txt.
+  höchstens 64 MB; übernommen werden nur EXE, Anleitung.txt und Manual.txt
+  (Manual.txt kommt erst mit dem zweiten Update nach 2.77 auf den PC, weil das
+  Update-Skript aus der bisherigen Version stammt; beim ersten liegt sie nur
+  im ZIP).
 - Austausch: Ein Hilfsskript wartet, bis Fensterpositionen beendet ist, prüft
-  Manifest und Prüfsumme noch einmal und tauscht EXE und Anleitung einzeln
+  Manifest und Prüfsumme noch einmal und tauscht EXE und Anleitungen einzeln
   über Hilfsdateien aus. Vorher legt es ein Journal an (alle geplanten
   Dateien, je Datei eine Sicherung mit Prüfsumme, dauerhaft auf den
   Datenträger geschrieben); schlägt etwas fehl, wird die bisherige Version
@@ -825,6 +852,24 @@ Da jeder Build eine neue Nebenversion bekommt, ist jeder Ordnername eindeutig,
 auch bei mehreren Builds am selben Tag (v2.1..., v2.2..., v2.3...).
 Für eine neue Hauptversion MAJOR in Erstellen.bat ändern (z.B. 3);
 die Nebenversion beginnt dann wieder bei 0.
+
+2.77           Deutsch und Englisch (Globale Richtlinien vom 01.12.2026):
+               - Alle Texte der Oberfläche stehen in Texte.cs auf Deutsch und
+                 Englisch (Fenster, Menüs, Meldungen, Rückfragen, Tooltips,
+                 Info-Fenster mit den Update-Zeilen, Hinweisleiste).
+               - Navigation > Einstellungen > "Sprache": Automatisch (wie
+                 Windows), Deutsch oder English; gilt nach einem Neustart.
+                 Gespeichert in Positionen.json (_sprache), bleibt beim Import
+                 lokal.
+               - Das Protokoll im Fenster erscheint in der eingestellten
+                 Sprache, auch alle Fehlermeldungen (Globale Richtlinien vom
+                 02.12.2026); die Protokolldateien bleiben deutsch, ebenso
+                 technische Details, Hilfsskripte und die Demo-Ansicht der
+                 Screenshots.
+               - Englische Anleitung Manual.txt im ZIP; Update- und
+                 Reparatur-Skript kennen sie als festes Ziel (1 MB, im
+                 Journal). README.en.md auf GitHub, Release-Notizen
+                 zweisprachig.
 
 2.76           Globale Richtlinien vom 29. und 30.11.2026:
                - Hintergrundarbeit vor dem Beenden: Ab der Bestätigung eines
