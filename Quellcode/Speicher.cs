@@ -257,6 +257,8 @@ public static class Store {
  public const string ExportKey="_export";
  public static void ExportSettings(string path) {
   var raw=LoadRaw();
+  // Ab 2.78: PC-bezogene Werte gehören nicht in die Datei (sie werden beim Import ohnehin nicht übernommen).
+  foreach(string key in LocalKeys)raw.Remove(key);
   raw[ExportKey]=new Dictionary<string,object>{{"Programm",AppInfo.Product},{"Version",AppInfo.Version},{"Datum",DateTime.Now.ToString("yyyy-MM-dd HH:mm")}};
   Write(path,raw);
  }

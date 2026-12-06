@@ -1,6 +1,6 @@
 ﻿FENSTERPOSITIONEN
 ================
-Version 2.77 (Build-Datum wird angehängt, z.B. 2.77.2026.1202)
+Version 2.78 (Dateiversion mit Build-Datum, z.B. 2.78.2026.1206)
 English manual: Manual.txt
 Start: "Fensterpositionen wiederherstellen.exe" per Doppelklick.
 Liegt neben der EXE der Ordner Resources mit Startwerte.json, werden diese
@@ -19,36 +19,68 @@ Links im Fenster steht die Navigation:
 - Kanten je Programm: Einstellungsseite für die Kanten (siehe unten).
 - Einmalig ausrichten: beliebiges offenes Fenster anklicken oder aus der
   Liste wählen und ausrichten.
-- Einstellungen (unten, Zahnrad): Menü mit "Sicherungen öffnen",
-  "Protokolle öffnen", "Anleitung öffnen", "Ausgeblendete wieder anzeigen",
-  "Einstellungen exportieren/importieren", "Sprache" und "Info über
-  Fensterpositionen".
+- Einstellungen (unten, Zahnrad): eigene Seite mit Sprache, Anleitung,
+  Protokollen, Fenster, Updates und Sichern (siehe "Einstellungen").
+- Beenden (ganz unten, Ein/Aus-Symbol): beendet das Programm.
+Das Info-Fenster öffnet ein Klick auf die Versions-Plakette oben.
 ☰ klappt die Navigation ein (nur Symbole) bzw. aus. Die Stecknadel pinnt
 sie an: angepinnt bleibt sie offen und schiebt den Inhalt (Standard), sonst
 klappt sie über dem Inhalt aus (auch, wenn die Maus kurz darauf verweilt)
 und nach einer Auswahl oder beim Verlassen wieder ein. Die Wahl
 wird in Positionen.json gespeichert (_nav).
 Wechselt man über die Navigation zu einer anderen Seite oder schließt das
-Fenster, während "Kanten je Programm" ungespeicherte Änderungen hat, fragt
+Fenster, während "Kanten je Programm" oder "Einstellungen" ungespeicherte
+Änderungen hat, fragt
 das Programm "Änderungen verwerfen?" ("Nein" ist vorausgewählt und bleibt auf
 der Seite). "Abbrechen" auf der Seite verwirft ohne Rückfrage.
 
 Sprache
 -------
-Die Oberfläche gibt es auf Deutsch und Englisch. Navigation > Einstellungen >
+Die Oberfläche gibt es auf Deutsch und Englisch. Einstellungen > Allgemein >
 "Sprache" bietet "Automatisch" (wie die Windows-Anzeigesprache: Deutsch bei
 deutschem Windows, sonst Englisch; in Klammern steht die erkannte Sprache),
 "Deutsch" und "English". Die neue Sprache gilt nach einem Neustart, den das
-Programm gleich anbietet. Gespeichert in Positionen.json (_sprache); die Wahl
+Programm nach dem Speichern anbietet. Gespeichert in Positionen.json (_sprache); die Wahl
 gehört zu diesem PC und wird beim Import nicht übernommen.
 Das Protokoll im Fenster erscheint in der eingestellten Sprache, auch alle
 Fehlermeldungen. Deutsch bleiben: die Protokolldateien (TraceLogs), technische
 "Details" bei Update-Fehlern, die Hilfsskripte des Updates, die Namen der
 Programme, Gruppen und Anordnungen (z.B. "Standard") und die Demo-Ansicht der
 Screenshots. Texte von Windows (z.B. "Zugriff verweigert") erscheinen in der
-Sprache von Windows. "Anleitung öffnen" und der Knopf "Anleitung" im Info-Fenster
-öffnen Anleitung.txt (Deutsch) bzw. Manual.txt (Englisch); fehlt die Datei,
+Sprache von Windows. "Anleitung" in den Einstellungen und im Info-Fenster
+öffnet Anleitung.txt (Deutsch) bzw. Manual.txt (Englisch); fehlt die Datei,
 die andere.
+
+Einstellungen
+-------------
+Navigation > Einstellungen öffnet eine eigene Seite mit Karten (eine Spalte,
+ab 900 Pixel Breite zwei, höchstens 1200 Pixel breit). Jede Zeile hat einen
+Titel, darunter grau eine Beschreibung und rechts das Bedienelement.
+- Allgemein: Sprache (Automatisch, Deutsch, English).
+- Hilfe und Protokolle: Anleitung öffnen, Ordner der Protokolldateien öffnen.
+- Fenster: "Fensterposition merken" und "Standardgröße" (siehe unten).
+- Updates: "Automatisch prüfen" und "Automatisch aktualisieren"
+  (siehe "Updates").
+- Sichern und Wiederherstellen: Einstellungen exportieren und importieren,
+  Ordner Sicherungen öffnen.
+Die Knöpfe öffnen sofort. Sprache und Schalter gelten erst mit "Speichern"
+(unten rechts; danach erscheint "Einstellungen gespeichert."); "Abbrechen"
+verwirft sie und kehrt zur Programmliste zurück. Läuft gerade ein
+Wiederherstellen oder Speichern, wird nicht gespeichert (Hinweis rot).
+
+Fenstergröße und -position
+--------------------------
+Das Hauptfenster merkt sich Größe, "maximiert" und den Bildschirm und startet
+mittig auf dem zuletzt benutzten Bildschirm (fehlt er, auf dem Bildschirm
+mit dem Mauszeiger). Mit "Fensterposition merken" (Einstellungen > Fenster,
+Standard aus) startet es an der zuletzt benutzten Stelle auf diesem
+Bildschirm, ganz im sichtbaren Bereich gehalten. Die Größe wird unabhängig von der Anzeige-Skalierung gemerkt;
+die Hinweisleiste für Updates zählt nicht mit. Gespeichert wird beim
+Schließen und 1 Sekunde nach dem Ändern der Größe, nur auf diesem PC in der
+Registry (HKCU\Software\Fensterpositionen wiederherstellen\Fenster), nicht in
+Positionen.json und nicht im Export. "Standardgröße" setzt das Fenster auf
+die Größe passend zur Programmliste zurück, mittig auf dem aktuellen
+Bildschirm.
 
 Anordnungen
 -----------
@@ -171,9 +203,9 @@ Protokolldateien (eine Datei pro Tag, ältere als 30 Tage werden gelöscht;
 eine Zeile je Eintrag, Zeilenumbrüche und Steuerzeichen etwa aus
 Fenstertiteln stehen dort als \n, \r, \t bzw. \uXXXX):
 %LOCALAPPDATA%\Fensterpositionen wiederherstellen\TraceLogs\Protokoll-JJJJ-MM-TT.txt
-"Sicherungen öffnen" (Navigation > Einstellungen) öffnet den Ordner
-Sicherungen, "Protokolle öffnen" den Ordner TraceLogs; beides geht auch im
-Info-Fenster.
+Einstellungen > Sichern und Wiederherstellen > "Sicherungen" öffnet den
+Ordner Sicherungen, Einstellungen > Hilfe und Protokolle > "Protokolldateien"
+den Ordner TraceLogs; beides geht auch im Info-Fenster.
 Bis Version 2.12 lag alles unter %LOCALAPPDATA%\WestMc\Fensterpositionen.
 Beim ersten Start von 2.13 werden Positionen.json und Sicherungen von dort
 einmalig in den neuen Ordner kopiert (steht im Protokoll). Der alte Ordner
@@ -202,6 +234,7 @@ Ordner im Projekt
 -----------------
 Quellcode         Fensterpositionen.cs   Programmstart, Name, EXE-Angaben
                   Hauptfenster.cs        Hauptfenster und Abläufe
+                  Einstellungen.cs       Seite "Einstellungen"
                   Dialoge.cs             Info-Fenster und die Seiten "Programm
                                          hinzufügen", "Einmalig ausrichten",
                                          "Kanten je Programm"
@@ -490,11 +523,12 @@ Id oder ProcessName) werden übergangen.
 
 Einstellungen exportieren und importieren
 -----------------------------------------
-Navigation > Einstellungen > "Einstellungen exportieren …" speichert die ganze
+Einstellungen > Sichern und Wiederherstellen > "Exportieren" speichert
 Positionen.json als JSON-Datei: Programmliste, gespeicherte Positionen, Kanten
-je Programm, alle Anordnungen, ausgeblendete Programme, Navigation und
-Update-Einstellungen (z.B. als Sicherung oder für einen anderen PC).
-"Einstellungen importieren …" ersetzt alle Einstellungen durch eine solche
+je Programm, alle Anordnungen und ausgeblendete Programme (z.B. als Sicherung
+oder für einen anderen PC). Sprache, Navigation und Update-Einstellungen
+gehören zu diesem PC und stehen ab 2.78 nicht mehr in der Datei.
+"Importieren" ersetzt alle Einstellungen durch eine solche
 Datei:
 - Die Datei wird erst vollständig gelesen und geprüft: höchstens 8 MB,
   500 Programme und 100 Anordnungen, jede Programm-Id nur einmal.
@@ -613,7 +647,7 @@ in der Liste (steht beim Start im Protokoll).
 Installierte, aber nicht benötigte Programme: Rechtsklick auf die Zeile >
 "… ausblenden". Gespeicherte Positionen bleiben dabei erhalten.
 Wieder anzeigen: Rechtsklick in die Liste > "Ausgeblendete wieder anzeigen"
-(auch unter Navigation > Einstellungen).
+
 Die Auswahl wird in Positionen.json gespeichert (_hidden).
 Rechtsklick > "… entfernen …" löscht das Programm (nach Rückfrage) aus der
 Programmliste, dazu seine gespeicherte Position und Kanten in der aktiven
@@ -690,7 +724,8 @@ Unten steht wie beim Monitor Dimmer links "© Jahr · Fensterpositionen",
 rechts das GS-Logo mit "Günther Schoder" und "www.westmc002.de"; ein Klick
 darauf öffnet die Website. Ein Klick auf die Versions-Plakette oben
 öffnet das Info-Fenster (Version, Erstellungsdatum, Farbschema, Speicherort,
-Updates, Anleitung, Sicherungen, Protokolle).
+Updates, Anleitung, Sicherungen, Protokolle). Die Version steht kurz
+(z.B. 2.78); der Tooltip zeigt die volle Nummer mit Build-Datum.
 
 Updates
 -------
@@ -698,8 +733,10 @@ Fensterpositionen fragt die neueste Version auf GitHub ab
 (github.com/WestMc002/Fensterpositionen-wiederherstellen, Releases).
 Dabei wird nur die öffentliche Release-Liste gelesen; es werden keine
 Daten übertragen und keine Anmeldung gebraucht.
-- Kurz nach jedem Start (ca. 15 Sekunden) wird still geprüft. Abschaltbar im
-  Info-Fenster mit dem Schalter "Automatisch prüfen". Beim Wiederherstellen
+- Kurz nach jedem Start (ca. 15 Sekunden) wird still geprüft. Abschaltbar
+  unter Einstellungen > Updates mit dem Schalter "Automatisch prüfen"; das
+  Info-Fenster zeigt dann "Automatische Prüfung aus" (Tooltip: letzte
+  Prüfung). Beim Wiederherstellen
   per Verknüpfung wird nicht geprüft.
 - Im Info-Fenster zeigt die Zeile "Updates" den Stand mit Symbol (Aktuell,
   Version x verfügbar, Nur Vorabversionen, Prüfung nicht möglich, Noch nicht
@@ -711,7 +748,7 @@ Daten übertragen und keine Anmeldung gebraucht.
   "Aktualisieren" (schließt das Info-Fenster und startet das Update) bzw. im
   Projektordner "Release-Seite". Das Ergebnis einer Prüfung von Hand steht
   nur dort; im Hauptfenster erscheint nur bei einer neuen Version der Hinweis.
-- "Automatisch aktualisieren" (Info-Fenster, Standard aus, nur zusammen mit
+- "Automatisch aktualisieren" (Einstellungen > Updates, Standard aus, nur mit
   "Automatisch prüfen"): Findet die Prüfung beim Start eine neue Version,
   wird sie ohne Rückfrage installiert, sobald Fensterpositionen nicht
   beschäftigt ist (kein laufendes Wiederherstellen/Speichern, keine
@@ -820,8 +857,10 @@ Die Nebenversion zählt Erstellen.bat bei jedem Erstellen automatisch um 1 hoch
 (2.1, 2.2, 2.3 ...), ausgehend von der höchsten Version der aktuellen EXE
 und der EXE-Dateien im Ordner Backup. Jahr und MonatTag kommen aus dem Datum.
 Die Nummer wird in VersionInfo.cs geschrieben und in die EXE übernommen
-(Rechtsklick > Eigenschaften > Details). Sie erscheint außerdem in der
-Titelleiste, im Kopfbereich und im Protokoll.
+(Rechtsklick > Eigenschaften > Details) und steht beim Start im Protokoll.
+Angezeigt wird ab 2.78 nur die kurze Version Haupt.Neben (z.B. 2.78): in
+Titelleiste, Plakette, Info-Fenster (volle Nummer im Tooltip), Hinweisleiste,
+Release-Tag, ZIP-Name und Manifest.
 
 Erstellen und Backup
 --------------------
@@ -840,7 +879,8 @@ Ablauf:
 6. Wurden die Screenshots mit J bestätigt, wird danach ohne weitere Frage
    auch das Release-Paket erstellt und signiert; sonst nur auf Nachfrage
    (Standard Nein nach 10 Sekunden, bei /nopause nie): im Ordner Release das ZIP
-   "Fensterpositionen-wiederherstellen-<Version>.zip" und das Manifest
+   "Fensterpositionen-wiederherstellen-<Haupt.Neben>.zip" (z.B. 2.78) und
+   das Manifest
    dazu (ein älteres Paket wird ersetzt). Schlägt das fehl, wird das Paket
    gelöscht und Erstellen.bat meldet den Fehler rot.
 7. Das gesamte Projekt (EXE, Quellcode, Icons, Anleitung, Screenshots usw.)
@@ -853,6 +893,22 @@ auch bei mehreren Builds am selben Tag (v2.1..., v2.2..., v2.3...).
 Für eine neue Hauptversion MAJOR in Erstellen.bat ändern (z.B. 3);
 die Nebenversion beginnt dann wieder bei 0.
 
+2.78           Globale Richtlinien vom 03./04.12.2026:
+               - Einstellungen als eigene Seite mit Karten (Allgemein, Hilfe
+                 und Protokolle, Fenster, Updates, Sichern und
+                 Wiederherstellen) und "Speichern"/"Abbrechen" statt Menü.
+               - "Beenden" (Ein/Aus-Symbol) unter "Einstellungen" in der
+                 Navigation.
+               - Fenstergröße, "maximiert" und Bildschirm werden gemerkt
+                 (Registry, nur dieser PC); Start mittig auf dem zuletzt
+                 benutzten Bildschirm, optional "Fensterposition merken";
+                 "Standardgröße" setzt zurück.
+               - Info-Fenster ohne Update-Schalter (jetzt in den
+                 Einstellungen); bei abgeschalteter Prüfung steht dort
+                 "Automatische Prüfung aus".
+               - Kurze Versionsnummer (z.B. 2.78) in Anzeige, Release-Tag,
+                 ZIP und Manifest; die Dateiversion behält das Build-Datum.
+               - Export ohne Sprache, Navigation und Update-Einstellungen.
 2.77           Deutsch und Englisch (Globale Richtlinien vom 01.12.2026):
                - Alle Texte der Oberfläche stehen in Texte.cs auf Deutsch und
                  Englisch (Fenster, Menüs, Meldungen, Rückfragen, Tooltips,

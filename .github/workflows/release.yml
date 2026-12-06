@@ -7,6 +7,8 @@
 # Ausloeser: Aenderung dieser Datei auf main oder per Hand ueber "Run workflow"
 # (Eingabe der Versionsnummer). Ohne Eingabe gilt die Version aus dem neuesten
 # Commit "Fensterpositionen wiederherstellen <Version> - Aenderungen".
+# Versionsnummer ab 2.78 kurz (Haupt.Neben, z. B. 2.78): Tag, Titel, ZIP und Manifest ohne Datum;
+# das Datum steht nur noch in der Dateiversion der EXE. Aeltere Releases tragen die lange Nummer.
 # Gibt es das Release zur Version schon, wird nur der Text aufgefrischt.
 # Release-Text zweisprachig (ab 2.77): im Versions-Commit erst die deutschen Punkte ("- "), dann eine Zeile
 # "English:" und dieselben Punkte auf Englisch; daraus "## Änderungen", "## Changes" und "## Installation".
@@ -23,7 +25,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Version (z. B. 2.67.2026.1122)'
+        description: 'Version (z. B. 2.78; aeltere Releases mit Datum, z. B. 2.77.2026.1202)'
         required: false
       vorab:
         description: 'Vorabversion (auto = wie im Commit-Titel)'
@@ -52,10 +54,12 @@ jobs:
           [Console]::OutputEncoding = [Text.Encoding]::UTF8
           $ver = '${{ github.event.inputs.version }}'
           if(-not $ver) {
-            $subj = git log --format=%s | Where-Object { $_ -match '^Fensterpositionen wiederherstellen v?(\d+\.\d+\.\d+\.\d+)' } | Select-Object -First 1
-            if($subj -match '^Fensterpositionen wiederherstellen v?(\d+\.\d+\.\d+\.\d+)') { $ver = $Matches[1] }
+            # ab 2.78 kurze Versionsnummer (Haupt.Neben), aeltere Versionen mit Datum (Haupt.Neben.Jahr.MonatTag)
+            $muster = '^Fensterpositionen wiederherstellen v?(\d+\.\d+(?:\.\d+\.\d+)?)(?=[ :]|$)'
+            $subj = git log --format=%s | Where-Object { $_ -match $muster } | Select-Object -First 1
+            if($subj -match $muster) { $ver = $Matches[1] }
           }
-          if($ver -notmatch '^\d+\.\d+\.\d+\.\d+$') { throw "keine gueltige Version gefunden: $ver" }
+          if($ver -notmatch '^\d+\.\d+(\.\d+\.\d+)?$') { throw "keine gueltige Version gefunden: $ver" }
           "ver=$ver" >> $env:GITHUB_OUTPUT
           # Vorabversion? Eingabe ja/nein hat Vorrang, sonst Titel des Versions-Commits
           $vorab = '${{ github.event.inputs.vorab }}'
@@ -63,7 +67,9 @@ jobs:
           $pre = 0
           if($vorab -eq 'ja') { $pre = 1 }
           elseif($vorab -eq 'auto') {
-            $subj = git log --format=%s -F --grep="$ver" -n 1
+            # genau diese Version im Titel (2.78 darf nicht auf 2.780 oder 2.78.2026.1206 passen)
+            $genau = '^Fensterpositionen wiederherstellen v?' + [regex]::Escape($ver) + '(?=[ :]|$)'
+            $subj = git log --format=%s | Where-Object { $_ -match $genau } | Select-Object -First 1
             if($subj -match 'Vorabversion') { $pre = 1 }
           }
           "pre=$pre" >> $env:GITHUB_OUTPUT
@@ -79,8 +85,11 @@ jobs:
         run: |
           [Console]::OutputEncoding = [Text.Encoding]::UTF8
           $ver = '${{ steps.ver.outputs.ver }}'
-          # neuester Commit, dessen Text die Versionsnummer nennt
-          $sha = git log --format=%H -F --grep="$ver" -n 1
+          # neuester Commit, dessen Titel genau diese Versionsnummer nennt
+          $genau = '^[0-9a-f]+ Fensterpositionen wiederherstellen v?' + [regex]::Escape($ver) + '(?=[ :]|$)'
+          $sha = $null
+          $treffer = git log --format='%H %s' | Where-Object { $_ -match $genau } | Select-Object -First 1
+          if($treffer) { $sha = $treffer.Split(' ')[0] }
           # Text des Versions-Commits: Zeilen mit "- " auf Deutsch, danach eine Zeile "English:" und dieselben
           # Punkte auf Englisch. Ohne "English:" gelten alle Punkte als deutsch (Versionen vor der Umstellung).
           $punkte = @(); $points = @()

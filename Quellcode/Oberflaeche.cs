@@ -123,6 +123,15 @@ public static class Ui {
   }
  }
  public static string Hex(Color c){return "#"+c.R.ToString("X2")+c.G.ToString("X2")+c.B.ToString("X2");}
+ // Angezeigte Version (ab 2.78): nur Haupt.Neben (z.B. 2.78) in Titelleiste, Plakette, Info-Fenster, Hinweisleiste und
+ // Meldungen; die volle Nummer (Haupt.Neben.Jahr.MonatTag) bleibt in der Dateiversion, im Tooltip des Info-Fensters und
+ // im Protokoll. Vergleiche mit GitHub weiter über die volle Nummer (Updater.IsNewer).
+ public static string DisplayVersion{get{return ShortVersion(AppInfo.Version);}}
+ // "2.78.2026.1206" → "2.78"; kurze Nummern bleiben unverändert.
+ public static string ShortVersion(string version) {
+  var parts=(version??"").Split('.');
+  return parts.Length>2?parts[0]+"."+parts[1]:version??"";
+ }
  public static Font UiFont,UiSemibold,TitleFont,HeadingFont,SmallFont,MonoFont,IconFont;
  public static void Init() {
   ApplyPalette(DetectDark());

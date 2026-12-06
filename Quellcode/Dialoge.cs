@@ -33,7 +33,10 @@ public class AboutForm:FixedSizeForm {
   }
   Controls.Add(new Label{Text="Fensterpositionen wiederherstellen",Font=Ui.HeadingFont,ForeColor=Ui.TextColor,BackColor=Ui.Bg,TextAlign=ContentAlignment.MiddleCenter,Bounds=new Rectangle(0,y,w,Ui.Px(34))});
   y+=Ui.Px(34);
-  Controls.Add(new Label{Text=Texte.Get(TextId.VersionLabel,AppInfo.Version),Font=Ui.SmallFont,ForeColor=Ui.Accent,BackColor=Ui.Bg,TextAlign=ContentAlignment.MiddleCenter,Bounds=new Rectangle(0,y,w,Ui.Px(24))});
+  // Kurze Versionsnummer (ab 2.78), die volle Nummer (Dateiversion) im Tooltip.
+  var versionLabel=new Label{Text=Texte.Get(TextId.VersionLabel,Ui.DisplayVersion),Font=Ui.SmallFont,ForeColor=Ui.Accent,BackColor=Ui.Bg,TextAlign=ContentAlignment.MiddleCenter,Bounds=new Rectangle(0,y,w,Ui.Px(24))};
+  versionTips.SetToolTip(versionLabel,Texte.Get(TextId.BuildTooltip,AppInfo.Version));
+  Controls.Add(versionLabel);
   y+=Ui.Px(36);
   string built="";int year=DateTime.Now.Year;
   try{DateTime stamp=System.IO.File.GetLastWriteTime(Application.ExecutablePath);built=Texte.Date(stamp);year=stamp.Year;}catch{}
@@ -41,8 +44,8 @@ public class AboutForm:FixedSizeForm {
   string local=Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
   if(root.StartsWith(local,StringComparison.OrdinalIgnoreCase))root="%LOCALAPPDATA%"+root.Substring(local.Length);
   var lines=new[]{new[]{Texte.Get(TextId.Developer),"Günther Schoder"},new[]{Texte.Get(TextId.BuildDate),built},new[]{Texte.Get(TextId.ColorScheme),Texte.Get(Ui.Dark?TextId.DarkFollowsWindows:TextId.LightFollowsWindows)},new[]{Texte.Get(TextId.PositionsFolder),root}};
-  // Updates: "Updates" (49), "Automatisch prüfen" (32) und ggf. "Automatisch aktualisieren" (32).
-  int lineH=Ui.Px(26),updateH=updates!=null?Ui.Px(49)+Ui.Px(32)+(updates.AutoInstall!=null?Ui.Px(32):0):0,cardH=lines.Length*lineH+Ui.Px(24)+updateH;
+  // Updates: nur die Zeile "Updates" (49); die Karte endet danach (ab 2.78, Schalter in den Einstellungen).
+  int lineH=Ui.Px(26),updateH=updates!=null?Ui.Px(49):0,cardH=lines.Length*lineH+Ui.Px(24)+updateH;
   var card=new Card{Bounds=new Rectangle(pad,y,w-2*pad,cardH),Padding=new Padding(0)};
   for(int i=0;i<lines.Length;i++) {
    card.Controls.Add(new Label{Text=lines[i][0],Font=Ui.SmallFont,ForeColor=Ui.Muted,BackColor=Ui.Surface,AutoEllipsis=true,TextAlign=ContentAlignment.MiddleLeft,Bounds=new Rectangle(Ui.Px(16),Ui.Px(12)+i*lineH,Ui.Px(96),lineH)});
@@ -74,16 +77,18 @@ public class AboutForm:FixedSizeForm {
   y+=Ui.Px(22)+Ui.Px(18);
   ClientSize=new Size(w,y);
  }
- // Updates (Globale Richtlinien, Abschnitt "Updates" › Anzeige; Referenz: Wake on LAN ab v1.65, AboutDialog.AddUpdateRows):
+ // Updates (Globale Richtlinien, Abschnitt "Updates" › Anzeige; Referenz: Wake on LAN ab 1.113, AboutDialog.AddUpdateRows):
  // Zeile "Updates" im Raster der Zeilen darüber (Symbol, Überschrift, kurze zweite Zeile, bei Fehlern aufklappbare
- // "Details"), Knopf rechts neben beiden Zeilen; zwei Zeilenabstände tiefer "Automatisch prüfen", darunter
- // "Automatisch aktualisieren". uy = Beginn der Zeile, X0 = Beginn der Werte.
+ // "Details"), Knopf rechts neben beiden Zeilen. "Automatisch prüfen" und "Automatisch aktualisieren" stehen ab 2.78
+ // in den Einstellungen; ist die Prüfung aus, zeigt die zweite Zeile bei "Aktuell" und "Noch nicht geprüft"
+ // "Automatische Prüfung aus" (Datum der letzten Prüfung im Tooltip). uy = Beginn der Zeile, X0 = Beginn der Werte.
  static Font titleFont,detailFont,smallGlyphFont;
  GlyphView statusGlyph;Label statusText,statusDetail,moreLink;ModernButton statusButton;
  Panel moreBox;TextBox moreText;
  UpdateHooks hooks;Card updateCard;
  readonly List<Control> belowDetails=new List<Control>();
  ToolTip updateTips;
+ readonly ToolTip versionTips=new ModernToolTip();
  int uy,boxHeight;
  string moreValue="";
  bool moreOpen;
@@ -112,35 +117,6 @@ public class AboutForm:FixedSizeForm {
   statusButton.Click+=async(s,e)=>await StatusButtonClick();
   foreach(Control c in new Control[]{statusGlyph,statusText,statusDetail,moreLink,moreBox,statusButton})card.Controls.Add(c);
   statusButton.BringToFront();
-  // "Automatisch prüfen": Text ab X0, Schalter rechtsbündig; Klick auf den Text schaltet um.
-  int autoTop=uy+Ui.Px(49);
-  var toggle=new ToggleSwitch{Checked=updates.Auto(),BackColor=Ui.Surface};
-  toggle.Location=new Point(ValuesRight-toggle.Width,autoTop+(Ui.Px(32)-toggle.Height)/2);
-  toggle.CheckedChanged+=(s,e)=>updates.SetAuto(toggle.Checked);
-  var autoText=new Label{Text=Texte.Get(TextId.CheckAutomatically),Font=Ui.SmallFont,ForeColor=Ui.TextColor,BackColor=Ui.Surface,Cursor=Cursors.Hand,TextAlign=ContentAlignment.MiddleLeft,AutoEllipsis=true,Bounds=new Rectangle(X0,autoTop,toggle.Left-Ui.Px(8)-X0,Ui.Px(32))};
-  autoText.Click+=(s,e)=>toggle.Checked=!toggle.Checked;
-  card.Controls.Add(autoText);card.Controls.Add(toggle);
-  belowDetails.Add(autoText);belowDetails.Add(toggle);
-  // "Automatisch aktualisieren": direkt darunter, nur bedienbar, wenn "Automatisch prüfen" an ist.
-  if(updates.AutoInstall!=null) {
-   int instTop=autoTop+Ui.Px(32);
-   var inst=new ToggleSwitch{Checked=updates.AutoInstall(),BackColor=Ui.Surface};
-   inst.Location=new Point(ValuesRight-inst.Width,instTop+(Ui.Px(32)-inst.Height)/2);
-   inst.CheckedChanged+=(s,e)=>{if(updates.SetAutoInstall!=null)updates.SetAutoInstall(inst.Checked);};
-   var instText=new Label{Text=Texte.Get(TextId.UpdateAutomatically),Font=Ui.SmallFont,ForeColor=Ui.TextColor,BackColor=Ui.Surface,TextAlign=ContentAlignment.MiddleLeft,AutoEllipsis=true,Bounds=new Rectangle(X0,instTop,inst.Left-Ui.Px(8)-X0,Ui.Px(32))};
-   instText.Click+=(s,e)=>{if(inst.Enabled)inst.Checked=!inst.Checked;};
-   string tip=Texte.Get(TextId.UpdateAutomaticallyTip,AppInfo.Product);
-   updateTips.SetToolTip(inst,tip);updateTips.SetToolTip(instText,tip);
-   Action sync=()=>{
-    inst.Enabled=toggle.Checked;
-    instText.ForeColor=toggle.Checked?Ui.TextColor:Ui.Blend(Ui.Muted,Ui.Surface,0.4f);
-    instText.Cursor=toggle.Checked?Cursors.Hand:Cursors.Default;
-   };
-   toggle.CheckedChanged+=(s,e)=>sync();
-   sync();
-   card.Controls.Add(instText);card.Controls.Add(inst);
-   belowDetails.Add(instText);belowDetails.Add(inst);
-  }
   ShowStatus(updates.Status());
  }
  // Knopf rechtsbündig neben beiden Zeilen (Oberkante uy + 8); zweite Zeile endet vor dem Knopf,
@@ -205,8 +181,13 @@ public class AboutForm:FixedSizeForm {
   statusGlyph.Glyph=glyph;statusGlyph.GlyphColor=color;
   statusText.Text=st.Text;statusText.ForeColor=textColor;
   updateTips.SetToolTip(statusText,st.Text);
-  statusDetail.Text=st.Detail??"";
-  updateTips.SetToolTip(statusDetail,st.Detail??"");
+  // "Automatisch prüfen" aus: bei "Aktuell" und "Noch nicht geprüft" steht das statt des Datums (das im Tooltip).
+  string detail=st.Detail??"";
+  string detailTip=detail;
+  bool autoOff=hooks.Auto!=null&&!hooks.Auto();
+  if(autoOff&&(st.State==UpdateState.Current||(st.State==UpdateState.Unknown&&st.Text==Texte.Get(TextId.NotCheckedYet))))detail=Texte.Get(TextId.AutoCheckOff);
+  statusDetail.Text=detail;
+  updateTips.SetToolTip(statusDetail,detailTip);
   moreValue=st.More??"";
   moreLink.Visible=moreValue.Length>0;
   if(st.State==UpdateState.Available&&hooks.CanInstall!=null&&hooks.CanInstall()) {

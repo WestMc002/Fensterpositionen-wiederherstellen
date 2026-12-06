@@ -67,7 +67,7 @@ public class MainForm:Form {
  // Navigation links (Globale Richtlinien; Vorlage: Wake on LAN): angepinnt = immer offen und schiebt den Inhalt;
  // sonst nur Symbole, ☰ klappt sie über dem Inhalt aus, nach der Auswahl bzw. beim Verlassen klappt sie wieder ein.
  Panel nav,navSpacer,headerHost,footerHost;
- NavButton navMenu,navPin,navPrograms,navEdges,navOneTime,navMore;
+ NavButton navMenu,navPin,navPrograms,navEdges,navOneTime,navMore,navQuit;
  readonly System.Windows.Forms.Timer navTimer=new System.Windows.Forms.Timer{Interval=400};
  bool navOpen;
  // Seiten im selben Fenster: "Kanten je Programm", "Einmalig ausrichten" und "Programm hinzufügen" sind die
@@ -87,7 +87,7 @@ public class MainForm:Form {
  public MainForm() {
   // Screenshots (Demo-Ansicht): kein Administrator-Hinweis, auch wenn Erstellen.bat erhöht läuft.
   bool elevated=!DemoMode&&IsElevated();
-  Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath); Text=AppInfo.Product+" "+AppInfo.Version+(elevated?" (Administrator)":"");
+  Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath); Text=AppInfo.Product+" "+Ui.DisplayVersion+(elevated?" (Administrator)":"");
   AutoScaleMode=AutoScaleMode.None; Font=Ui.UiFont; BackColor=Ui.Bg; ForeColor=Ui.TextColor;
   StartPosition=FormStartPosition.CenterScreen;
   // Einstellungen aus dem alten Ordner (bis Version 2.12) einmalig übernehmen.
@@ -121,7 +121,7 @@ public class MainForm:Form {
   addProgram=new ModernButton(Texte.Get(TextId.AddProgram),ButtonKind.Ghost,"\uE710");
   addProgram.Height=Ui.Px(32);addProgram.Margin=new Padding(0);
 
-  var header=new HeaderPanel{Dock=DockStyle.Fill,Title=AppInfo.Product,Subtitle=Texte.Get(TextId.Subtitle),Badge=Texte.Get(TextId.VersionLabel,AppInfo.Version)};
+  var header=new HeaderPanel{Dock=DockStyle.Fill,Title=AppInfo.Product,Subtitle=Texte.Get(TextId.Subtitle),Badge=Texte.Get(TextId.VersionLabel,Ui.DisplayVersion)};
   header.Logo=LoadLogo(Ui.Px(48));
   signature=LoadSignature();
   header.BadgeClick+=(s,e)=>ShowInfo();
@@ -221,7 +221,7 @@ public class MainForm:Form {
 
   int programsHeight=ProgramsHeight(ProgramList.CountLines(entries,CollapsedGroups()));
   // Kopf (18 + 76), Fußzeile (66) und die festen Zeilen der Startseite.
-  int fixedHeight=Ui.Px(18)+Ui.Px(76)+Ui.Px(66)+Ui.Px(17)+Ui.Px(52)+Ui.Px(52)+Ui.Px(88);
+  fixedHeight=Ui.Px(18)+Ui.Px(76)+Ui.Px(66)+Ui.Px(17)+Ui.Px(52)+Ui.Px(52)+Ui.Px(88);
   // Seitenrand 28 rechts und links, links gemessen ab dem Rand der Navigation (Globale Richtlinien).
   layout=new TableLayoutPanel{Dock=DockStyle.Fill,Padding=new Padding(Ui.Px(28),0,Ui.Px(28),0),ColumnCount=1,RowCount=7,BackColor=Ui.Bg};
   layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
@@ -270,6 +270,15 @@ public class MainForm:Form {
   footerHost.LocationChanged+=(s,e)=>ApplyNav();
   headerHost.SizeChanged+=(s,e)=>ApplyNav();
   ApplyNav();
+  // Gespeicherte Größe und Bildschirm (ab 2.78); Screenshots immer in Standardgröße.
+  if(!DemoMode)RestoreWindowState();
+  sizeSave.Tick+=(s,e)=>{sizeSave.Stop();SaveWindowState();};
+  ResizeEnd+=(s,e)=>{if(!DemoMode){sizeSave.Stop();sizeSave.Start();}};
+  SizeChanged+=(s,e)=>{
+   if(DemoMode||!IsHandleCreated||WindowState==lastState)return;
+   lastState=WindowState; // Maximieren/Wiederherstellen
+   if(WindowState!=FormWindowState.Minimized){sizeSave.Stop();sizeSave.Start();}
+  };
 
   all.Click+=(s,e)=>{bool select=list.Rows.Any(x=>!x.Checked);foreach(var row in list.Rows)row.Checked=select;UpdateSelection();};
   restore.Click+=async(s,e)=>await Run(false);
@@ -282,8 +291,11 @@ public class MainForm:Form {
   alignVCenter.Click+=async(s,e)=>await AlignWindows("vcenter");
   alignAuto.Click+=async(s,e)=>await AlignWindows("auto");
   addProgram.Click+=(s,e)=>AddProgram();
-  FormClosing+=(s,e)=>{if(closingForUpdate)return;if(busy||!ConfirmLeaveView())e.Cancel=true;};
-  FormClosed+=(s,e)=>{navTimer.Stop();navHover.Stop();};
+  FormClosing+=(s,e)=>{
+   if(!closingForUpdate&&(busy||!ConfirmLeaveView())){e.Cancel=true;return;}
+   SaveWindowState(); // auch vor dem Neustart für ein Update
+  };
+  FormClosed+=(s,e)=>{navTimer.Stop();navHover.Stop();sizeSave.Stop();};
   ApplyTheme();
   Log(TextId.LogStart,AppInfo.Product,AppInfo.Version,Texte.Both(Ui.Dark?TextId.LogDark:TextId.LogLight),Ui.Hex(Ui.AccentBase));
   TraceLog.Cleanup(30);
@@ -307,7 +319,7 @@ public class MainForm:Form {
     Log(TextId.LogUpdateNotInstalled);
    }
   }
-  // Update-Prüfung still ca. 15 s nach jedem Start (Globale Richtlinien, Updates; abschaltbar im Info-Fenster).
+  // Update-Prüfung still ca. 15 s nach jedem Start (Globale Richtlinien, Updates; abschaltbar in den Einstellungen).
   // Beim Wiederherstellen per Verknüpfung nicht: Das Programm beendet sich dort nach wenigen Sekunden.
   updateTimer.Tick+=async(s,e)=>{updateTimer.Stop();await CheckForUpdates(false,true);};
   autoUpdateRetry.Tick+=(s,e)=>{autoUpdateRetry.Stop();TryAutoUpdate();};
@@ -355,8 +367,8 @@ public class MainForm:Form {
  }
  // ================================================================== Navigation
  // Navigation links (Globale Richtlinien, Navigation; Referenz: Wake on LAN, MainForm.ApplyNav/LayoutNav):
- // ausgeklappt 230, eingeklappt 68 (nur Symbole); oben ☰ und die Stecknadel, unten "Einstellungen" (Menü).
- // "Beenden" gibt es nicht: Fensterpositionen läuft nicht im Infobereich, das X beendet das Programm.
+ // ausgeklappt 230, eingeklappt 68 (nur Symbole); oben ☰ und die Stecknadel, unten "Einstellungen" (eigene Seite, ab 2.78)
+ // und direkt darunter "Beenden" mit dem Ein/Aus-Symbol (Globale Richtlinien vom 03.12.2026; das X beendet ebenfalls).
  void BuildNavigation() {
   navSpacer=new Panel{Dock=DockStyle.Left,BackColor=Ui.Bg};
   nav=new Panel{BackColor=Ui.Bg};
@@ -377,12 +389,12 @@ public class MainForm:Form {
   navEdges=AddNav(Texte.Get(TextId.EdgesTitle),'\uE9A6',EditEdges);
   navOneTime=AddNav(Texte.Get(TextId.OneTimeTitle),'\uE7C9',AlignOneWindow);
   alignTips.SetToolTip(navOneTime,Texte.Get(TextId.TipOneTime));
-  navMore=AddNav(Texte.Get(TextId.Settings),'\uE713',ShowSettingsMenu);
+  navMore=AddNav(Texte.Get(TextId.Settings),'\uE713',ShowSettings);
+  navQuit=AddNav(Texte.Get(TextId.Exit),'\uE7E8',()=>{CloseNav();Close();});
   nav.Resize+=(s,e)=>LayoutNav();
   navTimer.Tick+=(s,e)=>{
    // Ausgeklappt, nicht angepinnt: wieder einklappen, sobald die Maus die Navigation verlässt.
-   // Solange das Menü "Einstellungen" offen ist, bleibt sie ausgeklappt.
-   if(!navOpen||NavPinned()||nav.Capture||!Visible||settingsMenu.Visible)return;
+   if(!navOpen||NavPinned()||nav.Capture||!Visible)return;
    if(!nav.RectangleToScreen(nav.ClientRectangle).Contains(Cursor.Position)){navOpen=false;ApplyNav();}
   };
   navTimer.Start();
@@ -427,38 +439,15 @@ public class MainForm:Form {
  }
  // Für Program.Main: Sprache vor dem Anlegen des Hauptfensters lesen.
  public static UiLanguage StartLanguage(){return LanguageFrom(Store.Load());}
- readonly ContextMenuStrip languageMenu=new ContextMenuStrip();
- void ShowLanguageMenu() {
-  if(busy||DemoMode)return;
-  UiLanguage selection=LanguageSetting();
-  MenuStyle.Prepare(languageMenu);
-  languageMenu.Items.Add(MenuStyle.TopSpacer());
-  foreach(var choice in new[]{UiLanguage.Auto,UiLanguage.DE,UiLanguage.EN}) {
-   var value=choice;
-   string text=choice==UiLanguage.Auto?Texte.Get(TextId.LanguageAutomatic,Texte.LanguageName(Texte.ResolveLanguage(UiLanguage.Auto))):Texte.LanguageName(choice);
-   languageMenu.Items.Add(MenuStyle.Choice(text,selection==choice,(s,a)=>BeginInvoke((Action)(()=>SetLanguage(value)))));
-  }
-  languageMenu.Items.Add(MenuStyle.BottomSpacer());
-  languageMenu.Opened-=LanguageMenuOpened;languageMenu.Opened+=LanguageMenuOpened;
-  MenuStyle.ShowOnScreen(languageMenu,navMore,new Point(navMore.Width+Ui.Px(4),navMore.Height),ToolStripDropDownDirection.AboveRight);
- }
- void LanguageMenuOpened(object sender,EventArgs e){MenuStyle.RoundCorners(languageMenu);}
- // Sprache speichern; weicht die Sprache der Oberfläche dadurch ab, Neustart anbieten (sonst gilt sie beim nächsten Start).
- void SetLanguage(UiLanguage selection) {
-  if(busy||DemoMode||selection==LanguageSetting())return;
-  try {
-   var copy=Store.Json().Deserialize<Dictionary<string,object>>(Store.Json().Serialize(profiles));
-   copy["_sprache"]=new Dictionary<string,object>{{"wert",Texte.LanguageValue(selection)}};
-   Store.SaveProfiles(copy);
-   profiles=copy;
-  } catch(Exception ex) {Log(TextId.LogLanguageNotSaved,ex);return;}
-  Log(TextId.LogLanguage,selection==UiLanguage.Auto?Texte.Both(TextId.Automatic):Msg.Plain(Texte.LanguageName(selection)));
-  if(Texte.ResolveLanguage(selection)==Texte.Language)return; // gleiche Sprache (z. B. Automatisch = Deutsch)
+ // Neue Sprache gespeichert: weicht die Sprache der Oberfläche dadurch ab, Neustart anbieten (sonst gilt sie beim
+ // nächsten Start). Größe und Bildschirm vorher sichern, damit die neue Instanz sie schon liest.
+ void OfferLanguageRestart() {
   if(MessageBox.Show(this,Texte.Get(TextId.LanguageRestartNow,AppInfo.Product),AppInfo.Product,MessageBoxButtons.YesNo,MessageBoxIcon.Question)!=DialogResult.Yes) {
    MessageBox.Show(this,Texte.Get(TextId.LanguageAfterRestart),AppInfo.Product,MessageBoxButtons.OK,MessageBoxIcon.Information);
    return;
   }
-  if(!ConfirmLeaveView())return;
+  if(busy||!ConfirmLeaveView())return;
+  SaveWindowState();
   try {Process.Start(new ProcessStartInfo(Application.ExecutablePath){UseShellExecute=false,WorkingDirectory=AppDomain.CurrentDomain.BaseDirectory});}
   catch(Exception ex) {MessageBox.Show(this,Texte.Get(TextId.RestartFailed,AppInfo.Product)+"\r\n\r\n"+ex.Message,AppInfo.Product,MessageBoxButtons.OK,MessageBoxIcon.Warning);return;}
   Close();
@@ -510,7 +499,7 @@ public class MainForm:Form {
   LayoutNav();
  }
  void LayoutNav() {
-  if(navMore==null)return;
+  if(navMore==null||navQuit==null)return;
   int x=Ui.Px(10),w=nav.Width-Ui.Px(20),h=navPrograms.Height;
   int y=Ui.Px(4);
   navMenu.SetBounds(x,y,Ui.Px(48),h);
@@ -521,55 +510,52 @@ public class MainForm:Form {
    y+=h+Ui.Px(4);
   }
   int bottom=nav.Height-Ui.Px(14);
-  navMore.SetBounds(x,bottom-h,w,h);
+  navQuit.SetBounds(x,bottom-h,w,h);
+  navMore.SetBounds(x,navQuit.Top-Ui.Px(4)-h,w,h);
  }
- // Einstellungen (Zahnrad): Menü rechts über dem Knopf.
- readonly ContextMenuStrip settingsMenu=new ContextMenuStrip();
- void ShowSettingsMenu() {
-  NavButton current=viewTitle.Tag as NavButton??navPrograms;
-  current.Selected=false;
-  navMore.Selected=true; // ausgewählt, solange das Menü offen ist
-  MenuStyle.Prepare(settingsMenu);
-  settingsMenu.Items.Add(MenuStyle.TopSpacer());
-  settingsMenu.Items.Add(MenuStyle.Item(Texte.Get(TextId.OpenBackups),'\uE838',(s,a)=>OpenBackups(s,a)));
-  settingsMenu.Items.Add(MenuStyle.Item(Texte.Get(TextId.OpenLogs),'\uE81C',(s,a)=>OpenFolder(TraceLog.Folder)));
-  string guide=Texte.ManualPath; // Anleitung.txt bzw. Manual.txt in der eingestellten Sprache
-  var guideItem=MenuStyle.Item(Texte.Get(TextId.OpenManual),'\uE8A5',(s,a)=>{try{Process.Start(guide);}catch(Exception ex){MessageBox.Show(this,ex.Message,AppInfo.Product,MessageBoxButtons.OK,MessageBoxIcon.Warning);}});
-  guideItem.Enabled=System.IO.File.Exists(guide);
-  settingsMenu.Items.Add(guideItem);
-  var hidden=HiddenPrograms();
-  if(hidden.Count>0) {
-   settingsMenu.Items.Add(new ToolStripSeparator());
-   var showHidden=MenuStyle.Item(Texte.Get(TextId.ShowHidden,hidden.Count),'\uE890',(s,a)=>ShowHiddenPrograms());
-   showHidden.Enabled=!busy;
-   settingsMenu.Items.Add(showHidden);
-  }
-  settingsMenu.Items.Add(new ToolStripSeparator());
-  var export=MenuStyle.Item(Texte.Get(TextId.ExportSettingsMenu),'\uEDE1',(s,a)=>BeginInvoke((Action)ExportSettings));
-  var import=MenuStyle.Item(Texte.Get(TextId.ImportSettingsMenu),'\uE8B5',(s,a)=>BeginInvoke((Action)ImportSettings));
-  export.Enabled=!DemoMode;import.Enabled=!busy&&!DemoMode;
-  settingsMenu.Items.Add(export);
-  settingsMenu.Items.Add(import);
-  settingsMenu.Items.Add(new ToolStripSeparator());
-  // Sprache (ab 2.77): eigenes Auswahlmenü wie bei Gruppe und Anordnung
-  var language=MenuStyle.Item(Texte.Get(TextId.LanguageMenu,Texte.LanguageName(Texte.Language)),'\uE774',(s,a)=>BeginInvoke((Action)ShowLanguageMenu));
-  language.Enabled=!busy&&!DemoMode;
-  settingsMenu.Items.Add(language);
-  settingsMenu.Items.Add(MenuStyle.Item(Texte.Get(TextId.AboutTitle,AppInfo.Product),'\uE946',(s,a)=>BeginInvoke((Action)ShowInfo)));
-  settingsMenu.Items.Add(MenuStyle.BottomSpacer());
-  ToolStripDropDownClosedEventHandler closed=null;
-  closed=(s,e)=>{
-   settingsMenu.Closed-=closed;
-   navMore.Selected=false;
-   if(view==null)navPrograms.Selected=true;
-   else current.Selected=viewTitle.Tag==current;
-  };
-  settingsMenu.Closed+=closed;
-  settingsMenu.Opened-=SettingsMenuOpened;
-  settingsMenu.Opened+=SettingsMenuOpened;
-  MenuStyle.ShowOnScreen(settingsMenu,navMore,new Point(navMore.Width+Ui.Px(4),navMore.Height),ToolStripDropDownDirection.AboveRight);
+ // Einstellungen (Zahnrad): eigene Seite mit Speichern/Abbrechen statt des früheren Menüs (ab 2.78; Globale Richtlinien
+ // vom 03.12.2026, Referenz Wake on LAN 1.113). "Ausgeblendete Programme wieder anzeigen" steht im Rechtsklickmenü der
+ // Liste, "Info" hinter der Versions-Plakette. Sprache, Fensterposition und Update-Schalter gelten erst mit "Speichern";
+ // Anleitung, Protokolle, Standardgröße, Export, Import und Sicherungen sind Aktionen und wirken sofort.
+ void ShowSettings() {
+  if(DemoMode)return;
+  var page=new SettingsPage(Icon,new SettingsValues{Language=LanguageSetting(),RememberPosition=WindowRememberPosition(),UpdateCheck=UpdateAuto(),UpdateAutoInstall=UpdateAutoInstall()});
+  page.OpenManual=()=>{try{Process.Start(Texte.ManualPath);}catch(Exception ex){MessageBox.Show(this,ex.Message,AppInfo.Product,MessageBoxButtons.OK,MessageBoxIcon.Warning);}};
+  page.OpenLogs=()=>OpenFolder(TraceLog.Folder);
+  page.OpenBackups=()=>OpenFolder(Path.Combine(Store.Root,"Sicherungen"));
+  page.ResetSize=ResetWindowSize;
+  page.ExportSettings=()=>BeginInvoke((Action)ExportSettings);
+  page.ImportSettings=()=>BeginInvoke((Action)ImportSettings);
+  page.ImportEnabled=!busy;
+  page.Saved=ApplySettings;
+  ShowView(navMore,page,null,null);
  }
- void SettingsMenuOpened(object sender,EventArgs e){MenuStyle.RoundCorners(settingsMenu);}
+ // Werte der Seite übernehmen; liefert eine Fehlermeldung oder null. Sprache und Update-Schalter in Positionen.json
+ // ("_sprache", "_update"; bleiben lokal), "Fensterposition merken" in der Registry (wie Größe und Bildschirm).
+ string ApplySettings(SettingsValues v) {
+  // Während eines Ablaufs schreibt dieser Positionen.json am Ende selbst: dann nicht dazwischen speichern.
+  if(busy)return Texte.Get(TextId.SettingsBusy);
+  UiLanguage oldLanguage=LanguageSetting();
+  bool oldAutoInstall=UpdateAutoInstall();
+  try {
+   var copy=Store.Json().Deserialize<Dictionary<string,object>>(Store.Json().Serialize(profiles));
+   copy["_sprache"]=new Dictionary<string,object>{{"wert",Texte.LanguageValue(v.Language)}};
+   var settings=copy.ContainsKey("_update")?copy["_update"] as Dictionary<string,object>:null;
+   if(settings==null){settings=new Dictionary<string,object>();copy["_update"]=settings;}
+   settings["auto"]=v.UpdateCheck;
+   settings["autoinstall"]=v.UpdateAutoInstall;
+   Store.SaveProfiles(copy);
+   profiles=copy;
+  } catch(Exception ex) {return Texte.Get(TextId.SettingsNotSaved)+" "+ex.Message;}
+  try {SetWindowRememberPosition(v.RememberPosition);}
+  catch(Exception ex) {return Texte.Get(TextId.SettingsNotSaved)+" "+ex.Message;}
+  if(v.Language!=oldLanguage)Log(TextId.LogLanguage,v.Language==UiLanguage.Auto?Texte.Both(TextId.Automatic):Msg.Plain(Texte.LanguageName(v.Language)));
+  // "Automatisch aktualisieren" eingeschaltet und eine neue Version ist schon bekannt: gleich versuchen.
+  if(v.UpdateAutoInstall&&!oldAutoInstall&&available!=null)BeginInvoke((Action)TryAutoUpdate);
+  // Andere Sprache: Neustart anbieten, erst nachdem die Seite den gespeicherten Stand übernommen hat.
+  if(v.Language!=oldLanguage&&Texte.ResolveLanguage(v.Language)!=Texte.Language)BeginInvoke((Action)OfferLanguageRestart);
+  return null;
+ }
  void OpenFolder(string path) {
   try {Directory.CreateDirectory(path);Process.Start(Store.ExplorerExe,Quote(path));}
   catch(Exception ex) {MessageBox.Show(this,ex.Message,AppInfo.Product,MessageBoxButtons.OK,MessageBoxIcon.Warning);}
@@ -604,7 +590,7 @@ public class MainForm:Form {
   viewDone=done;
   viewTitle.Text=title;
   viewTitle.Tag=item;
-  foreach(var n in new[]{navPrograms,navEdges,navOneTime})n.Selected=n==item;
+  foreach(var n in new[]{navPrograms,navEdges,navOneTime,navMore})n.Selected=n==item;
   layout.Visible=false;
   viewBody.Controls.Add(f);
   viewHost.Visible=true;
@@ -616,9 +602,15 @@ public class MainForm:Form {
  // Ungespeicherte Änderungen auf einer Einstellungsseite: vor dem Verlassen (Navigation, Fenster schließen)
  // nachfragen. Vorauswahl "Nein" = auf der Seite bleiben. "Abbrechen" auf der Seite verwirft ohne Rückfrage.
  bool ConfirmLeaveView() {
-  var page=view as AlignRulesForm;
-  if(page==null||!page.HasChanges)return true;
+  if(!ViewHasChanges())return true;
   return MessageBox.Show(this,Texte.Get(TextId.DiscardChanges,viewTitle.Text),Texte.Get(TextId.NotSavedTitle),MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)==DialogResult.Yes;
+ }
+ // Ungespeicherte Änderungen auf der offenen Seite ("Kanten je Programm" oder "Einstellungen").
+ bool ViewHasChanges() {
+  var rules=view as AlignRulesForm;
+  if(rules!=null&&!rules.IsDisposed&&rules.HasChanges)return true;
+  var settings=view as SettingsPage;
+  return settings!=null&&!settings.IsDisposed&&settings.HasChanges;
  }
  static IEnumerable<Button> AllButtons(Control c) {
   foreach(Control child in c.Controls) {
@@ -645,7 +637,7 @@ public class MainForm:Form {
   if(!f.IsDisposed)f.Dispose();
   viewHost.Visible=false;
   layout.Visible=true;
-  foreach(var n in new[]{navEdges,navOneTime})n.Selected=false;
+  foreach(var n in new[]{navEdges,navOneTime,navMore})n.Selected=false;
   navPrograms.Selected=true;
   nav.BringToFront();
   if(done!=null)done(result);
@@ -671,24 +663,17 @@ public class MainForm:Form {
  }
  void ShowInfo() {
   if(busy)return;
+  // Ab 2.78 ohne "Automatisch prüfen" und "Automatisch aktualisieren" (Globale Richtlinien vom 03.12.2026):
+  // beide stehen in den Einstellungen; Auto zeigt bei ausgeschalteter Prüfung "Automatische Prüfung aus".
   var hooks=new UpdateHooks{
    Status=()=>CurrentUpdateStatus(),
    Auto=()=>UpdateAuto(),
-   SetAuto=on=>SaveUpdateSettings(on,null,null),
    CheckNow=()=>CheckForUpdates(true,false),
-   AutoInstall=()=>UpdateAutoInstall(),
-   SetAutoInstall=on=>{
-    SaveUpdateSettings(null,null,on);
-    // Schon eine neue Version bekannt: gleich versuchen (erst nach dem Schließen des Info-Fensters).
-    if(on&&available!=null)BeginInvoke((Action)TryAutoUpdate);
-   },
    CanInstall=()=>Updater.CanInstall(available)||(available!=null&&Updater.RepairPending)||Updater.OnlyElevationBlocks(available),
    Install=()=>BeginInvoke((Action)(async()=>await InstallUpdate(false))),
    OpenPage=()=>OpenReleasePage()
   };
   using(var about=new AboutForm(signature,Icon,OpenBackups,hooks)) about.ShowDialog(this);
-  // "Automatisch aktualisieren" gerade eingeschaltet und eine neue Version ist bekannt: jetzt versuchen.
-  if(available!=null&&UpdateAutoInstall())TryAutoUpdate();
  }
  // Update-Einstellungen in Positionen.json ("_update": auto = automatisch prüfen, autoinstall = automatisch
  // aktualisieren (Standard aus), last = letzte Prüfung in UTC, ISO 8601).
@@ -750,7 +735,7 @@ public class MainForm:Form {
    if(Updater.IsNewer(release.Version)) {
     bool fresh=available==null||available.Version!=release.Version;
     available=release;
-    if(fresh)Log(TextId.LogNewVersion,release.Version,AppInfo.Version);
+    if(fresh)Log(TextId.LogNewVersion,release.Version,Ui.DisplayVersion);
     ShowUpdateBar(true);
     // "Automatisch aktualisieren": ohne Rückfrage installieren, sobald nichts mehr läuft (nicht bei "Jetzt prüfen").
     if(!manual&&UpdateAutoInstall()&&Updater.CanInstall(release))BeginInvoke((Action)TryAutoUpdate);
@@ -773,8 +758,7 @@ public class MainForm:Form {
   if(busy||AutoRestore)return true;
   var once=oneTime;
   if(once!=null&&once.Working)return true;
-  var page=view as AlignRulesForm;
-  if(page!=null&&!page.IsDisposed&&page.HasChanges)return true;
+  if(ViewHasChanges())return true;
   foreach(Form f in Application.OpenForms)if(f.Visible&&f.Modal)return true;
   return false;
  }
@@ -885,12 +869,110 @@ public class MainForm:Form {
   } finally {CloseHandle(h);}
  }
  [DllImport("kernel32.dll",SetLastError=true)] static extern bool GetExitCodeProcess(IntPtr process,out uint code);
+ // ================================================================== Fenstergröße und -position
+ // Globale Richtlinien vom 03.12.2026 (Referenz: Wake on LAN ab 1.113): Start immer mittig auf dem Bildschirm, auf dem
+ // das Fenster zuletzt war (sonst Bildschirm mit dem Mauszeiger); Größe und "maximiert" immer gemerkt, skalierungsunabhängig,
+ // ohne Hinweisleiste; mit "Fensterposition merken" auch die Stelle. Nur lokal in der Registry (nicht in Positionen.json,
+ // Export oder Sicherung); zählt nicht als ungespeicherte Änderung. Gespeichert beim Schließen (auch vor dem Neustart
+ // für ein Update oder eine neue Sprache) und 1 s nach dem Ziehen bzw. Maximieren.
+ const string WindowKey=@"Software\Fensterpositionen wiederherstellen\Fenster";
+ // Layout-Version: eine höhere Zahl verwirft die gespeicherte Größe einmal (bei größeren Umbauten des Fensters).
+ const int WindowLayout=1;
+ readonly System.Windows.Forms.Timer sizeSave=new System.Windows.Forms.Timer{Interval=1000};
+ FormWindowState lastState=FormWindowState.Normal;
+ // Um so viel ist das Fenster für die Hinweisleiste gewachsen (wird beim Speichern abgezogen).
+ int barGrow;
+ // Feste Zeilen der Startseite (Kopf, Fußzeile, Aktionen, Hinweis) für die Standardgröße.
+ int fixedHeight;
+ static int ScalePercent{get{return (int)Math.Round(Ui.S*100);}}
+ static int ReadInt(RegistryKey key,string name){object v=key.GetValue(name);return v is int?(int)v:0;}
+ bool WindowRememberPosition() {
+  try {using(var key=Registry.CurrentUser.OpenSubKey(WindowKey))return key!=null&&ReadInt(key,"PositionMerken")==1;}
+  catch {return false;}
+ }
+ void SetWindowRememberPosition(bool on) {
+  using(var key=Registry.CurrentUser.CreateSubKey(WindowKey)) {
+   if(key!=null)key.SetValue("PositionMerken",on?1:0,RegistryValueKind.DWord);
+  }
+  SaveWindowState(); // Stelle gleich mitschreiben
+ }
+ void RestoreWindowState() {
+  int w=0,h=0,scale=0,version=0,x=0,y=0;bool maximized=false,remember=false;string screenName=null;
+  try {
+   using(var key=Registry.CurrentUser.OpenSubKey(WindowKey)) {
+    if(key!=null) {
+     w=ReadInt(key,"Breite");h=ReadInt(key,"Hoehe");scale=ReadInt(key,"Skalierung");version=ReadInt(key,"Layout");
+     x=ReadInt(key,"X");y=ReadInt(key,"Y");maximized=ReadInt(key,"Maximiert")==1;remember=ReadInt(key,"PositionMerken")==1;
+     screenName=key.GetValue("Bildschirm") as string;
+    }
+   }
+  } catch {}
+  bool keep=version>=WindowLayout&&w>0&&h>0;
+  // Bei anderer Anzeigeskalierung als beim Speichern umrechnen.
+  double f=keep&&scale>0?(double)ScalePercent/scale:1;
+  if(keep){w=(int)Math.Round(w*f);h=(int)Math.Round(h*f);}
+  Screen screen=Screen.FromPoint(Cursor.Position);
+  bool sameScreen=false;
+  if(!String.IsNullOrEmpty(screenName))
+   foreach(var sc in Screen.AllScreens)
+    if(String.Equals(sc.DeviceName,screenName,StringComparison.OrdinalIgnoreCase)){screen=sc;sameScreen=true;break;}
+  var wa=screen.WorkingArea;
+  if(keep)Size=new Size(Math.Max(MinimumSize.Width,Math.Min(w,wa.Width)),Math.Max(MinimumSize.Height,Math.Min(h,wa.Height)));
+  else Size=new Size(Math.Min(Width,wa.Width),Math.Min(Height,wa.Height));
+  StartPosition=FormStartPosition.Manual;
+  Location=new Point(wa.X+(wa.Width-Width)/2,wa.Y+(wa.Height-Height)/2);
+  // "Fensterposition merken": an der gespeicherten Stelle, ganz im Arbeitsbereich gehalten; nur auf demselben Bildschirm.
+  if(keep&&remember&&sameScreen) {
+   int px=wa.X+(int)Math.Round(x*f),py=wa.Y+(int)Math.Round(y*f);
+   px=Math.Max(wa.Left,Math.Min(px,wa.Right-Width));
+   py=Math.Max(wa.Top,Math.Min(py,wa.Bottom-Height));
+   Location=new Point(px,py);
+  }
+  if(keep&&maximized&&!AutoRestore)WindowState=FormWindowState.Maximized;
+  lastState=WindowState;
+ }
+ void SaveWindowState() {
+  if(DemoMode||!IsHandleCreated)return;
+  // Minimiert: Bildschirm, Größe und "maximiert" nicht aus dem minimierten Zustand ablesen, die bisherigen Werte bleiben.
+  if(WindowState==FormWindowState.Minimized)return;
+  try {
+   using(var key=Registry.CurrentUser.CreateSubKey(WindowKey)) {
+    if(key==null)return;
+    bool maximized=WindowState==FormWindowState.Maximized;
+    var normal=WindowState==FormWindowState.Normal?Bounds:RestoreBounds;
+    var screen=maximized?Screen.FromControl(this):Screen.FromRectangle(normal);
+    var size=normal.Size;
+    if(barGrow>0)size=new Size(size.Width,Math.Max(MinimumSize.Height,size.Height-barGrow));
+    key.SetValue("Breite",size.Width,RegistryValueKind.DWord);
+    key.SetValue("Hoehe",size.Height,RegistryValueKind.DWord);
+    key.SetValue("Maximiert",maximized?1:0,RegistryValueKind.DWord);
+    key.SetValue("Bildschirm",screen.DeviceName,RegistryValueKind.String);
+    key.SetValue("X",normal.X-screen.WorkingArea.X,RegistryValueKind.DWord);
+    key.SetValue("Y",normal.Y-screen.WorkingArea.Y,RegistryValueKind.DWord);
+    key.SetValue("Skalierung",ScalePercent,RegistryValueKind.DWord);
+    key.SetValue("Layout",WindowLayout,RegistryValueKind.DWord);
+   }
+  } catch {}
+ }
+ // "Standardgröße wiederherstellen": Größe wie beim ersten Start (passend zur Programmliste), mittig auf dem aktuellen Bildschirm.
+ void ResetWindowSize() {
+  WindowState=FormWindowState.Normal;
+  var wa=Screen.FromControl(this).WorkingArea;
+  int bar=updateBar.Visible?Ui.Px(64):0;
+  int chromeW=Width-ClientSize.Width,chromeH=Height-ClientSize.Height;
+  int w=NavSpace()+ContentWidth+chromeW;
+  int h=fixedHeight+ProgramsHeight(list.LineCount)+Ui.Px(230)+bar+chromeH;
+  Size=new Size(Math.Max(MinimumSize.Width,Math.Min(w,wa.Width)),Math.Max(MinimumSize.Height,Math.Min(h,wa.Height)));
+  barGrow=bar;
+  Location=new Point(wa.X+(wa.Width-Width)/2,wa.Y+(wa.Height-Height)/2);
+  SaveWindowState();
+ }
  void ShowUpdateBar(bool show) {
   show=show&&available!=null;
   if(show==updateBar.Visible)return;
   int height=Ui.Px(64);
   if(show) {
-   updateBar.Text=Texte.Get(TextId.UpdateBarText,available.Version,AppInfo.Version);
+   updateBar.Text=Texte.Get(TextId.UpdateBarText,available.Version,Ui.DisplayVersion);
    // Im Projektordner, ohne gültige Signatur oder mit Adminrechten öffnet "Jetzt aktualisieren" die Release-Seite;
    // bei einem nicht abgeschlossenen Update bietet es die Wiederherstellung an.
    string blocker=Updater.InstallBlocker();
@@ -909,9 +991,11 @@ public class MainForm:Form {
   layout.RowStyles[UpdateRow].Height=show?height:0;
   updateBar.Visible=show;
   if(WindowState==FormWindowState.Normal) {
-   if(show&&Bottom+height<=work.Bottom)Height+=height;
-   else if(!show&&Height-height>=MinimumSize.Height)Height-=height;
+   if(show&&Bottom+height<=work.Bottom){Height+=height;barGrow=height;}
+   else if(!show&&barGrow>0)Height=Math.Max(MinimumSize.Height,Height-barGrow);
   }
+  // Gespeichert wird die Fenstergröße immer ohne Leiste (SaveWindowState zieht barGrow ab).
+  if(!show)barGrow=0;
  }
  void OpenReleasePage() {
   try {Process.Start(available!=null&&!String.IsNullOrEmpty(available.PageUrl)?available.PageUrl:Updater.ReleasesPage);}

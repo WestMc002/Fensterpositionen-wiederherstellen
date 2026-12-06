@@ -1,6 +1,6 @@
 ﻿FENSTERPOSITIONEN (RESTORE WINDOW POSITIONS)
 ============================================
-Version 2.77 (the build date is appended, e.g. 2.77.2026.1202)
+Version 2.78 (file version with build date, e.g. 2.78.2026.1206)
 Deutsche Anleitung: Anleitung.txt
 Start: double-click "Fensterpositionen wiederherstellen.exe".
 If the folder Resources with Startwerte.json is next to the EXE, these values
@@ -18,35 +18,65 @@ The navigation is on the left of the window:
   Align and the log.
 - Edges per program: settings page for the edges (see below).
 - Align once: click any open window or choose it from the list and align it.
-- Settings (bottom, gear): menu with "Open backups", "Open logs",
-  "Open manual", "Show hidden programs again", "Export/Import settings",
-  "Language" and "About Fensterpositionen".
+- Settings (bottom, gear): a page of its own with language, manual, logs,
+  window, updates and backup (see "Settings").
+- Exit (at the very bottom, power symbol): closes the program.
+Clicking the version badge at the top opens the About window.
 ☰ collapses the navigation (icons only) or expands it. The pin pins it:
 pinned, it stays open and pushes the content aside (default); otherwise it
 expands over the content (also when the mouse rests on it briefly) and
 collapses again after a selection or when the mouse leaves it. The choice is
 saved in Positionen.json (_nav).
 If you switch to another page via the navigation or close the window while
-"Edges per program" has unsaved changes, the program asks "Discard changes?"
+"Edges per program" or "Settings" has unsaved changes, the program asks "Discard changes?"
 ("No" is preselected and stays on the page). "Cancel" on the page discards
 without asking.
 
 Language
 --------
-The interface is available in German and English. Navigation > Settings >
+The interface is available in German and English. Settings > General >
 "Language" offers "Automatic" (like the Windows display language: German on a
 German Windows, otherwise English; the detected language is shown in
 brackets), "Deutsch" and "English". The new language applies after a restart,
-which the program offers right away. Saved in Positionen.json (_sprache); the
+which the program offers after saving. Saved in Positionen.json (_sprache); the
 choice belongs to this PC and is not taken over when importing.
 The log in the window appears in the selected language, including all error
 messages. Remain in German: the log files (TraceLogs), technical "Details" of
 update errors, the helper scripts of the update, the names of programs,
 groups and arrangements (e.g. "Standard") and the demo view of the
 screenshots. Texts from Windows (e.g. "Access is denied") appear in the
-language of Windows. "Open manual" and the "Manual" button in the About window open
+language of Windows. "Manual" in the settings and in the About window opens
 Manual.txt (English) or Anleitung.txt (German); if the file is missing, the
 other one.
+
+Settings
+--------
+Navigation > Settings opens a page of its own with cards (one column, two
+from a width of 900 pixels, at most 1200 pixels wide). Each row has a title,
+a grey description below it and the control on the right.
+- General: language (Automatic, Deutsch, English).
+- Help and logs: open the manual, open the folder of the log files.
+- Window: "Remember window position" and "Default size" (see below).
+- Updates: "Check automatically" and "Update automatically" (see "Updates").
+- Backup and restore: export and import settings, open the Sicherungen
+  folder.
+The buttons act at once. Language and switches only apply with "Save" (bottom
+right; then "Settings saved." appears); "Cancel" discards them and returns to
+the program list. While a restore or save is running, nothing is saved (red
+note).
+
+Window size and position
+------------------------
+The main window remembers its size, "maximised" and the screen and starts
+centred on the last used screen (if it is missing, on the screen with the
+mouse pointer). With "Remember window position" (Settings > Window, default
+off) it starts at the last used place on that screen, kept fully inside the
+visible area. The size is remembered independently of the display scaling;
+the update note bar does not count. It is saved when closing and 1 second
+after resizing, only on this PC in the registry
+(HKCU\Software\Fensterpositionen wiederherstellen\Fenster), not in
+Positionen.json and not in the export. "Default size" resets the window to
+the size matching the program list, centred on the current screen.
 
 Arrangements
 ------------
@@ -168,8 +198,9 @@ Log files (one file per day, files older than 30 days are deleted; one line
 per entry, line breaks and control characters e.g. from window titles appear
 there as \n, \r, \t or \uXXXX):
 %LOCALAPPDATA%\Fensterpositionen wiederherstellen\TraceLogs\Protokoll-YYYY-MM-DD.txt
-"Open backups" (Navigation > Settings) opens the Sicherungen folder, "Open
-logs" the TraceLogs folder; both are also available in the About window.
+"Backups" under Settings > Backup and restore opens the Sicherungen folder,
+"Log files" under Settings > Help and logs the TraceLogs folder; both are also
+available in the About window.
 Up to version 2.12 everything was stored under
 %LOCALAPPDATA%\WestMc\Fensterpositionen. On the first start of 2.13,
 Positionen.json and backups are copied from there into the new folder once
@@ -200,6 +231,7 @@ Folders in the project
 ----------------------
 Quellcode         Fensterpositionen.cs   program start, name, EXE details
                   Hauptfenster.cs        main window and procedures
+                  Einstellungen.cs       page "Settings"
                   Dialoge.cs             About window and the pages "Add
                                          program", "Align once",
                                          "Edges per program"
@@ -494,11 +526,11 @@ skipped.
 
 Exporting and importing settings
 --------------------------------
-Navigation > Settings > "Export settings …" saves the whole Positionen.json as
-a JSON file: program list, saved positions, edges per program, all
-arrangements, hidden programs, navigation and update settings (e.g. as a
-backup or for another PC).
-"Import settings …" replaces all settings with such a file:
+Settings > Backup and restore > "Export" saves Positionen.json as a JSON file:
+program list, saved positions, edges per program, all arrangements and hidden
+programs (e.g. as a backup or for another PC). Language, navigation and update
+settings belong to this PC and are no longer in the file from 2.78 on.
+"Import" replaces all settings with such a file:
 - The file is first read and checked completely: at most 8 MB, 500 programs
   and 100 arrangements, each program ID only once.
 - Then a preview shows all programs in the file, each in full with start
@@ -609,8 +641,7 @@ Programs whose program file is missing and which are not running do not
 appear in the list (noted in the log at start-up).
 Installed but unneeded programs: right-click the row > "Hide …". Saved
 positions are kept.
-Show again: right-click in the list > "Show hidden programs again" (also
-under Navigation > Settings).
+Show again: right-click in the list > "Show hidden programs again".
 The selection is saved in Positionen.json (_hidden).
 Right-click > "Remove … …" deletes the program (after asking) from the program
 list, together with its saved position and edges in the active arrangement.
@@ -684,7 +715,8 @@ At the bottom, as in Monitor Dimmer, "© year · Fensterpositionen" is on the
 left, on the right the GS logo with "Günther Schoder" and "www.westmc002.de";
 clicking it opens the website. Clicking the version badge at the top opens the
 About window (version, build date, colour scheme, storage location, updates,
-manual, backups, logs).
+manual, backups, logs). The version is shown short (e.g. 2.78); the tooltip
+shows the full number with the build date.
 
 Updates
 -------
@@ -693,7 +725,9 @@ Fensterpositionen asks GitHub for the latest version
 Only the public release list is read; no data is transmitted and no sign-in
 is needed.
 - Shortly after each start (about 15 seconds) a silent check is made. It can
-  be switched off in the About window with the switch "Check automatically".
+  be switched off under Settings > Updates with the switch "Check
+  automatically"; the About window then shows "Automatic check off" (tooltip:
+  last check).
   When restoring via a shortcut, no check is made.
 - In the About window the row "Updates" shows the state with a symbol (Up to
   date, Version x available, Pre-releases only, Check not possible, Not
@@ -705,7 +739,7 @@ is needed.
   new version "Update" (closes the About window and starts the update) or in
   the project folder "Release page". The result of a manual check is shown
   only there; in the main window a note appears only for a new version.
-- "Update automatically" (About window, default off, only together with
+- "Update automatically" (Settings > Updates, default off, only together with
   "Check automatically"): if the check at start-up finds a new version, it is
   installed without asking as soon as Fensterpositionen is not busy (no
   restore/save running, no unsaved changes in "Edges per program", no dialog
@@ -807,8 +841,10 @@ Erstellen.bat increases the minor version by 1 automatically with each build
 (2.1, 2.2, 2.3 ...), based on the highest version of the current EXE and the
 EXE files in the folder Backup. Year and monthday come from the date.
 The number is written to VersionInfo.cs and taken over into the EXE
-(right-click > Properties > Details). It also appears in the title bar, in the
-header and in the log.
+(right-click > Properties > Details) and is written to the log at start-up.
+From 2.78 on only the short version major.minor (e.g. 2.78) is displayed: in
+the title bar, badge, About window (full number in the tooltip), note bar,
+release tag, ZIP name and manifest.
 
 Build and backup
 ----------------
@@ -829,7 +865,7 @@ Procedure:
 6. If the screenshots were confirmed with J, the release package is then also
    created and signed without a further question; otherwise only on request
    (default No after 10 seconds, never with /nopause): in the folder Release
-   the ZIP "Fensterpositionen-wiederherstellen-<version>.zip" (EXE,
+   the ZIP "Fensterpositionen-wiederherstellen-<major.minor>.zip" (EXE,
    Anleitung.txt, Manual.txt) and the manifest for it (an older package is
    replaced). If this fails, the package is deleted and Erstellen.bat reports
    the error in red.
@@ -846,6 +882,20 @@ version then starts again at 0.
 
 Version history
 ---------------
+2.78           Global guidelines of 03./04.12.2026:
+               - Settings as a page of its own with cards (General, Help and
+                 logs, Window, Updates, Backup and restore) and "Save"/"Cancel"
+                 instead of a menu.
+               - "Exit" (power symbol) below "Settings" in the navigation.
+               - Window size, "maximised" and screen are remembered (registry,
+                 this PC only); start centred on the last used screen,
+                 optionally "Remember window position"; "Default size"
+                 resets it.
+               - About window without update switches (now in the settings);
+                 with the check switched off it shows "Automatic check off".
+               - Short version number (e.g. 2.78) in the display, release
+                 tag, ZIP and manifest; the file version keeps the build date.
+               - Export without language, navigation and update settings.
 2.77           German and English (global guidelines of 01.12.2026):
                - All interface texts are in Texte.cs in German and English
                  (windows, menus, messages, questions, tooltips, About window

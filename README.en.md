@@ -17,7 +17,7 @@ Author: Günther Schoder · [www.westmc002.de](https://www.westmc002.de)
 
 Small Windows tool that saves, aligns and restores the window positions of selected programs – in a Windows 11 design with light/dark mode and the Windows accent color.
 
-The interface is available in German and English (Settings › Language).
+The interface is available in German and English (Settings › General › Language).
 
 ## Features
 
@@ -27,7 +27,7 @@ The interface is available in German and English (Settings › Language).
 - **Add any program:** pick any open window (with a search box), its position and size are saved right away. Rename or remove it with a right-click.
 - **Only what you use:** programs that are not installed are not shown; others can be hidden with a right-click (and shown again the same way) or removed. Change the order by drag & drop or sort by name; programs can be put into collapsible groups (e.g. “Communication”) whose checkbox ticks all programs of the group at once. Groups can be moved and sorted on their own.
 - **Programs with several windows:** windows can be added one by one by their title, e.g. the Steam main window and the friends list, which “Edges per program” then docks right next to it.
-- **Export and import settings:** the whole configuration with program list, positions, edges and arrangements as a JSON file, e.g. as a backup or for another PC. The import shows a preview first with the full start command and write target of every program; start commands and write targets are only taken over if they already match this PC or the program is ticked in the preview, programs on network paths or behind reparse points and special cases (service restart, ending a scheduled task) are only taken over with their own switch, update settings and language stay local, and the current configuration is backed up before it is replaced.
+- **Export and import settings:** the whole configuration with program list, positions, edges and arrangements as a JSON file, e.g. as a backup or for another PC. The import shows a preview first with the full start command and write target of every program; start commands and write targets are only taken over if they already match this PC or the program is ticked in the preview, programs on network paths or behind reparse points and special cases (service restart, ending a scheduled task) are only taken over with their own switch, update settings, language and window stay local, and the current configuration is backed up before it is replaced.
 - **Align windows** to the visible window edge: top, bottom, left, right, centred horizontally (“↔ Centre”) or vertically (“↕ Centre”), or “Automatic” with all edges you ticked for the program (top + bottom = full height, left + right = full width). The distance to the edge of the work area is adjustable (default 18 px). Invisible Windows borders and DPI scaling are taken into account. Your own programs have no edges preset – tick the ones you want. Each edge can get its own distance per program (e.g. left 1200 px), or take it from the window’s current position with “Measure”. An edge can also keep a distance to a neighbouring program instead of the screen edge (e.g. 18 px right of Discord). “Restore” applies these edges after restoring.
 - **Align once:** click any open window (or pick it from the list of open windows) and align it without adding it to the list; nothing is saved. The page lists what was aligned recently.
 - **Several arrangements**, e.g. “Work” and “Gaming”: each has its own positions and edges, switch with one click on the start page.
@@ -35,10 +35,11 @@ The interface is available in German and English (Settings › Language).
 - **Correction while starting:** saved alignment rules are re-applied while a program loads.
 - Nothing is selected at start – only the checked programs are processed.
 - Restart as administrator with one click (needed for programs running elevated).
-- **Update check** against the GitHub releases (shortly after every start, or from the About window); a newer version can be installed with one click (“Update now”) or automatically when the program is idle (“Update automatically”, off by default), settings are kept. Only **signed updates** are installed (signed manifest with SHA-256 of the ZIP); files are replaced atomically with a journal, and an interrupted update can be rolled back.
+- **Update check** against the GitHub releases (shortly after every start, or from the About window; switches under Settings › Updates); a newer version can be installed with one click (“Update now”) or automatically when the program is idle (“Update automatically”, off by default), settings are kept. Only **signed updates** are installed (signed manifest with SHA-256 of the ZIP); files are replaced atomically with a journal, and an interrupted update can be rolled back.
 - **Log** in the window and as a daily log file (kept 30 days).
-- **Navigation on the left** like in my other programs: “Programs”, “Edges per program” and “Align once” are pages in the main window; settings menu at the bottom. Collapsible and pinnable.
-- **German and English:** Settings › Language – Automatic (like Windows), Deutsch or English; applies after a restart. The log in the window follows the language; log files and technical details stay in German.
+- **Navigation on the left** like in my other programs: “Programs”, “Edges per program” and “Align once” are pages in the main window; at the bottom “Settings” as a page of its own (General, Help and logs, Window, Updates, Backup and restore; with Save/Cancel) and “Exit”. Collapsible and pinnable.
+- **Window size and position:** the window remembers its size, “maximised” and screen and starts centred on the last used screen; optionally “Remember window position”, “Default size” resets it.
+- **German and English:** Settings › General › Language – Automatic (like Windows), Deutsch or English; applies after a restart. The log in the window follows the language; log files and technical details stay in German.
 - Windows 11 design: light/dark mode and accent color follow Windows live; messages and questions in the same design.
 
 ## Installation
@@ -61,7 +62,7 @@ Full manual: [Manual.txt](Manual.txt) (German: [Anleitung.txt](Anleitung.txt)).
 Run `Erstellen.bat` in the project folder. It
 
 - compiles with the C# compiler of .NET Framework 4 (no other software needed),
-- assigns the version number automatically (Major.Minor.Year.MonthDay),
+- assigns the version number automatically (file version Major.Minor.Year.MonthDay; displayed and released as Major.Minor only, e.g. 2.78),
 - on request creates the screenshots for this page from demo data (`--screenshots`) and then the signed release package in `Release` (ZIP with the EXE, Anleitung.txt and Manual.txt plus the manifest; the private key stays outside the repository),
 - backs up the project to `Backup`.
 
