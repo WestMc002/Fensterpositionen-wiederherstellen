@@ -1,6 +1,6 @@
 ﻿FENSTERPOSITIONEN (RESTORE WINDOW POSITIONS)
 ============================================
-Version 2.78 (file version with build date, e.g. 2.78.2026.1206)
+Version 2.79 (file version with build date, e.g. 2.79.2026.1206)
 Deutsche Anleitung: Anleitung.txt
 Start: double-click "Fensterpositionen wiederherstellen.exe".
 If the folder Resources with Startwerte.json is next to the EXE, these values
@@ -798,8 +798,12 @@ is needed.
   Fensterpositionen has itself restarted by Windows Explorer with normal
   rights (like a double-click) and installs the update there without asking
   again (with "Update automatically" without asking as soon as nothing is
-  running). The previous instance closes only once the new one is running (at
-  most 10 seconds). The restart stays in the same user account: if the Windows
+  running). The previous instance closes only once the new one has taken over
+  and confirmed exactly this update request (at most 10 seconds). The request
+  goes through a channel that only the own user account can open, with a
+  one-time ID; both sides check that the other side is the same program. An
+  instance started independently at the same time does not count, and a start
+  with "--aktualisieren" without a request installs nothing. The restart stays in the same user account: if the Windows
   desktop belongs to another account (e.g. "Run as different user"),
   Fensterpositionen does not restart but asks you to start it normally in your
   own account. It installs only once the previous instance has definitely
@@ -882,6 +886,14 @@ version then starts again at 0.
 
 Version history
 ---------------
+2.79           Restart with normal rights for an update (two findings P3 of
+               06.12.2026): the previous instance hands over the update
+               request with a one-time ID through a channel that only the own
+               user account can open, and only closes once the new one has
+               taken it over and confirmed it. The new one only installs with
+               this request. Until now any new instance of the same EXE was
+               enough, and a start with "--aktualisieren" also installed
+               without a request.
 2.78           Global guidelines of 03./04.12.2026:
                - Settings as a page of its own with cards (General, Help and
                  logs, Window, Updates, Backup and restore) and "Save"/"Cancel"

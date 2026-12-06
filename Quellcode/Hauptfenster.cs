@@ -48,10 +48,12 @@ public class MainForm:Form {
  public static bool AfterUpdate;
  // Versuchskennung aus „--nach-update <Kennung>“ (ab 2.68), sonst null: Ergebnis aus der Datei dieses Versuchs.
  public static string UpdateAttemptId;
- // „--aktualisieren <Prozess-ID>“: Neustart mit normalen Rechten für das Update (Updater.RestartUnelevated); nach dem
- // Ende der alten Instanz ohne weitere Rückfrage installieren, Fehler melden. Nie ein weiterer Neustart.
+ // „--aktualisieren <Prozess-ID> <Kennung>“: Neustart mit normalen Rechten für das Update (Updater.RestartUnelevated);
+ // den Auftrag bestätigen, nach dem Ende der alten Instanz ohne weitere Rückfrage installieren, Fehler melden. Nie ein
+ // weiterer Neustart.
  public static bool InstallNow;
  public static int InstallNowWaitFor;
+ public static string InstallNowToken;
  // Beenden für den Neustart mit normalen Rechten: ohne Rückfrage nach ungespeicherten Änderungen (schon gefragt).
  bool closingForUpdate;
  ActivityBar activity=new ActivityBar();
@@ -824,8 +826,18 @@ public class MainForm:Form {
  // Nach „--aktualisieren“: auf das Ende der alten Instanz warten (höchstens 10 s), dann prüfen und ohne weitere
  // Rückfrage installieren; Fehler werden gemeldet, weil das Update ausdrücklich gewollt war.
  async Task RunInstallNow() {
-  // Nur fortfahren, wenn das Ende der alten Instanz feststeht (Befund P3 aus 2.73); sonst melden und abbrechen.
   int old=InstallNowWaitFor;
+  // Ab 2.79 (zwei Befunde P3 vom 06.12.2026): Nur installieren, wenn die alte Instanz den Auftrag über ihren Kanal
+  // erteilt hat und diese Instanz ihn übernommen und bestätigt hat (Updater.AcceptRestart). Sonst normal weiterlaufen,
+  // ohne zu installieren (z. B. von Hand mit „--aktualisieren“ gestartet); der Grund steht im Fehlerprotokoll.
+  string token=InstallNowToken;
+  string refused=await Task.Run(()=>Updater.AcceptRestart(old,token));
+  if(refused!=null) {
+   TraceLog.Write("Update: Start mit „--aktualisieren“ ohne Updateauftrag – nicht installiert ("+refused+").");
+   updateTimer.Start();
+   return;
+  }
+  // Nur fortfahren, wenn das Ende der alten Instanz feststeht (Befund P3 aus 2.73); sonst melden und abbrechen.
   Msg waitProblem=await Task.Run(()=>WaitForOldInstance(old,10000));
   if(waitProblem!=null) {
    Log(TextId.LogUpdateNotInstalledColon,waitProblem);

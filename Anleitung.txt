@@ -1,6 +1,6 @@
 ﻿FENSTERPOSITIONEN
 ================
-Version 2.78 (Dateiversion mit Build-Datum, z.B. 2.78.2026.1206)
+Version 2.79 (Dateiversion mit Build-Datum, z.B. 2.79.2026.1206)
 English manual: Manual.txt
 Start: "Fensterpositionen wiederherstellen.exe" per Doppelklick.
 Liegt neben der EXE der Ordner Resources mit Startwerte.json, werden diese
@@ -812,7 +812,12 @@ Daten übertragen und keine Anmeldung gebraucht.
   Rechten neu starten (wie bei einem Doppelklick) und installiert das Update
   dort ohne weitere Rückfrage (bei "Automatisch aktualisieren" ohne
   Rückfrage, sobald nichts läuft). Die bisherige Instanz beendet sich erst,
-  wenn die neue läuft (höchstens 10 Sekunden). Der Neustart bleibt
+  wenn die neue genau diesen Updateauftrag übernommen und bestätigt hat
+  (höchstens 10 Sekunden). Der Auftrag läuft über einen Kanal, den nur das
+  eigene Benutzerkonto öffnen kann, mit einer einmaligen Kennung; beide
+  Seiten prüfen, dass die Gegenseite dasselbe Programm ist. Eine zufällig
+  zur selben Zeit gestartete Instanz zählt nicht, und ein Start mit
+  "--aktualisieren" ohne Auftrag installiert nichts. Der Neustart bleibt
   im selben Benutzerkonto: Gehört die Windows-Oberfläche einem anderen Konto
   (z. B. "Als anderer Benutzer ausführen"), startet Fensterpositionen nicht
   neu, sondern bittet, es im eigenen Konto normal zu starten. Installiert
@@ -893,6 +898,14 @@ auch bei mehreren Builds am selben Tag (v2.1..., v2.2..., v2.3...).
 Für eine neue Hauptversion MAJOR in Erstellen.bat ändern (z.B. 3);
 die Nebenversion beginnt dann wieder bei 0.
 
+2.79           Neustart mit normalen Rechten für ein Update (zwei Befunde P3
+               vom 06.12.2026): Die bisherige Instanz übergibt den
+               Updateauftrag mit einer einmaligen Kennung über einen Kanal, den
+               nur das eigene Benutzerkonto öffnen kann, und beendet sich erst,
+               wenn die neue ihn übernommen und bestätigt hat. Die neue
+               installiert nur mit diesem Auftrag. Bisher genügte jede neue
+               Instanz derselben EXE, und ein Start mit "--aktualisieren"
+               installierte auch ohne Auftrag.
 2.78           Globale Richtlinien vom 03./04.12.2026:
                - Einstellungen als eigene Seite mit Karten (Allgemein, Hilfe
                  und Protokolle, Fenster, Updates, Sichern und

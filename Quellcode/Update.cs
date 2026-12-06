@@ -13,9 +13,12 @@ using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Globalization;
 using System.IO;
+using System.IO.Pipes;
 using System.Net;
 using System.Runtime.InteropServices;
+using System.Security.AccessControl;
 using System.Security.Cryptography;
+using System.Security.Principal;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
@@ -421,14 +424,20 @@ namespace Fensterpositionen
         }
 
         /// <summary>
-        /// Fensterpositionen mit normalen Rechten neu starten („--aktualisieren &lt;Prozess-ID&gt;“): Der Explorer der
+        /// Fensterpositionen mit normalen Rechten neu starten („--aktualisieren &lt;Prozess-ID&gt; &lt;Kennung&gt;“): Der Explorer der
         /// Windows-Oberfläche startet das Programm, wie bei einem Doppelklick (IShellDispatch2.ShellExecute über das
         /// Desktop-Fenster). Kein Kopieren und Verwenden fremder Token mehr (bis 2.74 DuplicateTokenEx und
         /// CreateProcessWithTokenW – dieses Muster löste bei Wake on LAN 1.83 einen Virus-Fehlalarm aus; Globale
         /// Richtlinien vom 29.11.2026, Referenz: Wake on LAN ab 1.84, Dock Pilot 1.90). Gestartet wird nur, wenn die
-        /// Oberfläche mit normalen Rechten im eigenen Benutzerkonto läuft. Danach wartet die alte Instanz höchstens 10 s,
-        /// bis die neue läuft; erst dann meldet sie Erfolg und beendet sich. Die neue Instanz wartet auf das bestätigte
-        /// Ende der alten (WaitForOldInstance) und installiert dann ohne weitere Rückfrage.
+        /// Oberfläche mit normalen Rechten im eigenen Benutzerkonto läuft.
+        /// Updateauftrag ab 2.79 (zwei Befunde P3 vom 06.12.2026): Die alte Instanz legt vor dem Start einen Kanal (Named
+        /// Pipe, nur eine Verbindung, nur das eigene Benutzerkonto) mit einer einmaligen Kennung an. Die neue Instanz
+        /// verbindet sich, prüft, dass der Kanal von der alten Instanz (Prozess-ID und dieselbe EXE) stammt, übernimmt den
+        /// Auftrag und bestätigt ihn (AcceptRestart). Die alte Instanz prüft ihrerseits, dass die Gegenseite dieselbe EXE
+        /// ist, und beendet sich nur nach dieser Bestätigung (höchstens 10 s). Bis 2.78 genügte irgendeine neue Instanz
+        /// derselben EXE, und eine Instanz mit „--aktualisieren“ installierte, ohne dass eine alte Instanz den Auftrag
+        /// erteilt hatte. Die neue Instanz wartet danach auf das bestätigte Ende der alten (WaitForOldInstance) und
+        /// installiert dann ohne weitere Rückfrage.
         /// </summary>
         public static bool RestartUnelevated()
         {
@@ -443,57 +452,191 @@ namespace Fensterpositionen
                 }
                 string exe = Application.ExecutablePath;
                 int self = Process.GetCurrentProcess().Id;
-                string args = "--aktualisieren " + self.ToString(CultureInfo.InvariantCulture);
-                DateTime requested = DateTime.Now.AddSeconds(-1);
-                Exception failure = null;
-                // ohne dynamic: IDispatch über InvokeMember, auf einem eigenen STA-Thread (Shell-Objekte verlangen STA)
-                Thread sta = new Thread(() =>
+                string token = Guid.NewGuid().ToString("N");
+                string args = "--aktualisieren " + self.ToString(CultureInfo.InvariantCulture) + " " + token;
+                NamedPipeServerStream pipe;
+                try { pipe = CreateRestartPipe(token); }
+                catch (Exception ex)
                 {
-                    try { ShellExecuteAsDesktop(exe, args, Path.GetDirectoryName(exe)); }
-                    catch (Exception ex) { failure = ex; }
-                });
-                sta.SetApartmentState(ApartmentState.STA);
-                sta.IsBackground = true;
-                sta.Start();
-                if (!sta.Join(10000)) failure = Texte.Fail(TextId.ExplorerNoResponse);
-                if (failure != null)
-                {
-                    TraceLog.Write("Update: Neustart mit normalen Rechten nicht möglich: " + Texte.De(failure));
+                    TraceLog.Write("Update: Neustart mit normalen Rechten nicht möglich – Kanal für den Updateauftrag nicht angelegt: " + Texte.De(ex));
                     return false;
                 }
-                // Rückmeldung abwarten: läuft eine neue Instanz derselben EXE?
-                Stopwatch timer = Stopwatch.StartNew();
-                while (timer.ElapsedMilliseconds < 10000)
+                using (pipe)
                 {
-                    if (NewInstanceRunning(exe, self, requested))
+                    Exception failure = null;
+                    // ohne dynamic: IDispatch über InvokeMember, auf einem eigenen STA-Thread (Shell-Objekte verlangen STA)
+                    Thread sta = new Thread(() =>
                     {
-                        TraceLog.Write("Update: mit normalen Rechten neu gestartet, um das Update zu installieren.");
+                        try { ShellExecuteAsDesktop(exe, args, Path.GetDirectoryName(exe)); }
+                        catch (Exception ex) { failure = ex; }
+                    });
+                    sta.SetApartmentState(ApartmentState.STA);
+                    sta.IsBackground = true;
+                    Stopwatch timer = Stopwatch.StartNew();
+                    sta.Start();
+                    if (!sta.Join(10000)) failure = Texte.Fail(TextId.ExplorerNoResponse);
+                    if (failure != null)
+                    {
+                        TraceLog.Write("Update: Neustart mit normalen Rechten nicht möglich: " + Texte.De(failure));
+                        return false;
+                    }
+                    // Auftrag übergeben und Bestätigung abwarten (zusammen mit dem Start höchstens 10 s, mindestens 5 s)
+                    string problem = HandOverRestart(pipe, token, self, Math.Max(5000, 10000 - (int)timer.ElapsedMilliseconds));
+                    if (problem == null)
+                    {
+                        TraceLog.Write("Update: mit normalen Rechten neu gestartet, die neue Instanz hat den Updateauftrag übernommen.");
                         return true;
                     }
-                    Thread.Sleep(200);
+                    TraceLog.Write("Update: Neustart mit normalen Rechten nicht bestätigt – " + problem + ".");
+                    return false;
                 }
-                TraceLog.Write("Update: Neustart mit normalen Rechten nicht bestätigt – keine neue Instanz innerhalb von 10 Sekunden.");
-                return false;
             }
             catch (Exception ex) { TraceLog.Write("Update: Neustart mit normalen Rechten nicht möglich: " + Texte.De(ex)); return false; }
         }
 
-        /// <summary>Läuft eine andere, nach requested gestartete Instanz derselben EXE?</summary>
-        private static bool NewInstanceRunning(string exe, int self, DateTime requested)
+        // ------------------------------------------------------------------ Updateauftrag über eine Named Pipe (ab 2.79)
+        // Zeile 1 (alte → neue Instanz): „<RestartOrder> <Kennung> <Prozess-ID der alten Instanz>“
+        // Zeile 2 (neue → alte Instanz): „OK <Kennung>“
+        private const string RestartOrder = "FENSTERPOSITIONEN-UPDATEAUFTRAG-1";
+
+        private static string RestartPipeName(string token)
         {
-            foreach (Process p in Process.GetProcessesByName(Path.GetFileNameWithoutExtension(exe)))
+            return "Fensterpositionen-Updateauftrag-" + token;
+        }
+
+        /// <summary>
+        /// Kanal der alten Instanz: nur eine Instanz (FILE_FLAG_FIRST_PIPE_INSTANCE – gibt es den Namen schon, schlägt das
+        /// Anlegen fehl), Zugriff nur für das eigene Benutzerkonto. Ohne diese Freigabe dürfte die neue Instanz mit normalen
+        /// Rechten den Kanal der erhöhten nicht öffnen (wie bei Mutex und Ereignis, Referenz: Sync Pilot, Elevation.cs, Ipc).
+        /// </summary>
+        private static NamedPipeServerStream CreateRestartPipe(string token)
+        {
+            SecurityIdentifier user = WindowsIdentity.GetCurrent().User;
+            if (user == null) throw new InvalidOperationException("Benutzerkonto nicht lesbar.");
+            PipeSecurity sec = new PipeSecurity();
+            sec.AddAccessRule(new PipeAccessRule(user, PipeAccessRights.ReadWrite | PipeAccessRights.Synchronize, AccessControlType.Allow));
+            return new NamedPipeServerStream(RestartPipeName(token), PipeDirection.InOut, 1, PipeTransmissionMode.Byte,
+                PipeOptions.Asynchronous, 256, 256, sec);
+        }
+
+        /// <summary>
+        /// Alte Instanz: auf die neue warten, prüfen, dass sie dieselbe EXE ist, Auftrag senden, Bestätigung lesen.
+        /// null = übernommen, sonst der Grund (für das Fehlerprotokoll).
+        /// </summary>
+        private static string HandOverRestart(NamedPipeServerStream pipe, string token, int self, int timeout)
+        {
+            Stopwatch timer = Stopwatch.StartNew();
+            IAsyncResult wait = pipe.BeginWaitForConnection(null, null);
+            if (!wait.AsyncWaitHandle.WaitOne(timeout))
+                return "keine Verbindung der neuen Instanz innerhalb von " + (timeout / 1000).ToString(CultureInfo.InvariantCulture) + " Sekunden";
+            pipe.EndWaitForConnection(wait);
+            uint client;
+            if (!GetNamedPipeClientProcessId(pipe.SafePipeHandle, out client))
+                return "Prozess-ID der Gegenseite nicht lesbar (Fehler " + Marshal.GetLastWin32Error().ToString(CultureInfo.InvariantCulture) + ")";
+            if (!IsThisExe((int)client))
+                return "Verbindung von einem anderen Programm (Prozess-ID " + client.ToString(CultureInfo.InvariantCulture) + ")";
+            string order = RestartOrder + " " + token + " " + self.ToString(CultureInfo.InvariantCulture);
+            string answer = PipeExchange(pipe, order, true, Math.Max(1000, timeout - (int)timer.ElapsedMilliseconds));
+            if (answer == null) return "keine Bestätigung des Updateauftrags";
+            if (answer != "OK " + token) return "unerwartete Antwort der neuen Instanz";
+            return null;
+        }
+
+        /// <summary>
+        /// Neue Instanz nach „--aktualisieren &lt;Prozess-ID&gt; &lt;Kennung&gt;“: den Auftrag über den Kanal der alten Instanz
+        /// übernehmen und bestätigen. Nur wenn das gelingt, wird ohne Rückfrage installiert. Geprüft wird, dass der Kanal
+        /// von genau der übergebenen Prozess-ID stammt, dass dieser Prozess dieselbe EXE ist und dass der Auftrag Kennung
+        /// und Prozess-ID enthält. null = übernommen, sonst der Grund.
+        /// </summary>
+        public static string AcceptRestart(int oldPid, string token)
+        {
+            if (!IsAttemptId(token)) return "ohne gültige Kennung";
+            if (oldPid <= 0 || oldPid == Process.GetCurrentProcess().Id) return "ohne gültige Prozess-ID der alten Instanz";
+            try
+            {
+                using (var pipe = new NamedPipeClientStream(".", RestartPipeName(token), PipeDirection.InOut, PipeOptions.None))
+                {
+                    try { pipe.Connect(5000); }
+                    catch (TimeoutException) { return "kein Updateauftrag der alten Instanz vorhanden"; }
+                    uint server;
+                    if (!GetNamedPipeServerProcessId(pipe.SafePipeHandle, out server))
+                        return "Herkunft des Updateauftrags nicht lesbar (Fehler " + Marshal.GetLastWin32Error().ToString(CultureInfo.InvariantCulture) + ")";
+                    if ((int)server != oldPid)
+                        return "Updateauftrag nicht von der alten Instanz (Prozess-ID " + server.ToString(CultureInfo.InvariantCulture) + ")";
+                    if (!IsThisExe(oldPid)) return "die alte Instanz ist nicht dieses Programm";
+                    string expected = RestartOrder + " " + token + " " + oldPid.ToString(CultureInfo.InvariantCulture);
+                    string reply = PipeExchange(pipe, "OK " + token, false, 5000, expected);
+                    return reply == expected ? null : "Updateauftrag nicht übernommen";
+                }
+            }
+            catch (Exception ex) { return "Updateauftrag nicht übernommen: " + Texte.De(ex); }
+        }
+
+        /// <summary>
+        /// Eine Zeile austauschen, mit Zeitlimit (danach wird der Kanal vom Aufrufer geschlossen, das bricht das Lesen ab).
+        /// sendFirst = true: send schicken, dann eine Zeile lesen und liefern. sendFirst = false: eine Zeile lesen; nur wenn
+        /// sie expected entspricht, send schicken und warten, bis die Gegenseite sie gelesen hat. Liefert die gelesene
+        /// Zeile oder null.
+        /// </summary>
+        private static string PipeExchange(PipeStream pipe, string send, bool sendFirst, int timeout, string expected = null)
+        {
+            Task<string> t = Task.Run(() =>
             {
                 try
                 {
-                    if (p.Id == self || p.HasExited) continue;
-                    if (p.StartTime < requested) continue;
-                    if (string.Equals(p.MainModule.FileName, exe, StringComparison.OrdinalIgnoreCase)) return true;
+                    byte[] data = Encoding.ASCII.GetBytes(send + "\n");
+                    if (sendFirst)
+                    {
+                        pipe.Write(data, 0, data.Length);
+                        pipe.Flush();
+                        return ReadPipeLine(pipe);
+                    }
+                    string line = ReadPipeLine(pipe);
+                    if (line == null || line != expected) return line;
+                    pipe.Write(data, 0, data.Length);
+                    pipe.Flush();
+                    pipe.WaitForPipeDrain();
+                    return line;
                 }
-                catch { }
-                finally { p.Dispose(); }
-            }
-            return false;
+                catch (Exception) { return null; }
+            });
+            try { return t.Wait(timeout) ? t.Result : null; }
+            catch (Exception) { return null; }
         }
+
+        /// <summary>Eine Zeile (ASCII, ohne Zeilenende, höchstens 200 Zeichen) lesen; null bei Ende oder zu lang.</summary>
+        private static string ReadPipeLine(Stream s)
+        {
+            var line = new StringBuilder();
+            while (line.Length < 200)
+            {
+                int b = s.ReadByte();
+                if (b < 0) return null;
+                if (b == '\n') return line.ToString();
+                line.Append((char)b);
+            }
+            return null;
+        }
+
+        /// <summary>Läuft im Prozess mit dieser ID dieselbe EXE (vollständiger Pfad, auch bei Prozessen mit Adminrechten lesbar)?</summary>
+        private static bool IsThisExe(int pid)
+        {
+            IntPtr h = OpenProcess(0x1000, false, (uint)pid); // PROCESS_QUERY_LIMITED_INFORMATION
+            if (h == IntPtr.Zero) return false;
+            try
+            {
+                var path = new StringBuilder(1024);
+                int size = path.Capacity;
+                return QueryFullProcessImageName(h, 0, path, ref size) &&
+                    string.Equals(path.ToString(0, size), Application.ExecutablePath, StringComparison.OrdinalIgnoreCase);
+            }
+            finally { CloseHandle(h); }
+        }
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern bool GetNamedPipeClientProcessId(Microsoft.Win32.SafeHandles.SafePipeHandle pipe, out uint clientProcessId);
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern bool GetNamedPipeServerProcessId(Microsoft.Win32.SafeHandles.SafePipeHandle pipe, out uint serverProcessId);
 
         /// <summary>
         /// Programm über den Explorer der Windows-Oberfläche starten (läuft dann mit dessen Rechten, also normal):
