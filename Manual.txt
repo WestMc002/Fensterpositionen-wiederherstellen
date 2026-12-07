@@ -1,6 +1,6 @@
 ﻿FENSTERPOSITIONEN (RESTORE WINDOW POSITIONS)
 ============================================
-Version 2.79 (file version with build date, e.g. 2.79.2026.1206)
+Version 2.80 (file version with build date, e.g. 2.80.2026.1207)
 Deutsche Anleitung: Anleitung.txt
 Start: double-click "Fensterpositionen wiederherstellen.exe".
 If the folder Resources with Startwerte.json is next to the EXE, these values
@@ -817,8 +817,8 @@ is needed.
   works in a protected folder under %ProgramData% and only changes something
   once the invisible restart helper is ready and has confirmed receipt;
   Fensterpositionen then starts again with normal rights.
-  If the elevated script can only be tracked via its process ID (no access, no
-  start time), only its result counts: if it does not arrive within 2 minutes,
+  If the elevated script can only be tracked via its process ID (no access,
+  start time not or no longer readable), only its result counts: if it does not arrive within 2 minutes,
   the restart helper reports "OFFEN" and does not restart. If a version before
   2.68 is restored this way, the restart helper shows the result itself and
   starts it normally.
@@ -886,6 +886,12 @@ version then starts again at 0.
 
 Version history
 ---------------
+2.80           Update with administrator rights: if the update can only be
+               followed by its process ID because the start time of the process
+               can no longer be read, the restart helper waits at most
+               2 minutes for the result instead of 15 minutes (finding P3 of
+               07.12.2026). Until now the short limit only applied if the start
+               time could not be read the first time.
 2.79           Restart with normal rights for an update (two findings P3 of
                06.12.2026): the previous instance hands over the update
                request with a one-time ID through a channel that only the own
