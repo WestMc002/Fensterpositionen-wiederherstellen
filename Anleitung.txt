@@ -1,6 +1,6 @@
 ﻿FENSTERPOSITIONEN
 ================
-Version 2.80 (Dateiversion mit Build-Datum, z.B. 2.80.2026.1207)
+Version 2.81 (Dateiversion mit Build-Datum, z.B. 2.81.2026.1207)
 English manual: Manual.txt
 Start: "Fensterpositionen wiederherstellen.exe" per Doppelklick.
 Liegt neben der EXE der Ordner Resources mit Startwerte.json, werden diese
@@ -817,7 +817,10 @@ Daten übertragen und keine Anmeldung gebraucht.
   eigene Benutzerkonto öffnen kann, mit einer einmaligen Kennung; beide
   Seiten prüfen, dass die Gegenseite dasselbe Programm ist. Eine zufällig
   zur selben Zeit gestartete Instanz zählt nicht, und ein Start mit
-  "--aktualisieren" ohne Auftrag installiert nichts. Der Neustart bleibt
+  "--aktualisieren" ohne Auftrag installiert nichts. Der Auftrag nennt die
+  Version und die Prüfsumme aus dem signierten Paket, dem zugestimmt wurde;
+  ohne Rückfrage wird nur genau dieses installiert. Ist inzwischen eine
+  andere Version erschienen, fragt Fensterpositionen erneut. Der Neustart bleibt
   im selben Benutzerkonto: Gehört die Windows-Oberfläche einem anderen Konto
   (z. B. "Als anderer Benutzer ausführen"), startet Fensterpositionen nicht
   neu, sondern bittet, es im eigenen Konto normal zu starten. Installiert
@@ -898,6 +901,12 @@ auch bei mehreren Builds am selben Tag (v2.1..., v2.2..., v2.3...).
 Für eine neue Hauptversion MAJOR in Erstellen.bat ändern (z.B. 3);
 die Nebenversion beginnt dann wieder bei 0.
 
+2.81           Update mit Administratorrechten: Der Updateauftrag an die neu
+               gestartete Instanz nennt Version und Prüfsumme aus dem
+               signierten Paket, dem zugestimmt wurde. Ohne Rückfrage wird nur
+               genau dieses installiert; ist zwischen Zustimmung und Neustart
+               eine andere Version erschienen, kommt die Rückfrage erneut
+               (Befund P3 vom 07.12.2026).
 2.80           Update mit Administratorrechten: Lässt sich das Update nur noch
                über die Prozess-ID verfolgen, weil die Startzeit des Prozesses
                nicht mehr lesbar ist, wartet der Neustart-Helfer höchstens

@@ -1,6 +1,6 @@
 ﻿FENSTERPOSITIONEN (RESTORE WINDOW POSITIONS)
 ============================================
-Version 2.80 (file version with build date, e.g. 2.80.2026.1207)
+Version 2.81 (file version with build date, e.g. 2.81.2026.1207)
 Deutsche Anleitung: Anleitung.txt
 Start: double-click "Fensterpositionen wiederherstellen.exe".
 If the folder Resources with Startwerte.json is next to the EXE, these values
@@ -803,7 +803,10 @@ is needed.
   goes through a channel that only the own user account can open, with a
   one-time ID; both sides check that the other side is the same program. An
   instance started independently at the same time does not count, and a start
-  with "--aktualisieren" without a request installs nothing. The restart stays in the same user account: if the Windows
+  with "--aktualisieren" without a request installs nothing. The request names
+  the version and checksum from the signed package that was approved; only
+  exactly this one is installed without asking. If another version has been
+  released in the meantime, Fensterpositionen asks again. The restart stays in the same user account: if the Windows
   desktop belongs to another account (e.g. "Run as different user"),
   Fensterpositionen does not restart but asks you to start it normally in your
   own account. It installs only once the previous instance has definitely
@@ -886,6 +889,12 @@ version then starts again at 0.
 
 Version history
 ---------------
+2.81           Update with administrator rights: the update request to the
+               restarted instance names the version and checksum from the
+               signed package that was approved. Only exactly this one is
+               installed without asking; if another version was released
+               between approval and restart, the question is asked again
+               (finding P3 of 07.12.2026).
 2.80           Update with administrator rights: if the update can only be
                followed by its process ID because the start time of the process
                can no longer be read, the restart helper waits at most

@@ -772,7 +772,7 @@ public class MainForm:Form {
   bool restart=!InstallNow&&Updater.OnlyElevationBlocks(available);
   if(!restart&&(!Updater.CanInstall(available)||Updater.Busy))return;
   if(BusyForUpdate()||updateGate){autoUpdateRetry.Stop();autoUpdateRetry.Start();return;}
-  if(restart){BeginInvoke((Action)(async()=>await RestartForUpdate(true)));return;}
+  if(restart){var info=available;BeginInvoke((Action)(async()=>await RestartForUpdate(true,info)));return;}
   BeginInvoke((Action)(async()=>await InstallUpdate(true)));
  }
  // Hintergrundarbeit vor dem Beenden (Globale Richtlinien vom 29.11.2026, Vorbild Sync Pilot 1.113 bzw. Wake on LAN 1.85):
@@ -803,12 +803,13 @@ public class MainForm:Form {
  }
  // Mit normalen Rechten neu starten („--aktualisieren“) und beenden. true = neu gestartet, false = nicht möglich
  // (Rückfallmeldung), null = verschoben, weil noch etwas läuft (schon gemeldet bzw. neuer Versuch geplant).
- async Task<bool?> RestartForUpdate(bool automatic) {
+ // release = das Release, dem zugestimmt wurde; Version und Prüfsumme gehen in den Updateauftrag (ab 2.81).
+ async Task<bool?> RestartForUpdate(bool automatic,ReleaseInfo release) {
   if(busy||installing||updateGate)return null;
   updateGate=true;
   SetBusy(true); // auch in der Hauptliste kein neues Ausrichten, solange gewartet und neu gestartet wird
   Msg still=await DrainForUpdate(false,DrainTimeout);
-  if(still==null&&Updater.RestartUnelevated()) {
+  if(still==null&&Updater.RestartUnelevated(release)) {
    Log(TextId.LogRestartForUpdate);
    closingForUpdate=true;
    busy=false;
@@ -831,7 +832,8 @@ public class MainForm:Form {
   // erteilt hat und diese Instanz ihn übernommen und bestätigt hat (Updater.AcceptRestart). Sonst normal weiterlaufen,
   // ohne zu installieren (z. B. von Hand mit „--aktualisieren“ gestartet); der Grund steht im Fehlerprotokoll.
   string token=InstallNowToken;
-  string refused=await Task.Run(()=>Updater.AcceptRestart(old,token));
+  string approvedVersion=null,approvedSha=null;
+  string refused=await Task.Run(()=>Updater.AcceptRestart(old,token,out approvedVersion,out approvedSha));
   if(refused!=null) {
    TraceLog.Write("Update: Start mit „--aktualisieren“ ohne Updateauftrag – nicht installiert ("+refused+").");
    updateTimer.Start();
@@ -852,6 +854,15 @@ public class MainForm:Form {
   if(!Updater.CanInstall(available)) {
    string why=Updater.InstallBlocker()??(available.Problem??Texte.Get(TextId.NoZipInRelease));
    MessageBox.Show(this,Texte.Get(TextId.UpdateNotInstalledKeep)+"\r\n\r\n"+why,"Update",MessageBoxButtons.OK,MessageBoxIcon.Warning);
+   return;
+  }
+  // Ab 2.81 (Befund P3 vom 07.12.2026): ohne Rückfrage nur genau das Release, dem in der alten Instanz zugestimmt wurde
+  // (Version und signierte Prüfsumme aus dem Auftrag). Ist inzwischen ein anderes veröffentlicht, erneut fragen.
+  if(!String.Equals(available.Version,approvedVersion,StringComparison.Ordinal)||
+     !String.Equals(available.Sha256,approvedSha,StringComparison.OrdinalIgnoreCase)) {
+   TraceLog.Write("Update: Updateauftrag für Version "+approvedVersion+", gefunden wurde "+available.Version+
+    " (oder eine andere Prüfsumme) – nicht ohne neue Zustimmung installiert.");
+   await InstallUpdate(false);
    return;
   }
   await InstallUpdate(true,true);
@@ -1045,7 +1056,7 @@ public class MainForm:Form {
    if(MessageBox.Show(this,Texte.Get(TextId.ConfirmElevatedUpdate,AppInfo.Product,info.Version),
     "Update",MessageBoxButtons.YesNo,MessageBoxIcon.Question)!=DialogResult.Yes)return;
    if(!ConfirmLeaveView())return;
-   bool? restarted=await RestartForUpdate(false);
+   bool? restarted=await RestartForUpdate(false,info);
    if(restarted!=false)return; // neu gestartet oder verschoben (schon gemeldet)
    // Neustart nicht möglich: wie bisher auf den normalen Start verweisen (Meldung unten)
   }
