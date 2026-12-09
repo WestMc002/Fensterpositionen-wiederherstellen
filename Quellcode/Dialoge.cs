@@ -110,9 +110,10 @@ public class AboutForm:FixedSizeForm {
   moreLink=new Label{Text=Texte.Get(TextId.Details),Font=detailFont,ForeColor=Ui.Accent,BackColor=Ui.Surface,UseMnemonic=false,TextAlign=ContentAlignment.TopLeft,Cursor=Cursors.Hand,Visible=false};
   moreLink.Click+=(s,e)=>SetDetailsOpen(!moreOpen);
   // Aufgeklapptes Feld mit dem technischen Originaltext (markier- und kopierbar), kein Pop-up.
-  moreBox=new Panel{BackColor=Ui.Bg,Visible=false,Padding=new Padding(Ui.Px(8),Ui.Px(6),Ui.Px(8),Ui.Px(6))};
+  moreBox=new Panel{BackColor=Ui.Bg,Visible=false,Padding=new Padding(Ui.Px(8),Ui.Px(6),Ui.Px(2),Ui.Px(6))};
   moreText=new TextBox{Multiline=true,ReadOnly=true,WordWrap=true,BorderStyle=BorderStyle.None,BackColor=Ui.Bg,ForeColor=Ui.TextColor,Font=detailFont,Dock=DockStyle.Fill,TabStop=false};
-  moreBox.Controls.Add(moreText);
+  // Schmale Bildlaufleiste wie in Windows 11 (ab 2.82).
+  moreBox.Controls.Add(SlimScroll.Wrap(moreText));
   statusButton=new ModernButton(Texte.Get(TextId.CheckNow),ButtonKind.Secondary,"\uE72C"){Height=Ui.Px(30),Margin=new Padding(0),GlyphFont=smallGlyphFont};
   statusButton.Click+=async(s,e)=>await StatusButtonClick();
   foreach(Control c in new Control[]{statusGlyph,statusText,statusDetail,moreLink,moreBox,statusButton})card.Controls.Add(c);
@@ -140,7 +141,7 @@ public class AboutForm:FixedSizeForm {
  void SetDetailsOpen(bool on) {
   int want=0;
   if(on&&moreValue.Length>0) {
-   int width=Math.Max(Ui.Px(40),ValuesRight-X0-Ui.Px(16));
+   int width=Math.Max(Ui.Px(40),ValuesRight-X0-Ui.Px(10)-SlimScroll.BarWidth);
    int line=TextRenderer.MeasureText("Ag",detailFont).Height;
    int h=TextRenderer.MeasureText(moreValue,detailFont,new Size(width,0),TextFormatFlags.WordBreak|TextFormatFlags.NoPrefix).Height;
    bool scroll=h>line*6;
@@ -315,7 +316,7 @@ public class AddProgramForm:FixedSizeForm {
    UpdateButtons();
   };
   windows.DoubleClick+=(s,e)=>{if(windows.SelectedItem!=null)Accept();};
-  listCard.Controls.Add(windows);
+  listCard.Controls.Add(SlimScroll.Wrap(windows));
   Controls.Add(listCard);
   y+=listCard.Height+Ui.Px(14);
   var nameLabel=new Label{Text=Texte.Get(TextId.AddNameInList),Font=Ui.SmallFont,ForeColor=Ui.Muted,BackColor=Ui.Bg,Tag="muted",Bounds=new Rectangle(pad,y,inner,Ui.Px(22))};
@@ -487,6 +488,7 @@ public class OneTimeAlignForm:FixedSizeForm {
  readonly Card card,listCard,recentCard;
  readonly ModernButton pick,refresh;
  readonly ListBox windows=new ListBox(),results=new ListBox();
+ Panel resultsHost;
  readonly List<ModernButton> directions=new List<ModernButton>();
  readonly System.Windows.Forms.Timer timer=new System.Windows.Forms.Timer{Interval=150};
  readonly uint ownProcess=(uint)Process.GetCurrentProcess().Id;
@@ -537,7 +539,7 @@ public class OneTimeAlignForm:FixedSizeForm {
   listCard=new Card{Padding=new Padding(Ui.Px(4))};
   SetupList(windows,Ui.Px(44),DrawWindow);
   windows.SelectedIndexChanged+=(s,e)=>ChooseFromList();
-  listCard.Controls.Add(windows);
+  listCard.Controls.Add(SlimScroll.Wrap(windows));
   Controls.Add(listCard);
   recentTitle=new Label{Text=Texte.Get(TextId.RecentlyAligned),Font=Ui.UiSemibold,ForeColor=Ui.TextColor,BackColor=Ui.Bg,AutoSize=true};
   Controls.Add(recentTitle);
@@ -545,7 +547,8 @@ public class OneTimeAlignForm:FixedSizeForm {
   SetupList(results,Ui.Px(44),DrawResult);
   results.SelectionMode=SelectionMode.None;
   recentEmpty=new Label{Text=Texte.Get(TextId.NothingAlignedYet),Font=Ui.SmallFont,ForeColor=Ui.Muted,BackColor=Ui.Surface,Tag="muted",TextAlign=ContentAlignment.MiddleCenter,Dock=DockStyle.Fill};
-  recentCard.Controls.Add(results);recentCard.Controls.Add(recentEmpty);
+  resultsHost=SlimScroll.Wrap(results);
+  recentCard.Controls.Add(resultsHost);recentCard.Controls.Add(recentEmpty);
   Controls.Add(recentCard);
   ClientSize=new Size(w,Ui.Px(560));
   Resize+=(s,e)=>Arrange();
@@ -711,7 +714,7 @@ public class OneTimeAlignForm:FixedSizeForm {
   foreach(var r in recent)results.Items.Add(r);
   results.EndUpdate();
   recentEmpty.Visible=recent.Count==0;
-  results.Visible=recent.Count>0;
+  resultsHost.Visible=recent.Count>0;
  }
  void AddResult(string text,bool failed) {
   recent.Insert(0,new Result{Time=DateTime.Now,Title=targetName,Text=text,Failed=failed});
@@ -812,7 +815,9 @@ public class AlignRulesForm:FixedSizeForm {
  // Seitenaufbau: Spalten und Knöpfe passen sich an die Breite an (Arrange), die Tabelle an die Höhe.
  readonly Label description;
  readonly Card card;
- readonly Panel rows,header;
+ readonly Panel rows;
+ readonly CardHead header;
+ bool headHover;
  readonly ModernButton standard,ok,cancel;
  readonly List<Action> placers=new List<Action>();
  readonly int head,rowH;
@@ -825,18 +830,117 @@ public class AlignRulesForm:FixedSizeForm {
  int colX,measureW,tableWidth;
  // Anzeigeplatz je Programm (Index in programs → Zeile) und Sortierung; die Sortierung gilt bis zum Programmende.
  int[] slot;
- static int sortMode;
+ // Sortierung: 0 = wie die Programmliste (mit Gruppen), 1 = Name A–Z, 2 = Name Z–A. Ab 2.83 beim Öffnen immer 0.
+ int sortMode;
  readonly List<Panel> rowPanels=new List<Panel>();
+ // Gruppen wie in der Programmliste (ab 2.83): dieselben Gruppen (Entry.Group) und dieselbe Reihenfolge, keine eigene
+ // Pflege. Zugeklappt ist, was in der Programmliste zugeklappt ist; Auf- und Zuklappen hier gilt auch dort
+ // (CollapseChanged). Nur ohne Sortierung; bei A–Z bzw. Z–A eine flache Liste.
+ readonly HashSet<string> collapsed;
+ public Action<string,bool> CollapseChanged;
+ readonly List<string> groupNames=new List<string>();
+ readonly Dictionary<string,int> groupTop=new Dictionary<string,int>(StringComparer.CurrentCultureIgnoreCase);
+ int[] rowTop;
+ bool[] rowShown;
+ readonly int groupH;
+ string GroupOf(int k){return String.IsNullOrEmpty(programs[k].Group)?"":programs[k].Group;}
+ bool Grouped(int k){return sortMode==0&&GroupOf(k).Length>0;}
+ void ToggleGroup(string group) {
+  bool close=!collapsed.Contains(group);
+  if(close)collapsed.Add(group);else collapsed.Remove(group);
+  if(CollapseChanged!=null)CollapseChanged(group,close);
+  ApplySort();Arrange();
+ }
+ // Gruppenzeile wie in der Programmliste: Name, Anzahl, Pfeil rechts; Klick klappt auf oder zu.
+ sealed class GroupLine:Panel {
+  readonly AlignRulesForm owner;
+  public readonly string Group;
+  readonly int count;
+  bool hover;
+  public GroupLine(AlignRulesForm owner,string group,int count) {
+   this.owner=owner;Group=group;this.count=count;
+   SetStyle(ControlStyles.UserPaint|ControlStyles.AllPaintingInWmPaint|ControlStyles.OptimizedDoubleBuffer|ControlStyles.ResizeRedraw,true);
+   BackColor=Ui.Surface;Cursor=Cursors.Hand;
+  }
+  protected override void OnMouseEnter(EventArgs e){base.OnMouseEnter(e);hover=true;Invalidate();}
+  protected override void OnMouseLeave(EventArgs e){base.OnMouseLeave(e);hover=false;Invalidate();}
+  protected override void OnMouseClick(MouseEventArgs e){base.OnMouseClick(e);if(e.Button==MouseButtons.Left)owner.ToggleGroup(Group);}
+  protected override void OnPaint(PaintEventArgs e) {
+   var g=e.Graphics;
+   g.Clear(Ui.Surface);
+   g.SmoothingMode=SmoothingMode.AntiAlias;
+   int h=Height;
+   if(hover)
+    using(var path=Ui.Round(new Rectangle(Ui.Px(6),Ui.Px(3),Width-Ui.Px(12),h-Ui.Px(6)),Ui.Px(4)))
+    using(var brush=new SolidBrush(Ui.SurfaceHover)) g.FillPath(brush,path);
+   g.SmoothingMode=SmoothingMode.None;
+   // kräftigere Linie über der Gruppe (wie in der Programmliste), nicht ganz oben in der Tabelle
+   if(Top-owner.rows.AutoScrollPosition.Y>0)
+    using(var pen=new Pen(Ui.Border)) g.DrawLine(pen,Ui.Px(14),0,Width-Ui.Px(14),0);
+   bool closed=owner.collapsed.Contains(Group);
+   var flags=TextFormatFlags.SingleLine|TextFormatFlags.NoPrefix|TextFormatFlags.NoPadding|TextFormatFlags.VerticalCenter|TextFormatFlags.Left;
+   int x=Ui.Px(16);
+   int nameWidth=Math.Min(Width-Ui.Px(140),TextRenderer.MeasureText(g,Group,Ui.UiSemibold,Size.Empty,flags).Width);
+   TextRenderer.DrawText(g,Group,Ui.UiSemibold,new Rectangle(x,0,Math.Max(0,nameWidth),h),Ui.TextColor,flags|TextFormatFlags.EndEllipsis);
+   int infoX=x+nameWidth+Ui.Px(12);
+   if(infoX<Width-Ui.Px(100))
+    TextRenderer.DrawText(g,Texte.Get(count==1?TextId.GroupCountOne:TextId.GroupCountMany,count),Ui.SmallFont,new Rectangle(infoX,0,Width-Ui.Px(52)-infoX,h),Ui.Muted,flags);
+   if(Ui.IconFont!=null)
+    using(var chevron=new Font(Ui.IconFont.FontFamily,8f))
+     TextRenderer.DrawText(g,closed?"\uE76C":"\uE70D",chevron,new Rectangle(Width-Ui.Px(40),0,Ui.Px(24),h),Ui.Muted,TextFormatFlags.HorizontalCenter|TextFormatFlags.VerticalCenter|TextFormatFlags.NoPadding);
+  }
+ }
  readonly Label programHead;
  void ApplySort() {
   var order=Enumerable.Range(0,programs.Count).ToList();
   if(sortMode==1)order=order.OrderBy(k=>programs[k].Name,StringComparer.CurrentCultureIgnoreCase).ToList();
   else if(sortMode==2)order=order.OrderByDescending(k=>programs[k].Name,StringComparer.CurrentCultureIgnoreCase).ToList();
-  for(int i=0;i<order.Count;i++)slot[order[i]]=i;
-  programHead.Text=Texte.Get(TextId.ProgramColumn)+(sortMode==1?"  ↑ A–Z":sortMode==2?"  ↓ Z–A":"");
+  // Lage jeder Zeile: ohne Sortierung erst die Programme ohne Gruppe, dann je Gruppe Kopfzeile und (aufgeklappt)
+  // ihre Programme – wie ProgramList.Rebuild; sonst eine flache Liste.
+  groupTop.Clear();
+  for(int k=0;k<programs.Count;k++)rowShown[k]=false;
+  int y=0,tab=0;
+  Action<int> place=k=>{rowTop[k]=y;rowShown[k]=true;slot[k]=tab++;y+=rowH;};
+  if(sortMode==0) {
+   foreach(int k in order)if(GroupOf(k).Length==0)place(k);
+   foreach(string group in groupNames) {
+    groupTop[group]=y;y+=groupH;tab++;
+    if(collapsed.Contains(group))continue;
+    foreach(int k in order)if(String.Equals(GroupOf(k),group,StringComparison.CurrentCultureIgnoreCase))place(k);
+   }
+  }
+  else foreach(int k in order)place(k);
+  programHead.Invalidate();
  }
- public AlignRulesForm(Icon icon,IEnumerable<Entry> list,Dictionary<string,HashSet<string>> current,Dictionary<string,Dictionary<string,int>> currentGaps,Dictionary<string,Dictionary<string,string>> currentRefs,int globalGap) {
+ // Spaltenkopf „Programm“ (ab 2.82 nach „Listen in Karten“): aktive Sortierung dunkel mit Pfeil aus Segoe Fluent Icons
+ // (E70E A–Z, E70D Z–A), ohne Sortierung grau; beim Darüberfahren hinterlegt und mit grauem Pfeil als Hinweis.
+ void DrawProgramHead(object sender,PaintEventArgs e) {
+  var g=e.Graphics;
+  g.Clear(CardHead.Fill);
+  g.SmoothingMode=SmoothingMode.AntiAlias;
+  bool active=sortMode!=0;
+  string text=Texte.Get(TextId.ProgramColumn);
+  var flags=TextFormatFlags.Left|TextFormatFlags.VerticalCenter|TextFormatFlags.SingleLine|TextFormatFlags.NoPrefix|TextFormatFlags.NoPadding;
+  int tx=Ui.Px(6),tw=TextRenderer.MeasureText(g,text,Ui.SmallFont,Size.Empty,flags).Width;
+  int gap=Ui.Px(5),gw=Ui.Px(12),ph=Ui.Px(24),h=programHead.Height;
+  if(headHover)
+   using(var path=Ui.Round(new Rectangle(0,(h-ph)/2,Math.Min(programHead.Width-1,tw+gap+gw+Ui.Px(12)),ph),Ui.Px(4)))
+   using(var brush=new SolidBrush(Ui.SurfaceHover)) g.FillPath(brush,path);
+  TextRenderer.DrawText(g,text,Ui.SmallFont,new Rectangle(tx,0,Math.Max(0,programHead.Width-tx),h),active?Ui.TextColor:Ui.Muted,flags|TextFormatFlags.EndEllipsis);
+  if((active||headHover)&&Ui.IconFont!=null)
+   using(var glyph=new Font(Ui.IconFont.FontFamily,7f))
+    TextRenderer.DrawText(g,sortMode==2?"\uE70D":"\uE70E",glyph,new Rectangle(tx+tw+gap,0,gw,h),active?Ui.TextColor:Ui.Muted,TextFormatFlags.Left|TextFormatFlags.VerticalCenter|TextFormatFlags.NoPadding);
+ }
+ public AlignRulesForm(Icon icon,IEnumerable<Entry> list,IEnumerable<string> collapsedGroups,Dictionary<string,HashSet<string>> current,Dictionary<string,Dictionary<string,int>> currentGaps,Dictionary<string,Dictionary<string,string>> currentRefs,int globalGap) {
   programs=new List<Entry>(list);
+  // Eigene Kopie: die Programmliste übernimmt Änderungen über CollapseChanged (ProgramList.SetCollapsed).
+  collapsed=new HashSet<string>(collapsedGroups,StringComparer.CurrentCultureIgnoreCase);
+  for(int k=0;k<programs.Count;k++) {
+   string group=GroupOf(k);
+   if(group.Length>0&&!groupNames.Contains(group,StringComparer.CurrentCultureIgnoreCase))groupNames.Add(group);
+  }
+  rowTop=new int[programs.Count];rowShown=new bool[programs.Count];
+  groupH=Ui.Px(40);
   Refs=new Dictionary<string,Dictionary<string,string>>(StringComparer.OrdinalIgnoreCase);
   refMenu.Opened+=(s,e)=>MenuStyle.RoundCorners(refMenu);
   Rules=new Dictionary<string,HashSet<string>>(StringComparer.OrdinalIgnoreCase);
@@ -846,27 +950,32 @@ public class AlignRulesForm:FixedSizeForm {
   Font=Ui.UiFont;BackColor=Ui.Bg;ForeColor=Ui.TextColor;Icon=icon;
   int w=Ui.Px(944),pad=Ui.Px(24),inner=w-2*pad;
   // Ab 2.52 flacher (vorher 64): Zeile 28 hoch, Bezug ("am Rand") direkt darunter.
-  head=Ui.Px(32);rowH=Ui.Px(50);
+  // Ab 2.82 Spaltenkopf 34 hoch (Regel „Listen in Karten“), darunter und unter der letzten Zeile je 4 Luft.
+  head=CardHead.HeadHeight;rowH=Ui.Px(50);
   description=new Label{Text=Texte.Get(TextId.EdgesIntro,globalGap),Font=Ui.SmallFont,ForeColor=Ui.Muted,BackColor=Ui.Bg,Tag="muted"};
   Controls.Add(description);
   // Höchstens 10 Zeilen, auf kleinen Bildschirmen weniger (darüber wird in der Tabelle gescrollt).
   int fitRows=(Screen.PrimaryScreen.WorkingArea.Height-Ui.Px(540))/rowH;
   int visibleRows=Math.Max(3,Math.Min(programs.Count,Math.Min(10,fitRows)));
-  card=new Card{Bounds=new Rectangle(pad,0,inner,head+visibleRows*rowH+Ui.Px(10)),Padding=new Padding(Ui.Px(1))};
-  header=new Panel{Dock=DockStyle.Top,Height=head,BackColor=Ui.Surface};
+  card=new Card{Bounds=new Rectangle(pad,0,inner,head+visibleRows*rowH+2*CardHead.Gap+2),Padding=new Padding(1,1,Ui.Px(2),1+CardHead.Gap)};
+  header=new CardHead{Dock=DockStyle.Top};
   // Sortieren (ab 2.52): Klick auf "Programm" wechselt Name A–Z, Name Z–A und die Reihenfolge der Programmliste.
-  programHead=new Label{Font=Ui.SmallFont,ForeColor=Ui.Muted,BackColor=Ui.Surface,Tag="muted",TextAlign=ContentAlignment.MiddleLeft,Cursor=Cursors.Hand,UseMnemonic=false};
+  programHead=new Label{Font=Ui.SmallFont,ForeColor=Ui.Muted,BackColor=CardHead.Fill,Cursor=Cursors.Hand,UseMnemonic=false};
+  programHead.Paint+=DrawProgramHead;
+  programHead.MouseEnter+=(s,e)=>{headHover=true;programHead.Invalidate();};
+  programHead.MouseLeave+=(s,e)=>{headHover=false;programHead.Invalidate();};
   programHead.Click+=(s,e)=>{sortMode=(sortMode+1)%3;ApplySort();Arrange();};
   tips.SetToolTip(programHead,Texte.Get(TextId.SortTip));
   header.Controls.Add(programHead);
   slot=new int[programs.Count];
   ApplySort();
-  placers.Add(()=>programHead.Bounds=new Rectangle(Ui.Px(16),0,colX-Ui.Px(16),head));
+  // Text bei 16 wie die Namen darunter; die Hervorhebung beginnt 6 davor.
+  placers.Add(()=>programHead.Bounds=new Rectangle(Ui.Px(10),0,colX-Ui.Px(10),head-1));
   for(int i=0;i<Titles.Length;i++) {
    int index=i;
-   var title=new Label{Text=Titles[i],Font=Ui.SmallFont,ForeColor=Ui.Muted,BackColor=Ui.Surface,Tag="muted",TextAlign=i<EdgeCount?ContentAlignment.MiddleLeft:ContentAlignment.MiddleCenter};
+   var title=new Label{Text=Titles[i],Font=Ui.SmallFont,ForeColor=Ui.Muted,BackColor=CardHead.Fill,Tag="muted",TextAlign=i<EdgeCount?ContentAlignment.MiddleLeft:ContentAlignment.MiddleCenter};
    header.Controls.Add(title);
-   placers.Add(()=>title.Bounds=index<EdgeCount?new Rectangle(colLeft[index]+Ui.Px(8),0,colW[index]-Ui.Px(8),head):new Rectangle(colLeft[index],0,colW[index],head));
+   placers.Add(()=>title.Bounds=index<EdgeCount?new Rectangle(colLeft[index]+Ui.Px(8),0,colW[index]-Ui.Px(8),head-1):new Rectangle(colLeft[index],0,colW[index],head-1));
   }
   rows=new Panel{Dock=DockStyle.Fill,AutoScroll=true,BackColor=Ui.Surface};
   rows.HandleCreated+=(s,e)=>Native.DarkScroll(rows);
@@ -876,12 +985,14 @@ public class AlignRulesForm:FixedSizeForm {
    var rowPanel=new Panel{BackColor=Ui.Surface};
    rows.Controls.Add(rowPanel);rowPanels.Add(rowPanel);
    int rowIndex=r;
-   placers.Add(()=>{rowPanel.Bounds=new Rectangle(0,slot[rowIndex]*rowH,tableWidth,rowH);rowPanel.TabIndex=slot[rowIndex];});
+   // Zeilen zugeklappter Gruppen ausgeblendet und nach oben gelegt, damit sie den Bildlaufbereich nicht vergrößern.
+   placers.Add(()=>{rowPanel.Visible=rowShown[rowIndex];rowPanel.Bounds=new Rectangle(0,rowShown[rowIndex]?rowTop[rowIndex]:0,tableWidth,rowH);rowPanel.TabIndex=slot[rowIndex];});
    int top=0;
    int lineTop=top+Ui.Px(4),lineH=Ui.Px(28);
    var name=new Label{Text=entry.Name,Font=Ui.UiSemibold,ForeColor=Ui.TextColor,BackColor=Ui.Surface,AutoEllipsis=true,UseMnemonic=false,TextAlign=ContentAlignment.MiddleLeft};
    rowPanel.Controls.Add(name);
-   placers.Add(()=>name.Bounds=new Rectangle(Ui.Px(16),lineTop,colX-Ui.Px(20),lineH));
+   // Programme einer Gruppe etwas eingerückt (wie in der Programmliste).
+   placers.Add(()=>{int indent=Grouped(rowIndex)?Ui.Px(24):0;name.Bounds=new Rectangle(Ui.Px(16)+indent,lineTop,Math.Max(0,colX-Ui.Px(20)-indent),lineH);});
    var row=new CheckCell[Directions.Length];
    var fields=new TextBox[EdgeCount];
    var labels=new Label[EdgeCount];
@@ -930,7 +1041,22 @@ public class AlignRulesForm:FixedSizeForm {
    cells[entry.Id]=row;boxes[entry.Id]=fields;refs[entry.Id]=chosen;refLabels[entry.Id]=labels;
    for(int i=0;i<EdgeCount;i++)UpdateRefLabel(entry.Id,i);
   }
-  card.Controls.Add(rows);card.Controls.Add(header);rows.BringToFront();
+  foreach(string g in groupNames) {
+   string group=g;
+   var line=new GroupLine(this,group,programs.Count(x=>String.Equals(x.Group,group,StringComparison.CurrentCultureIgnoreCase)));
+   tips.SetToolTip(line,Texte.Get(TextId.EdgesGroupTip,group));
+   rows.Controls.Add(line);
+   placers.Add(()=>{
+    bool shown=groupTop.ContainsKey(group);
+    line.Visible=shown;
+    line.Bounds=new Rectangle(0,shown?groupTop[group]:0,tableWidth,groupH);
+    line.Invalidate();
+   });
+  }
+  // Schmale Bildlaufleiste wie in Windows 11 (ab 2.82, Regel „Listen in Karten“).
+  var rowsHost=SlimScroll.Wrap(rows);
+  var headGap=new Panel{Dock=DockStyle.Top,Height=CardHead.Gap,BackColor=Ui.Surface};
+  card.Controls.Add(rowsHost);card.Controls.Add(headGap);card.Controls.Add(header);rowsHost.BringToFront();
   Controls.Add(card);
   // Statuszeile neben "Standard" auf Höhe der Knöpfe (zwei Zeilen Platz, voller Text im Tooltip).
   status=new Label{Text="",Font=Ui.SmallFont,ForeColor=Ui.Muted,BackColor=Ui.Bg,Tag="muted",AutoEllipsis=true,UseMnemonic=false,TextAlign=ContentAlignment.MiddleLeft};
@@ -1043,7 +1169,7 @@ public class AlignRulesForm:FixedSizeForm {
   description.Bounds=new Rectangle(pad,y,inner,descriptionHeight);
   y+=descriptionHeight+Ui.Px(14);
   int buttonsTop=ClientSize.Height-Ui.Px(20)-Ui.Px(38);
-  int cardHeight=Math.Max(head+rowH+Ui.Px(10),buttonsTop-Ui.Px(16)-y);
+  int cardHeight=Math.Max(head+rowH+2*CardHead.Gap+2,buttonsTop-Ui.Px(16)-y);
   card.Bounds=new Rectangle(pad,y,inner,cardHeight);
   buttonsTop=card.Bottom+Ui.Px(16);
   standard.Location=new Point(pad,buttonsTop);
@@ -1060,8 +1186,8 @@ public class AlignRulesForm:FixedSizeForm {
   float factor=Math.Max(1f,Math.Min(1.5f,available/(baseSum*Ui.S)));
   for(int i=0;i<colW.Length;i++)colW[i]=(int)Math.Round((i<EdgeCount?124:70)*factor*Ui.S);
   measureW=(int)Math.Round(96*factor*Ui.S);
-  // Platz für die senkrechte Bildlaufleiste der Tabelle freihalten.
-  tableWidth=inner-Ui.Px(2)-SystemInformation.VerticalScrollBarWidth;
+  // Platz für die schmale Bildlaufleiste der Tabelle freihalten (ab 2.82 eigene Leiste, die von Windows liegt außerhalb).
+  tableWidth=inner-1-Ui.Px(2)-SlimScroll.BarWidth;
   colX=tableWidth-Ui.Px(12)-colW.Sum()-measureW;
   for(int i=0,x=colX;i<colW.Length;x+=colW[i],i++)colLeft[i]=x;
   // In einer gescrollten Tabelle gelten Positionen relativ zur Ansicht: erst nach oben, dann zurück.
@@ -1218,7 +1344,7 @@ public class ImportPreviewForm:FixedSizeForm {
   Controls.Add(intro);
   y+=Ui.Px(82);
   var listCard=new Card{Bounds=new Rectangle(pad,y,inner,Ui.Px(320)),Padding=new Padding(Ui.Px(4))};
-  textWidth=Math.Max(Ui.Px(100),inner-Ui.Px(8)-SystemInformation.VerticalScrollBarWidth-Ui.Px(2*2+44+10));
+  textWidth=Math.Max(Ui.Px(100),inner-Ui.Px(8)-SlimScroll.BarWidth-Ui.Px(2*2+44+10));
   items.Dock=DockStyle.Fill;items.BorderStyle=BorderStyle.None;items.IntegralHeight=false;
   items.DrawMode=DrawMode.OwnerDrawVariable;
   items.BackColor=Ui.Surface;items.ForeColor=Ui.TextColor;
@@ -1236,7 +1362,7 @@ public class ImportPreviewForm:FixedSizeForm {
    tips.SetToolTip(items,i>=0?Describe((ImportItem)items.Items[i]):"");
   };
   foreach(var item in programs)items.Items.Add(item);
-  listCard.Controls.Add(items);
+  listCard.Controls.Add(SlimScroll.Wrap(items));
   Controls.Add(listCard);
   y+=listCard.Height+Ui.Px(14);
   y=AddSwitch(network,Texte.Get(TextId.ImportNetworkSwitch,networkCount),networkCount>0,pad,y,inner);

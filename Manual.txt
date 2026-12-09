@@ -1,6 +1,6 @@
 ﻿FENSTERPOSITIONEN (RESTORE WINDOW POSITIONS)
 ============================================
-Version 2.81 (file version with build date, e.g. 2.81.2026.1207)
+Version 2.84 (file version with build date, e.g. 2.84.2026.1209)
 Deutsche Anleitung: Anleitung.txt
 Start: double-click "Fensterpositionen wiederherstellen.exe".
 If the folder Resources with Startwerte.json is next to the EXE, these values
@@ -483,8 +483,9 @@ Saved positions, edges, arrangements and hidden programs remain unchanged. If
 Startwerte.json was missing at that time, programs and positions can be taken
 over later from Startwerte.json with "Import settings …" (replaces the current
 settings).
-After that only this list applies; it can be edited, e.g. to change a path or
-to add a program with a settings file.
+After that only this list applies; it can be edited, e.g. to add a program with
+a settings file. From 2.82 on the path of the program file is easier to change
+with right-click > "Change path of … …" (see below).
 An entry:
   Id              unique name, e.g. "discord" (not starting with _)
   Name            display in the list
@@ -602,7 +603,15 @@ arrangements; hidden programs keep their place.
 
 In "Edges per program", clicking the column heading "Program" sorts the table
 by name (A–Z, Z–A) or back into the order of the program list; this does not
-change any settings.
+change any settings. An arrow after "Program" shows the sorting (up A–Z, down
+Z–A); without an arrow, the order of the program list applies.
+
+From 2.83 on the table always opens like the program list: programs without a
+group at the top, below them the groups with name, count and arrow. Clicking a
+group expands or collapses it; this also applies to the program list (one
+shared setting). Creating or renaming groups and moving programs is only done
+in the program list. With A–Z or Z–A the table shows all programs without
+groups.
 
 Programs with several windows (e.g. Steam)
 ------------------------------------------
@@ -634,6 +643,23 @@ Right-click a program > "Rename … …" changes the name in the list, e.g. "Epi
 Games Launcher" to "Epic". Saved positions, edges, neighbour references and
 group are kept (they are tied to the ID, not to the name). Two programs must
 not have the same name.
+
+Changing the program file (from 2.82)
+-------------------------------------
+If a program is in a different folder after a reinstall (e.g. Epic Games
+Launcher), right-click > "Change path of … …" chooses the new program file.
+Saved positions, edges, group and name are kept. The program is still
+recognised by its process name; Fensterpositionen only needs the path to start
+it. If the program file is no longer at the old place and the program is not
+running, it is missing from the list; then start the program once and change
+the path afterwards.
+- Only .exe files, no shortcuts.
+- If the file name does not match the process name (e.g. Launcher.exe instead
+  of EpicGamesLauncher), Fensterpositionen asks (default "No"), because a
+  program started this way would not be found.
+- If the file is on the network, on a drive of unknown type or behind a link
+  (e.g. a junction), Fensterpositionen asks as well; "Yes" allows starting it
+  from there ("AllowNetwork").
 
 Hiding and removing programs
 ----------------------------
@@ -889,6 +915,33 @@ version then starts again at 0.
 
 Version history
 ---------------
+2.84           - Align once: the time in "Recently aligned" is no longer cut
+                 off (lists with the slim scroll bar fit their width exactly
+                 again).
+
+2.83           - "Edges per program" is grouped like the program list (same
+                 groups and same order, nothing to maintain separately);
+                 expanding and collapsing groups applies to both lists. The
+                 table always opens grouped; A–Z and Z–A via a click on
+                 "Program" show it without groups.
+
+2.82           - Right-click > "Change path of … …": choose a new program file
+                 without adding the program again; positions, edges, group
+                 and name are kept.
+               - Slim Windows 11 style scroll bar in all lists (program
+                 list, log, edges per program, add program, align once,
+                 import, details in the info window): only the thumb, no grey
+                 track, wider on hover; it only appears when there is
+                 something to scroll and no longer covers the group arrows
+                 (global guidelines of 08.12.2026, "Lists in cards").
+               - Lists in cards: "Edges per program" with a grey column
+                 header and a Windows 11 style sort arrow (highlighted on
+                 hover); 4 px of space below the header and below the last
+                 row, also in the program list and the log.
+               - Update: the scripts now recognise the old instance by process
+                 ID and start time via GetProcessTimes (global guidelines of
+                 08.12.2026); this also works for processes with
+                 administrator rights.
 2.81           Update with administrator rights: the update request to the
                restarted instance names the version and checksum from the
                signed package that was approved. Only exactly this one is

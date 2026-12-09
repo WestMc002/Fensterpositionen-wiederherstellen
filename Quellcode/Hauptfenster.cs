@@ -148,7 +148,9 @@ public class MainForm:Form {
 
   activity.Dock=DockStyle.Fill;activity.Margin=new Padding(0,0,0,Ui.Px(14));
 
-  var programsCard=new Card{Dock=DockStyle.Fill,Margin=new Padding(0,0,0,Ui.Px(14)),Padding=new Padding(Ui.Px(8))};
+  // Ab 2.82 (Regel „Listen in Karten“): rechts nur 2 Rand (frei von der runden Ecke unten), die schmale Bildlaufleiste reicht bis zum Rand der Karte;
+  // je 4 Luft unter dem Kopf und unter der letzten Zeile (zusammen wie bisher 8 + 8, ProgramsHeight bleibt).
+  var programsCard=new Card{Dock=DockStyle.Fill,Margin=new Padding(0,0,0,Ui.Px(14)),Padding=new Padding(Ui.Px(8),Ui.Px(8),Ui.Px(2),CardHead.Gap)};
   var programsHead=new Panel{Dock=DockStyle.Top,Height=Ui.Px(44),BackColor=Ui.Surface};
   var programsTitle=new Label{Text=Texte.Get(TextId.Programs),AutoSize=true,Font=Ui.UiSemibold,ForeColor=Ui.TextColor,BackColor=Ui.Surface};
   selectionInfo.AutoSize=true;selectionInfo.Font=Ui.SmallFont;selectionInfo.ForeColor=Ui.Muted;selectionInfo.Tag="muted";selectionInfo.BackColor=Ui.Surface;
@@ -156,13 +158,16 @@ public class MainForm:Form {
   EventHandler layoutHead=(s,e)=>{
    programsTitle.Location=new Point(Ui.Px(16),(programsHead.Height-programsTitle.Height)/2);
    selectionInfo.Location=new Point(programsTitle.Right+Ui.Px(10),(programsHead.Height-selectionInfo.Height)/2+1);
-   all.Location=new Point(programsHead.Width-all.Width-Ui.Px(4),(programsHead.Height-all.Height)/2);
+   all.Location=new Point(programsHead.Width-all.Width-Ui.Px(10),(programsHead.Height-all.Height)/2);
    addProgram.Location=new Point(all.Left-Ui.Px(4)-addProgram.Width,(programsHead.Height-addProgram.Height)/2);
    if(alignRules!=null)alignRules.Location=new Point(addProgram.Left-Ui.Px(4)-alignRules.Width,(programsHead.Height-alignRules.Height)/2);
   };
   programsHead.Resize+=layoutHead;all.SizeChanged+=layoutHead;addProgram.SizeChanged+=layoutHead;
   list.Dock=DockStyle.Fill;
-  programsCard.Controls.Add(list);programsCard.Controls.Add(programsHead);list.BringToFront();
+  // Schmale Bildlaufleiste wie in Windows 11 statt der Windows-Leiste mit grauer Bahn (ab 2.82, Regel „Listen in Karten“).
+  var programsHost=SlimScroll.Wrap(list);
+  var programsGap=new Panel{Dock=DockStyle.Top,Height=CardHead.Gap,BackColor=Ui.Surface};
+  programsCard.Controls.Add(programsHost);programsCard.Controls.Add(programsGap);programsCard.Controls.Add(programsHead);programsHost.BringToFront();
 
   var actions=new FlowLayoutPanel{Dock=DockStyle.Fill,Margin=new Padding(0,0,0,Ui.Px(14)),Padding=new Padding(0),BackColor=Ui.Bg,WrapContents=false};
   var alignLabel=new Label{Text=Texte.Get(TextId.AlignLabel),AutoSize=true,Font=Ui.SmallFont,ForeColor=Ui.Muted,BackColor=Ui.Bg,Tag="muted"};
@@ -214,12 +219,15 @@ public class MainForm:Form {
   // Drei kurze Zeilen, je ein Thema, damit nichts mitten im Satz umbricht.
   hint.Text=Texte.Get(TextId.MainHint);
 
-  var logCard=new Card{Dock=DockStyle.Fill,Margin=new Padding(0),Padding=new Padding(Ui.Px(16),Ui.Px(6),Ui.Px(8),Ui.Px(12))};
+  var logCard=new Card{Dock=DockStyle.Fill,Margin=new Padding(0),Padding=new Padding(Ui.Px(16),Ui.Px(6),Ui.Px(2),CardHead.Gap)};
   var logTitle=new Label{Text=Texte.Get(TextId.LogTitle),Dock=DockStyle.Top,Height=Ui.Px(36),Font=Ui.UiSemibold,ForeColor=Ui.TextColor,BackColor=Ui.Surface,TextAlign=ContentAlignment.MiddleLeft};
+  // Schmale Bildlaufleiste wie in Windows 11 (ab 2.82): der Schieber erscheint nur, wenn es etwas zu scrollen gibt;
+  // die Leiste von Windows (ohne Inhalt ausgegraut sichtbar) liegt außerhalb.
   log.Dock=DockStyle.Fill;log.Multiline=true;log.ReadOnly=true;log.ScrollBars=ScrollBars.Vertical;log.BorderStyle=BorderStyle.None;
   log.BackColor=Ui.Surface;log.ForeColor=Ui.LogText;log.Font=Ui.MonoFont;
-  log.HandleCreated+=(s,e)=>Native.DarkScroll(log);
-  logCard.Controls.Add(log);logCard.Controls.Add(logTitle);log.BringToFront();
+  var logHost=SlimScroll.Wrap(log);
+  var logGap=new Panel{Dock=DockStyle.Top,Height=CardHead.Gap,BackColor=Ui.Surface};
+  logCard.Controls.Add(logHost);logCard.Controls.Add(logGap);logCard.Controls.Add(logTitle);logHost.BringToFront();
 
   int programsHeight=ProgramsHeight(ProgramList.CountLines(entries,CollapsedGroups()));
   // Kopf (18 + 76), Fußzeile (66) und die festen Zeilen der Startseite.
@@ -257,7 +265,8 @@ public class MainForm:Form {
   list.CheckedChanged+=(s,e)=>UpdateSelection();
   list.RowMenu+=ShowRowMenu;
   list.RowsReordered+=(s,e)=>SaveOrder(list.Rows.Select(x=>x.Entry).ToList(),null);
-  list.GroupsChanged+=(s,e)=>{SaveCollapsed();UpdateProgramsHeight();};
+  // Während einer Unterseite (z. B. „Kanten je Programm“ klappt Gruppen mit) die Fensterhöhe erst beim Zurückkehren anpassen.
+  list.GroupsChanged+=(s,e)=>{SaveCollapsed();if(view==null)UpdateProgramsHeight();};
   rowMenu.Opened+=(s,e)=>MenuStyle.RoundCorners(rowMenu);
   UpdateSelection();
 
@@ -639,6 +648,7 @@ public class MainForm:Form {
   if(!f.IsDisposed)f.Dispose();
   viewHost.Visible=false;
   layout.Visible=true;
+  UpdateProgramsHeight();
   foreach(var n in new[]{navEdges,navOneTime,navMore})n.Selected=false;
   navPrograms.Selected=true;
   nav.BringToFront();
@@ -1393,7 +1403,9 @@ public class MainForm:Form {
   var currentGaps=new Dictionary<string,Dictionary<string,int>>(StringComparer.OrdinalIgnoreCase);
   var currentRefs=new Dictionary<string,Dictionary<string,string>>(StringComparer.OrdinalIgnoreCase);
   foreach(var e in entries){current[e.Id]=EdgesFor(e.Id);currentGaps[e.Id]=GapsFor(e.Id);currentRefs[e.Id]=RefsFor(e.Id);}
-  var page=new AlignRulesForm(Icon,entries,current,currentGaps,currentRefs,CurrentGap());
+  var page=new AlignRulesForm(Icon,entries,list.Collapsed,current,currentGaps,currentRefs,CurrentGap());
+  // Gruppen auf- und zuklappen gilt auch in der Programmliste (ab 2.83, eine gemeinsame Einstellung).
+  page.CollapseChanged=(group,closed)=>list.SetCollapsed(group,closed);
   // Gespeichert wird erst mit "Speichern"; schlägt das fehl, bleibt die Seite mit der Fehlermeldung offen.
   // Danach bleibt die Seite offen und zeigt kurz grün "Gespeichert"; die Einzelheiten stehen im Protokoll.
   page.Save=()=>SaveEdges(page.Rules,page.Gaps,page.Refs);
@@ -1584,6 +1596,7 @@ public class MainForm:Form {
   rowMenu.Items.Add(MenuStyle.TopSpacer());
   if(row!=null&&row.Entry!=null) {
    rowMenu.Items.Add(MenuStyle.Item(Texte.Get(TextId.RenameProgramMenu,row.Name),'\uE8AC',(s,a)=>BeginInvoke((Action)(()=>RenameProgram(row)))));
+   rowMenu.Items.Add(MenuStyle.Item(Texte.Get(TextId.ChangePathMenu,row.Name),'\uE8B7',(s,a)=>BeginInvoke((Action)(()=>ChangeProgramPath(row)))));
    rowMenu.Items.Add(MenuStyle.Item(Texte.Get(TextId.GroupMenu),'\uE8FD',(s,a)=>BeginInvoke((Action)(()=>ShowGroupChoice(row,e.Location)))));
    rowMenu.Items.Add(MenuStyle.Item(Texte.Get(TextId.HideProgramMenu,row.Name),'\uED1A',(s,a)=>HideProgram(row)));
    rowMenu.Items.Add(MenuStyle.Item(Texte.Get(TextId.RemoveProgramMenu,row.Name),'\uE74D',(s,a)=>RemoveProgram(row)));
@@ -1656,6 +1669,51 @@ public class MainForm:Form {
   entry.Name=name;row.Name=name;
   list.Invalidate();
   SaveOrder(list.Rows.Select(x=>x.Entry).ToList(),Texte.Both(TextId.LogRenamed,old,name));
+ }
+ // Programmdatei ändern (ab 2.82), z.B. wenn ein Programm in einen anderen Ordner gewandert ist. Id, Name, Prozess,
+ // gespeicherte Positionen, Kanten und Gruppe bleiben. Nur .exe (keine Verknüpfung); passt der Dateiname nicht zum
+ // Prozess, an dem das Programm erkannt wird, oder liegt die Datei im Netzwerk bzw. hinter einem Reparse Point, erst
+ // nach Rückfrage (Vorauswahl „Nein“). Letzteres setzt „AllowNetwork“ wie beim Import.
+ void ChangeProgramPath(ProgramRow row) {
+  if(busy)return;
+  var entry=row.Entry;
+  string file;
+  using(var dialog=new OpenFileDialog{Title=Texte.Get(TextId.ChangePathTitle,entry.Name),Filter=Texte.Get(TextId.ExeFilter),CheckFileExists=true,DereferenceLinks=false}) {
+   try {
+    // Startordner: der bisherige Ordner, aber nur ohne Zugriff ins Netzwerk
+    string current=String.IsNullOrEmpty(entry.Exe)?null:Path.GetFullPath(entry.Exe);
+    if(current!=null&&!Store.IsNetworkPath(current)) {
+     string dir=Path.GetDirectoryName(current);
+     if(!String.IsNullOrEmpty(dir)&&Directory.Exists(dir)){dialog.InitialDirectory=dir;dialog.FileName=Path.GetFileName(current);}
+    }
+   } catch {}
+   if(dialog.ShowDialog(this)!=DialogResult.OK)return;
+   file=dialog.FileName;
+  }
+  string full;
+  try {full=Path.GetFullPath(file);}
+  catch {MessageBox.Show(this,Texte.Get(TextId.ExeInvalidPath),AppInfo.Product,MessageBoxButtons.OK,MessageBoxIcon.Warning);return;}
+  if(!full.EndsWith(".exe",StringComparison.OrdinalIgnoreCase)) {
+   MessageBox.Show(this,Texte.Get(TextId.ExeNotExe),AppInfo.Product,MessageBoxButtons.OK,MessageBoxIcon.Warning);
+   return;
+  }
+  string process=Path.GetFileNameWithoutExtension(full);
+  bool matches=String.Equals(process,entry.ProcessName,StringComparison.OrdinalIgnoreCase)||
+   (!String.IsNullOrEmpty(entry.AltProcessName)&&String.Equals(process,entry.AltProcessName,StringComparison.OrdinalIgnoreCase));
+  if(!matches&&MessageBox.Show(this,Texte.Get(TextId.ChangePathOtherProcess,Path.GetFileName(full),entry.ProcessName),AppInfo.Product,
+   MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
+  bool allow=entry.AllowNetwork;
+  if(!allow&&(Store.IsNetworkPath(full)||Store.HasReparsePoint(full,Path.GetPathRoot(full)))) {
+   if(MessageBox.Show(this,Texte.Get(TextId.ChangePathNetwork),AppInfo.Product,MessageBoxButtons.YesNo,MessageBoxIcon.Warning,
+    MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
+   allow=true;
+  }
+  if(busy)return;
+  if(String.Equals(entry.Exe,full,StringComparison.OrdinalIgnoreCase)&&allow==entry.AllowNetwork)return;
+  entry.Exe=full;
+  entry.AllowNetwork=allow;
+  list.Invalidate();
+  SaveOrder(list.Rows.Select(x=>x.Entry).ToList(),Texte.Both(TextId.LogPathChanged,entry.Name,Store.Display(full)));
  }
  void ShowGroupChoice(ProgramRow row,Point location) {
   if(busy)return;

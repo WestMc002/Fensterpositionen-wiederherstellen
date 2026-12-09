@@ -358,7 +358,48 @@ public class Card:Panel {
   g.SmoothingMode=SmoothingMode.AntiAlias;
   using(var path=Ui.Round(new Rectangle(0,0,Width-1,Height-1),Radius))
   using(var brush=new SolidBrush(Ui.Surface))
+  using(var pen=new Pen(Ui.Border)) {
+   g.FillPath(brush,path);
+   // Grauer Spaltenkopf (CardHead): Band über die volle Breite, auch neben dem Kopf (rechter Innenrand der Karte).
+   foreach(Control c in Controls) {
+    var head=c as CardHead;
+    if(head==null||!head.Visible)continue;
+    var old=g.Clip;
+    g.SetClip(new Rectangle(0,0,Width,head.Bottom));
+    using(var fill=new SolidBrush(CardHead.Fill)) g.FillPath(fill,path);
+    g.Clip=old;
+    g.SmoothingMode=SmoothingMode.None;
+    g.DrawLine(pen,head.Right-1,head.Bottom-1,Width-2,head.Bottom-1);
+    g.SmoothingMode=SmoothingMode.AntiAlias;
+   }
+   g.DrawPath(pen,path);
+  }
+ }
+}
+// Grauer Spaltenkopf oben in einer Card (ab 2.82, Regel „Listen in Karten“ vom 08.12.2026; Vorlage Sync Pilot 1.140):
+// Mitte zwischen Karten- und Fensterfarbe, 34 × Skalierung hoch, Linie darunter. Malt den oberen Teil der Karte mit
+// runden Ecken und Rahmen nach, damit der Kopf die Ecken der Karte nicht eckig überdeckt.
+public class CardHead:Panel {
+ public static int HeadHeight{get{return Ui.Px(34);}}
+ // Luft unter dem Kopf und unter der letzten Zeile
+ public static int Gap{get{return Ui.Px(4);}}
+ public static Color Fill{get{return Ui.Blend(Ui.Surface,Ui.Bg,0.5f);}}
+ public CardHead() {
+  SetStyle(ControlStyles.UserPaint|ControlStyles.AllPaintingInWmPaint|ControlStyles.OptimizedDoubleBuffer|ControlStyles.ResizeRedraw,true);
+  BackColor=Fill;Height=HeadHeight;
+ }
+ protected override void OnPaint(PaintEventArgs e) {
+  var g=e.Graphics;
+  var card=Parent as Card;
+  g.Clear(card!=null&&card.Parent!=null?card.Parent.BackColor:Ui.Bg);
+  g.SmoothingMode=SmoothingMode.AntiAlias;
+  int radius=card!=null?card.Radius:Ui.Px(8);
+  var shape=card!=null?new Rectangle(-Left,-Top,card.Width-1,card.Height-1):new Rectangle(0,0,Width-1,Height+radius*2);
+  using(var path=Ui.Round(shape,radius))
+  using(var brush=new SolidBrush(Fill))
   using(var pen=new Pen(Ui.Border)) {g.FillPath(brush,path);g.DrawPath(pen,path);}
+  g.SmoothingMode=SmoothingMode.None;
+  using(var pen=new Pen(Ui.Border)) g.DrawLine(pen,0,Height-1,Width,Height-1);
  }
 }
 public class HeaderPanel:Panel {
@@ -503,6 +544,189 @@ public class RowMenuEventArgs:EventArgs {
  // Rechtsklick auf eine Gruppenzeile: Name der Gruppe (Row ist dann null).
  public string Group;
  public Point Location;
+}
+// Schmale Bildlaufleiste wie in Windows 11 (ab 2.82, Regel „Listen in Karten“ vom 08.12.2026; Vorlage Wake on LAN 1.124):
+// nur der abgerundete Schieber ohne Bahn und Pfeile, 3 px, beim Überfahren 6 × Skalierung; Ziehen, Klick neben den
+// Schieber (seitenweise) und Mausrad. SlimScroll.Wrap setzt die Liste in einen Ausschnitt, der so breit ist wie ihr
+// sichtbarer Bereich; die Leiste von Windows (mit grauer Bahn) liegt rechts außerhalb, daneben steht die eigene Leiste.
+// Stand und Seitengröße kommen von der Liste selbst (GetScrollInfo bzw. Zeilen und Einträge gezählt); sichtbar ist der
+// Schieber nur, wenn es etwas zu scrollen gibt. Für Panel mit AutoScroll, ListBox und mehrzeilige TextBox.
+public class SlimScroll:Control {
+ public static int BarWidth{get{return Ui.Px(14);}}
+ readonly Control target;
+ readonly Panel clip;
+ int min,max,page,pos;
+ bool hover,drag,placing,pending,shown;
+ int dragY,dragPos;
+ // Verweis halten, sonst könnte die Speicherbereinigung die Beobachtung der Liste einsammeln.
+ Hook hook;
+ // Liste mit eigener Leiste; statt der Liste wird das zurückgegebene Feld eingefügt (gleiches Dock bzw. gleiche Lage).
+ public static Panel Wrap(Control target) {
+  var host=new Panel{Dock=target.Dock,BackColor=target.BackColor,Margin=target.Margin};
+  if(target.Dock==DockStyle.None){host.Bounds=target.Bounds;host.Anchor=target.Anchor;}
+  var clip=new Panel{Dock=DockStyle.Fill,BackColor=target.BackColor};
+  var bar=new SlimScroll(target,clip){Dock=DockStyle.Right,Width=BarWidth};
+  target.Dock=DockStyle.None;target.Anchor=AnchorStyles.Top|AnchorStyles.Left;target.Location=Point.Empty;
+  clip.Controls.Add(target);
+  // zuerst die Leiste andocken (rechts), dann füllt der Ausschnitt den Rest
+  host.Controls.Add(clip);host.Controls.Add(bar);
+  return host;
+ }
+ SlimScroll(Control target,Panel clip) {
+  this.target=target;this.clip=clip;
+  SetStyle(ControlStyles.AllPaintingInWmPaint|ControlStyles.OptimizedDoubleBuffer|ControlStyles.UserPaint|ControlStyles.ResizeRedraw,true);
+  SetStyle(ControlStyles.Selectable,false);
+  TabStop=false;BackColor=target.BackColor;
+  clip.Resize+=(s,e)=>Place();
+  // Leiste und Liste können ihre Fenster erst später bekommen bzw. erst später sichtbar werden: dann neu anpassen.
+  HandleCreated+=(s,e)=>Place();
+  target.VisibleChanged+=(s,e)=>Place();
+  target.HandleCreated+=(s,e)=>{hook=new Hook(this,target.Handle);Place();};
+  if(target.IsHandleCreated)hook=new Hook(this,target.Handle);
+ }
+ // Beobachtet die Liste: nach Bildlauf, Mausrad, Größenänderung und Neuzeichnen den Stand übernehmen.
+ class Hook:NativeWindow {
+  readonly SlimScroll bar;
+  public Hook(SlimScroll bar,IntPtr handle){this.bar=bar;AssignHandle(handle);}
+  protected override void WndProc(ref Message m) {
+   base.WndProc(ref m);
+   int msg=m.Msg;
+   // WM_PAINT, WM_SIZE, WM_VSCROLL, WM_MOUSEWHEEL, WM_WINDOWPOSCHANGED, WM_STYLECHANGED, WM_NCCALCSIZE
+   if(msg==0x0F||msg==0x05||msg==0x115||msg==0x20A||msg==0x47||msg==0x7D||msg==0x83)bar.Changed();
+  }
+ }
+ [StructLayout(LayoutKind.Sequential)]
+ struct SCROLLINFO {public uint cbSize,fMask;public int nMin,nMax;public uint nPage;public int nPos,nTrackPos;}
+ [DllImport("user32.dll")] static extern bool GetScrollInfo(IntPtr hwnd,int bar,ref SCROLLINFO info);
+ [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr hwnd,int index);
+ [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr hwnd,int msg,IntPtr wParam,IntPtr lParam);
+ // Zeigt Windows an der Liste gerade die senkrechte Leiste (WS_VSCROLL)?
+ bool WindowsBar{get{return target.IsHandleCreated&&(GetWindowLong(target.Handle,-16)&0x00200000)!=0;}}
+ bool Active{get{return page>0&&max-min+1>page;}}
+ void Changed() {
+  Sync();
+  // Leiste von Windows ein- oder ausgeblendet: Breite der Liste anpassen, aber nicht mitten in ihrer Nachricht.
+  if(WindowsBar!=shown&&!pending&&IsHandleCreated) {
+   pending=true;
+   BeginInvoke((Action)(()=>{pending=false;Place();}));
+  }
+ }
+ // Liste im Ausschnitt: so hoch wie er; mit Leiste von Windows um deren Breite breiter, damit sie außerhalb liegt
+ // und der sichtbare Bereich der Liste immer genau so breit ist wie der Ausschnitt.
+ void Place() {
+  if(placing||target.IsDisposed)return;
+  placing=true;
+  try {
+   if(target.Location!=Point.Empty)target.Location=Point.Empty;
+   // Die neue Höhe kann die Leiste von Windows ein- oder ausblenden (ListBox sofort beim Ändern der Größe);
+   // dann gleich noch einmal anpassen, bis Breite und Leiste zusammenpassen (ab 2.84, sonst blieb die Liste
+   // um die Leistenbreite zu breit und der rechte Rand, z. B. die Uhrzeit, war abgeschnitten).
+   bool resized=false;
+   for(int i=0;i<3;i++) {
+    shown=WindowsBar;
+    var size=new Size(clip.ClientSize.Width+(shown?SystemInformation.VerticalScrollBarWidth:0),clip.ClientSize.Height);
+    if(target.Size==size)break;
+    target.Size=size;resized=true;
+   }
+   // ListBox zeichnet nach einer Breitenänderung nicht alles neu; rechtsbündige Inhalte stünden sonst doppelt.
+   if(resized)target.Invalidate();
+  }
+  finally {placing=false;}
+  Sync();
+ }
+ // Stand der Liste übernehmen; nur bei Änderung neu zeichnen.
+ public void Sync() {
+  int a=0,b=0,p=0,q=0;
+  var listBox=target as ListBox;
+  // Textfeld und ListBox zählen Zeilen bzw. Einträge; nicht jede Windows-Version meldet dort eine Seitengröße
+  // (nPage), darum selbst bestimmen. Panel mit AutoScroll: Pixel aus GetScrollInfo (von WinForms gesetzt).
+  if(!target.IsHandleCreated) {}
+  else if(target is TextBoxBase) {
+   int lines=(int)SendMessage(target.Handle,0xBA,IntPtr.Zero,IntPtr.Zero); // EM_GETLINECOUNT
+   b=Math.Max(0,lines-1);
+   p=Math.Max(1,target.ClientSize.Height/Math.Max(1,target.Font.Height));
+   q=(int)SendMessage(target.Handle,0xCE,IntPtr.Zero,IntPtr.Zero); // EM_GETFIRSTVISIBLELINE
+  }
+  else if(listBox!=null) {
+   int count=listBox.Items.Count;
+   b=Math.Max(0,count-1);
+   q=count>0?listBox.TopIndex:0;
+   // ganz sichtbare Einträge ab dem obersten (bei unterschiedlich hohen Einträgen einzeln gemessen)
+   int height=listBox.ClientSize.Height,used=0;
+   for(int i=q;i<count;i++){int h=listBox.GetItemHeight(i);if(used+h>height)break;used+=h;p++;}
+   if(q+p>=count&&q>0){used=0;p=0;for(int i=count-1;i>=0;i--){int h=listBox.GetItemHeight(i);if(used+h>height)break;used+=h;p++;}}
+   p=Math.Max(1,p);
+  }
+  else if(WindowsBar) {
+   var si=new SCROLLINFO{cbSize=(uint)Marshal.SizeOf(typeof(SCROLLINFO)),fMask=0x17}; // SIF_ALL
+   if(GetScrollInfo(target.Handle,1,ref si)){a=si.nMin;b=si.nMax;p=(int)si.nPage;q=si.nPos;}
+  }
+  if(a==min&&b==max&&p==page&&q==pos)return;
+  min=a;max=b;page=p;pos=q;
+  Invalidate();
+ }
+ Rectangle Track{get{return new Rectangle(0,Ui.Px(2),Width,Math.Max(0,Height-Ui.Px(4)));}}
+ Rectangle Thumb {
+  get {
+   var t=Track;
+   int total=max-min+1;
+   int h=Math.Min(t.Height,Math.Max(Ui.Px(24),(int)((long)t.Height*page/Math.Max(1,total))));
+   int range=Math.Max(1,total-page);
+   int y=t.Y+(int)((long)(t.Height-h)*Math.Max(0,Math.Min(range,pos-min))/range);
+   int w=hover||drag?Ui.Px(6):Ui.Px(3);
+   return new Rectangle(Width-Ui.Px(4)-w,y,w,h);
+  }
+ }
+ protected override void OnPaint(PaintEventArgs e) {
+  var g=e.Graphics;
+  g.Clear(target.BackColor);
+  if(!Active)return;
+  g.SmoothingMode=SmoothingMode.AntiAlias;
+  var r=Thumb;
+  using(var path=Ui.Round(r,r.Width))
+  using(var brush=new SolidBrush(hover||drag?Ui.Muted:Color.FromArgb(160,Ui.Muted))) g.FillPath(brush,path);
+ }
+ void ScrollTo(int value) {
+  if(!Active||!target.IsHandleCreated)return;
+  value=Math.Max(min,Math.Min(value,max-page+1));
+  if(value==pos)return;
+  var scrollable=target as ScrollableControl;
+  var listBox=target as ListBox;
+  if(scrollable!=null){scrollable.AutoScrollPosition=new Point(-scrollable.AutoScrollPosition.X,value);scrollable.Invalidate();}
+  else if(listBox!=null)listBox.TopIndex=value;
+  else if(target is TextBoxBase)SendMessage(target.Handle,0xB6,IntPtr.Zero,(IntPtr)(value-pos)); // EM_LINESCROLL
+  else SendMessage(target.Handle,0x115,(IntPtr)(4|(value<<16)),IntPtr.Zero); // WM_VSCROLL, SB_THUMBPOSITION
+  Sync();
+ }
+ protected override void OnMouseEnter(EventArgs e){base.OnMouseEnter(e);hover=true;Invalidate();}
+ protected override void OnMouseLeave(EventArgs e){base.OnMouseLeave(e);hover=false;Invalidate();}
+ protected override void OnMouseDown(MouseEventArgs e) {
+  base.OnMouseDown(e);
+  if(e.Button!=MouseButtons.Left||!Active)return;
+  var t=Thumb;
+  if(e.Y>=t.Top&&e.Y<t.Bottom){drag=true;dragY=e.Y;dragPos=pos;Capture=true;Invalidate();}
+  else ScrollTo(pos+(e.Y<t.Top?-page:page));
+ }
+ protected override void OnMouseMove(MouseEventArgs e) {
+  base.OnMouseMove(e);
+  if(!drag)return;
+  int free=Track.Height-Thumb.Height;
+  if(free<=0)return;
+  ScrollTo(dragPos+(int)Math.Round((double)(e.Y-dragY)*(max-min+1-page)/free));
+ }
+ protected override void OnMouseUp(MouseEventArgs e) {
+  base.OnMouseUp(e);
+  if(!drag)return;
+  drag=false;Capture=false;
+  hover=ClientRectangle.Contains(e.Location);
+  Invalidate();
+ }
+ protected override void OnMouseCaptureChanged(EventArgs e){base.OnMouseCaptureChanged(e);if(drag&&!Capture){drag=false;Invalidate();}}
+ // Mausrad über der Leiste: an die Liste weitergeben (dort gilt dieselbe Schrittweite wie über den Zeilen).
+ protected override void WndProc(ref Message m) {
+  if(m.Msg==0x20A&&target.IsHandleCreated){SendMessage(target.Handle,m.Msg,m.WParam,m.LParam);m.Result=IntPtr.Zero;return;}
+  base.WndProc(ref m);
+ }
 }
 // Programmliste mit Gruppen (ab 2.52): Programme ohne Gruppe stehen oben, darunter je Gruppe eine Überschriftzeile
 // (Pfeil zum Ein-/Ausklappen, Kästchen für alle Programme der Gruppe, Name, Anzahl) und ihre Programme.

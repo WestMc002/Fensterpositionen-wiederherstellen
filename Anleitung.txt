@@ -1,6 +1,6 @@
 ﻿FENSTERPOSITIONEN
 ================
-Version 2.81 (Dateiversion mit Build-Datum, z.B. 2.81.2026.1207)
+Version 2.84 (Dateiversion mit Build-Datum, z.B. 2.84.2026.1209)
 English manual: Manual.txt
 Start: "Fensterpositionen wiederherstellen.exe" per Doppelklick.
 Liegt neben der EXE der Ordner Resources mit Startwerte.json, werden diese
@@ -480,8 +480,9 @@ Gespeicherte Positionen, Kanten, Anordnungen und ausgeblendete Programme
 bleiben unverändert. Fehlte Startwerte.json dabei, lassen sich Programme
 und Positionen nachträglich mit "Einstellungen importieren …" aus der
 Startwerte.json übernehmen (ersetzt die bisherigen Einstellungen).
-Danach gilt nur noch diese Liste; sie lässt sich bearbeiten, z.B. um einen
-Pfad zu ändern oder ein Programm mit Einstellungsdatei aufzunehmen.
+Danach gilt nur noch diese Liste; sie lässt sich bearbeiten, z.B. um ein
+Programm mit Einstellungsdatei aufzunehmen. Den Pfad der Programmdatei ändert
+ab 2.82 einfacher der Rechtsklick > "Pfad von … ändern …" (siehe unten).
 Ein Eintrag:
   Id              eindeutiger Name, z.B. "discord" (nicht mit _ beginnend)
   Name            Anzeige in der Liste
@@ -608,7 +609,16 @@ Anordnungen; ausgeblendete Programme behalten ihren Platz.
 
 In "Kanten je Programm" sortiert ein Klick auf die Spaltenüberschrift
 "Programm" die Tabelle nach Name (A–Z, Z–A) bzw. wieder in die Reihenfolge
-der Programmliste; das ändert nichts an den Einstellungen.
+der Programmliste; das ändert nichts an den Einstellungen. Ein Pfeil hinter
+"Programm" zeigt die Sortierung (nach oben A–Z, nach unten Z–A); ohne Pfeil
+gilt die Reihenfolge der Programmliste.
+
+Ab 2.83 öffnet sich die Tabelle immer wie die Programmliste: Programme ohne
+Gruppe oben, darunter die Gruppen mit Namen, Anzahl und Pfeil. Ein Klick auf
+eine Gruppe klappt sie auf oder zu; das gilt auch in der Programmliste (eine
+gemeinsame Einstellung). Gruppen anlegen, umbenennen oder Programme
+verschieben geht nur in der Programmliste. Bei A–Z bzw. Z–A zeigt die Tabelle
+alle Programme ohne Gruppen.
 
 Programme mit mehreren Fenstern (z.B. Steam)
 --------------------------------------------
@@ -639,6 +649,23 @@ Rechtsklick auf ein Programm > "… umbenennen …" ändert den Namen in der
 Liste, z.B. "Epic Games Launcher" in "Epic". Gespeicherte Positionen, Kanten,
 Nachbarbezüge und Gruppe bleiben erhalten (sie hängen an der Id, nicht am
 Namen). Zwei Programme dürfen nicht denselben Namen haben.
+
+Programmdatei ändern (ab 2.82)
+------------------------------
+Liegt ein Programm nach einer Neuinstallation in einem anderen Ordner (z.B.
+Epic Games Launcher), wählt Rechtsklick > "Pfad von … ändern …" die neue
+Programmdatei aus. Gespeicherte Positionen, Kanten, Gruppe und Name bleiben
+erhalten. Erkannt wird das Programm weiter an seinem Prozessnamen; den Pfad
+braucht Fensterpositionen nur zum Starten. Liegt die Programmdatei am alten
+Ort nicht mehr und läuft das Programm nicht, fehlt es in der Liste; dann
+einmal das Programm starten und danach den Pfad ändern.
+- Nur .exe-Dateien, keine Verknüpfungen.
+- Passt der Dateiname nicht zum Prozessnamen (z.B. Launcher.exe statt
+  EpicGamesLauncher), fragt Fensterpositionen nach (Vorauswahl "Nein"),
+  weil ein so gestartetes Programm nicht gefunden würde.
+- Liegt die Datei im Netzwerk, auf einem Laufwerk unbekannter Art oder
+  hinter einer Verknüpfung (z.B. Junction), fragt Fensterpositionen ebenfalls
+  nach; mit "Ja" wird der Start von dort erlaubt ("AllowNetwork").
 
 Programme ausblenden und entfernen
 ----------------------------------
@@ -901,6 +928,35 @@ auch bei mehreren Builds am selben Tag (v2.1..., v2.2..., v2.3...).
 Für eine neue Hauptversion MAJOR in Erstellen.bat ändern (z.B. 3);
 die Nebenversion beginnt dann wieder bei 0.
 
+2.84           - Einmalig ausrichten: Die Uhrzeit in "Zuletzt ausgerichtet"
+                 wird nicht mehr abgeschnitten (Listen mit schmaler
+                 Bildlaufleiste passen ihre Breite wieder genau an).
+
+2.83           - "Kanten je Programm" gruppiert wie die Programmliste
+                 (dieselben Gruppen und dieselbe Reihenfolge, nichts separat
+                 zu pflegen); Gruppen auf- und zuklappen gilt in beiden
+                 Listen. Die Tabelle öffnet sich immer gruppiert; A–Z und Z–A
+                 per Klick auf "Programm" zeigen sie ohne Gruppen.
+
+2.82           - Rechtsklick > "Pfad von … ändern …": neue Programmdatei
+                 wählen, ohne das Programm neu hinzuzufügen; Positionen,
+                 Kanten, Gruppe und Name bleiben.
+               - Schmale Bildlaufleiste wie in Windows 11 in allen Listen
+                 (Programmliste, Protokoll, Kanten je Programm, Programm
+                 hinzufügen, Einmalig ausrichten, Import, Details im
+                 Info-Fenster): nur der Schieber, ohne graue Bahn, breiter
+                 beim Darüberfahren; er erscheint nur, wenn es etwas zu
+                 scrollen gibt, und verdeckt die Pfeile der Gruppen nicht mehr
+                 (Globale Richtlinien vom 08.12.2026, "Listen in Karten").
+               - Listen in Karten: "Kanten je Programm" mit grauem
+                 Spaltenkopf und Sortierpfeil im Windows-11-Stil (beim
+                 Darüberfahren hinterlegt); je 4 px Luft unter dem Kopf und
+                 unter der letzten Zeile, auch bei Programmliste und
+                 Protokoll.
+               - Update: Die Skripte erkennen die alte Instanz an Prozess-ID
+                 und Startzeit jetzt über GetProcessTimes (Globale Richtlinien
+                 vom 08.12.2026); das gelingt auch bei Prozessen mit
+                 Administratorrechten.
 2.81           Update mit Administratorrechten: Der Updateauftrag an die neu
                gestartete Instanz nennt Version und Prüfsumme aus dem
                signierten Paket, dem zugestimmt wurde. Ohne Rückfrage wird nur
