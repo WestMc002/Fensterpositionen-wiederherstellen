@@ -14,12 +14,13 @@ namespace Fensterpositionen {
 // Werte der Seite, die erst mit "Speichern" übernommen werden.
 public class SettingsValues {
  public UiLanguage Language;
+ public int RowSize=44;
  public bool RememberPosition,UpdateCheck,UpdateAutoInstall;
 }
 // Einstellungen als eigene Seite statt des früheren Menüs am Zahnrad (Globale Richtlinien vom 03.12.2026,
 // Navigation links und Einstellungsseiten; Referenz: Wake on LAN ab 1.113, SettingsForm.cs).
-// Karten in der festen Reihenfolge: Allgemein, Hilfe und Protokolle (Fachkarte), Fenster, Updates, Sichern und
-// Wiederherstellen. Jede Zeile: Titel, darunter grau die Erklärung, rechts Schalter, Auswahl oder Knopf.
+// Karten in der festen Reihenfolge: Allgemein, Programmliste (Fachkarte, ab 2.85), Hilfe und Protokolle (Fachkarte),
+// Fenster, Updates, Sichern und Wiederherstellen. Jede Zeile: Titel, darunter grau die Erklärung, rechts Schalter, Auswahl oder Knopf.
 // Schalter und Auswahl gelten erst mit "Speichern"; Knöpfe sind Aktionen und wirken sofort.
 // Eine Spalte, ab 900 × Skalierung Inhaltsbreite zwei Spalten (jede Karte der Reihe nach in die kürzere Spalte),
 // höchstens 1200 × Skalierung breit; unten rechts "Abbrechen" und "Speichern".
@@ -34,6 +35,9 @@ public class SettingsPage:FixedSizeForm {
  readonly ModernButton manualButton,importButton;
  readonly ContextMenuStrip languageMenu=new ContextMenuStrip();
  UiLanguage languageChoice;
+ readonly ModernButton rowSize;
+ readonly ContextMenuStrip rowSizeMenu=new ContextMenuStrip();
+ int rowSizeChoice;
  readonly ToggleSwitch position,check,auto;
  readonly Label error;
  readonly ToolTip tips=new ModernToolTip();
@@ -57,6 +61,15 @@ public class SettingsPage:FixedSizeForm {
   language.Click+=(s,e)=>ShowLanguageMenu();
   languageMenu.Opened+=(s,e)=>MenuStyle.RoundCorners(languageMenu);
   AddRow(general,Texte.Get(TextId.SetLanguage),Texte.Get(TextId.SetLanguageHint,AppInfo.Product),language,null);
+
+  // ---------- Programmliste (Fachkarte, ab 2.85) ----------
+  // Zeilenhöhe nach „Listen in Karten“ (Regel vom 10.12.2026): Kompakt 40, Normal 44, Groß 48; gilt beim Speichern.
+  var listCard=NewCard(Texte.Get(TextId.SettingsList));
+  rowSizeChoice=ProgramList.ValidRowSize(current.RowSize);
+  rowSize=new ModernButton(RowSizeText(rowSizeChoice),ButtonKind.Secondary,null){DropDown=true,Margin=new Padding(0)};
+  rowSize.Click+=(s,e)=>ShowRowSizeMenu();
+  rowSizeMenu.Opened+=(s,e)=>MenuStyle.RoundCorners(rowSizeMenu);
+  AddRow(listCard,Texte.Get(TextId.SetRowSize),Texte.Get(TextId.SetRowSizeHint),rowSize,null);
 
   // ---------- Hilfe und Protokolle (Fachkarte) ----------
   var help=NewCard(Texte.Get(TextId.SettingsHelp));
@@ -97,7 +110,7 @@ public class SettingsPage:FixedSizeForm {
   ClientSize=new Size(S(560),S(480));
   Resize+=(s,e)=>Arrange();
   HandleCreated+=(s,e)=>{Arrange();PerformLayout();};
-  FormClosed+=(s,e)=>languageMenu.Dispose();
+  FormClosed+=(s,e)=>{languageMenu.Dispose();rowSizeMenu.Dispose();};
   Arrange();
   initialState=State();
  }
@@ -106,8 +119,21 @@ public class SettingsPage:FixedSizeForm {
  public bool HasChanges{get{return initialState!=null&&State()!=initialState;}}
  string State() {
   var text=new StringBuilder();
-  text.Append(Texte.LanguageValue(languageChoice)).Append('|').Append(position.Checked).Append('|').Append(check.Checked).Append('|').Append(auto.Checked);
+  text.Append(Texte.LanguageValue(languageChoice)).Append('|').Append(rowSizeChoice).Append('|').Append(position.Checked).Append('|').Append(check.Checked).Append('|').Append(auto.Checked);
   return text.ToString();
+ }
+ static string RowSizeText(int value) {
+  return Texte.Get(value==40?TextId.RowSizeCompact:value==48?TextId.RowSizeLarge:TextId.RowSizeNormal);
+ }
+ void ShowRowSizeMenu() {
+  MenuStyle.Prepare(rowSizeMenu);
+  rowSizeMenu.Items.Add(MenuStyle.TopSpacer());
+  foreach(int choice in new[]{40,44,48}) {
+   int value=choice;
+   rowSizeMenu.Items.Add(MenuStyle.Choice(RowSizeText(value),rowSizeChoice==value,(s,a)=>{rowSizeChoice=value;rowSize.Text=RowSizeText(value);Arrange();}));
+  }
+  rowSizeMenu.Items.Add(MenuStyle.BottomSpacer());
+  MenuStyle.ShowOnScreen(rowSizeMenu,rowSize,new Point(0,rowSize.Height+S(2)),ToolStripDropDownDirection.BelowRight);
  }
  static string LanguageText(UiLanguage value) {
   return value==UiLanguage.Auto?Texte.Get(TextId.LanguageAutomatic,Texte.LanguageName(Texte.ResolveLanguage(UiLanguage.Auto))):Texte.LanguageName(value);
@@ -165,6 +191,7 @@ public class SettingsPage:FixedSizeForm {
   SetMessage("",false);
   string problem=Saved(new SettingsValues{
    Language=languageChoice,
+   RowSize=rowSizeChoice,
    RememberPosition=position.Checked,
    UpdateCheck=check.Checked,
    UpdateAutoInstall=check.Checked&&auto.Checked

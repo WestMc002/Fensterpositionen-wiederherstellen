@@ -105,6 +105,8 @@ public class MainForm:Form {
   profiles=DemoMode?new Dictionary<string,object>():Store.Load();
   // Sprache der Oberfläche (ab 2.77): Automatisch nach Windows, Deutsch oder Englisch; Screenshots immer deutsch.
   Texte.Language=DemoMode?UiLanguage.DE:LanguageSetting();
+  // Zeilenhöhe der Programmliste (ab 2.85), Screenshots immer Normal.
+  ProgramList.RowSize=DemoMode?44:RowSizeSetting();
   if(!DemoMode)activeArrangement=Store.ActiveName(Store.LoadRaw());
   string skipped=null,hiddenNames=null;
   LoadPrograms(out skipped,out hiddenNames);
@@ -148,25 +150,30 @@ public class MainForm:Form {
 
   activity.Dock=DockStyle.Fill;activity.Margin=new Padding(0,0,0,Ui.Px(14));
 
-  // Ab 2.82 (Regel „Listen in Karten“): rechts nur 2 Rand (frei von der runden Ecke unten), die schmale Bildlaufleiste reicht bis zum Rand der Karte;
-  // je 4 Luft unter dem Kopf und unter der letzten Zeile (zusammen wie bisher 8 + 8, ProgramsHeight bleibt).
-  var programsCard=new Card{Dock=DockStyle.Fill,Margin=new Padding(0,0,0,Ui.Px(14)),Padding=new Padding(Ui.Px(8),Ui.Px(8),Ui.Px(2),CardHead.Gap)};
+  // Ab 2.82 (Regel „Listen in Karten“): je 4 Luft unter dem Kopf und unter der letzten Zeile (zusammen wie bisher 8 + 8,
+  // ProgramsHeight bleibt). Ab 2.85 links und rechts nur 1 Rand: getönte Gruppenzeilen und die schmale Bildlaufleiste
+  // reichen bis an den Rahmen; Kopf und Liste rücken ihren Inhalt dafür selbst ein (ProgramList.Inset).
+  var programsCard=new Card{Dock=DockStyle.Fill,Margin=new Padding(0,0,0,Ui.Px(14)),Padding=new Padding(1,Ui.Px(8),1,CardHead.Gap)};
   var programsHead=new Panel{Dock=DockStyle.Top,Height=Ui.Px(44),BackColor=Ui.Surface};
   var programsTitle=new Label{Text=Texte.Get(TextId.Programs),AutoSize=true,Font=Ui.UiSemibold,ForeColor=Ui.TextColor,BackColor=Ui.Surface};
   selectionInfo.AutoSize=true;selectionInfo.Font=Ui.SmallFont;selectionInfo.ForeColor=Ui.Muted;selectionInfo.Tag="muted";selectionInfo.BackColor=Ui.Surface;
   programsHead.Controls.Add(programsTitle);programsHead.Controls.Add(selectionInfo);programsHead.Controls.Add(all);programsHead.Controls.Add(addProgram);
   EventHandler layoutHead=(s,e)=>{
-   programsTitle.Location=new Point(Ui.Px(16),(programsHead.Height-programsTitle.Height)/2);
+   programsTitle.Location=new Point(Ui.Px(23),(programsHead.Height-programsTitle.Height)/2);
    selectionInfo.Location=new Point(programsTitle.Right+Ui.Px(10),(programsHead.Height-selectionInfo.Height)/2+1);
-   all.Location=new Point(programsHead.Width-all.Width-Ui.Px(10),(programsHead.Height-all.Height)/2);
+   all.Location=new Point(programsHead.Width-all.Width-Ui.Px(11),(programsHead.Height-all.Height)/2);
    addProgram.Location=new Point(all.Left-Ui.Px(4)-addProgram.Width,(programsHead.Height-addProgram.Height)/2);
    if(alignRules!=null)alignRules.Location=new Point(addProgram.Left-Ui.Px(4)-alignRules.Width,(programsHead.Height-alignRules.Height)/2);
   };
   programsHead.Resize+=layoutHead;all.SizeChanged+=layoutHead;addProgram.SizeChanged+=layoutHead;
   list.Dock=DockStyle.Fill;
   // Schmale Bildlaufleiste wie in Windows 11 statt der Windows-Leiste mit grauer Bahn (ab 2.82, Regel „Listen in Karten“).
-  var programsHost=SlimScroll.Wrap(list);
+  SlimScroll programsBar;
+  var programsHost=SlimScroll.Wrap(list,out programsBar);
+  programsBar.PaintBack=list.PaintBands;
   var programsGap=new Panel{Dock=DockStyle.Top,Height=CardHead.Gap,BackColor=Ui.Surface};
+  // Luft unter dem Kopf bzw. unter der letzten Zeile in Gruppenfarbe, wenn dort eine Gruppenzeile angrenzt (ab 2.85).
+  list.TintChanged+=(s,e)=>{programsGap.BackColor=list.TopTint;programsCard.FootColor=list.BottomTint;};
   programsCard.Controls.Add(programsHost);programsCard.Controls.Add(programsGap);programsCard.Controls.Add(programsHead);programsHost.BringToFront();
 
   var actions=new FlowLayoutPanel{Dock=DockStyle.Fill,Margin=new Padding(0,0,0,Ui.Px(14)),Padding=new Padding(0),BackColor=Ui.Bg,WrapContents=false};
@@ -448,6 +455,13 @@ public class MainForm:Form {
   var saved=data!=null&&data.ContainsKey("_sprache")?data["_sprache"] as Dictionary<string,object>:null;
   try {return saved!=null&&saved.ContainsKey("wert")?Texte.ParseLanguage(Convert.ToString(saved["wert"])):UiLanguage.Auto;} catch {return UiLanguage.Auto;}
  }
+ // Zeilenhöhe der Programmliste (ab 2.85, Regel „Listen in Karten“ vom 10.12.2026): Positionen.json "_zeilenhoehe"
+ // (wert = 40/44/48), lokal wie "_sprache" (LocalKeys, nicht im Export).
+ const string RowSizeKey="_zeilenhoehe";
+ int RowSizeSetting() {
+  var saved=profiles!=null&&profiles.ContainsKey(RowSizeKey)?profiles[RowSizeKey] as Dictionary<string,object>:null;
+  try {return saved!=null&&saved.ContainsKey("wert")?ProgramList.ValidRowSize(Convert.ToInt32(saved["wert"])):44;} catch {return 44;}
+ }
  // Für Program.Main: Sprache vor dem Anlegen des Hauptfensters lesen.
  public static UiLanguage StartLanguage(){return LanguageFrom(Store.Load());}
  // Neue Sprache gespeichert: weicht die Sprache der Oberfläche dadurch ab, Neustart anbieten (sonst gilt sie beim
@@ -530,7 +544,7 @@ public class MainForm:Form {
  // Anleitung, Protokolle, Standardgröße, Export, Import und Sicherungen sind Aktionen und wirken sofort.
  void ShowSettings() {
   if(DemoMode)return;
-  var page=new SettingsPage(Icon,new SettingsValues{Language=LanguageSetting(),RememberPosition=WindowRememberPosition(),UpdateCheck=UpdateAuto(),UpdateAutoInstall=UpdateAutoInstall()});
+  var page=new SettingsPage(Icon,new SettingsValues{Language=LanguageSetting(),RowSize=ProgramList.RowSize,RememberPosition=WindowRememberPosition(),UpdateCheck=UpdateAuto(),UpdateAutoInstall=UpdateAutoInstall()});
   page.OpenManual=()=>{try{Process.Start(Texte.ManualPath);}catch(Exception ex){MessageBox.Show(this,ex.Message,AppInfo.Product,MessageBoxButtons.OK,MessageBoxIcon.Warning);}};
   page.OpenLogs=()=>OpenFolder(TraceLog.Folder);
   page.OpenBackups=()=>OpenFolder(Path.Combine(Store.Root,"Sicherungen"));
@@ -551,6 +565,7 @@ public class MainForm:Form {
   try {
    var copy=Store.Json().Deserialize<Dictionary<string,object>>(Store.Json().Serialize(profiles));
    copy["_sprache"]=new Dictionary<string,object>{{"wert",Texte.LanguageValue(v.Language)}};
+   copy[RowSizeKey]=new Dictionary<string,object>{{"wert",ProgramList.ValidRowSize(v.RowSize)}};
    var settings=copy.ContainsKey("_update")?copy["_update"] as Dictionary<string,object>:null;
    if(settings==null){settings=new Dictionary<string,object>();copy["_update"]=settings;}
    settings["auto"]=v.UpdateCheck;
@@ -560,6 +575,13 @@ public class MainForm:Form {
   } catch(Exception ex) {return Texte.Get(TextId.SettingsNotSaved)+" "+ex.Message;}
   try {SetWindowRememberPosition(v.RememberPosition);}
   catch(Exception ex) {return Texte.Get(TextId.SettingsNotSaved)+" "+ex.Message;}
+  // Zeilenhöhe gilt gleich: Liste neu aufbauen, Programmbereich (und Fenster) passt sich an.
+  if(ProgramList.ValidRowSize(v.RowSize)!=ProgramList.RowSize) {
+   ProgramList.RowSize=ProgramList.ValidRowSize(v.RowSize);
+   list.Rebuild();
+   // Die Einstellungsseite ist offen: die Fensterhöhe passt EndView beim Zurückkehren an.
+   if(view==null)UpdateProgramsHeight();
+  }
   if(v.Language!=oldLanguage)Log(TextId.LogLanguage,v.Language==UiLanguage.Auto?Texte.Both(TextId.Automatic):Msg.Plain(Texte.LanguageName(v.Language)));
   // "Automatisch aktualisieren" eingeschaltet und eine neue Version ist schon bekannt: gleich versuchen.
   if(v.UpdateAutoInstall&&!oldAutoInstall&&available!=null)BeginInvoke((Action)TryAutoUpdate);

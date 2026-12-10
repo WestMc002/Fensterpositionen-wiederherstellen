@@ -1,6 +1,6 @@
 ﻿FENSTERPOSITIONEN
 ================
-Version 2.84 (Dateiversion mit Build-Datum, z.B. 2.84.2026.1209)
+Version 2.85 (Dateiversion mit Build-Datum, z.B. 2.85.2026.1210)
 English manual: Manual.txt
 Start: "Fensterpositionen wiederherstellen.exe" per Doppelklick.
 Liegt neben der EXE der Ordner Resources mit Startwerte.json, werden diese
@@ -57,6 +57,8 @@ Navigation > Einstellungen öffnet eine eigene Seite mit Karten (eine Spalte,
 ab 900 Pixel Breite zwei, höchstens 1200 Pixel breit). Jede Zeile hat einen
 Titel, darunter grau eine Beschreibung und rechts das Bedienelement.
 - Allgemein: Sprache (Automatisch, Deutsch, English).
+- Programmliste: Zeilenhöhe (Kompakt, Normal, Groß; ab 2.85, Standard Normal).
+  Gilt nach dem Speichern und nur auf diesem PC.
 - Hilfe und Protokolle: Anleitung öffnen, Ordner der Protokolldateien öffnen.
 - Fenster: "Fensterposition merken" und "Standardgröße" (siehe unten).
 - Updates: "Automatisch prüfen" und "Automatisch aktualisieren"
@@ -927,6 +929,17 @@ Da jeder Build eine neue Nebenversion bekommt, ist jeder Ordnername eindeutig,
 auch bei mehreren Builds am selben Tag (v2.1..., v2.2..., v2.3...).
 Für eine neue Hauptversion MAJOR in Erstellen.bat ändern (z.B. 3);
 die Nebenversion beginnt dann wieder bei 0.
+
+2.85           - Programmliste: Zeilenhöhe einstellbar (Einstellungen >
+                 Programmliste: Kompakt, Normal, Groß), Standard Normal statt
+                 bisher kompakter Zeilen.
+               - Gruppen in der Programmliste und in "Kanten je Programm"
+                 getönt über die volle Breite, feine Trennlinien zwischen den
+                 Zeilen; "Kanten je Programm" mit Spaltentiteln genau über
+                 den Haken (auch bei "Mitte").
+               - Menüs mit weniger Luft unter dem letzten Eintrag.
+               (Globale Richtlinien vom 10.12.2026, "Listen in Karten" und
+               Menüs.)
 
 2.84           - Einmalig ausrichten: Die Uhrzeit in "Zuletzt ausgerichtet"
                  wird nicht mehr abgeschnitten (Listen mit schmaler

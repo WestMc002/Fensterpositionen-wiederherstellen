@@ -269,7 +269,8 @@ public static class Store {
  public const int ImportMaxPrograms=500,ImportMaxArrangements=100;
  // PC-bezogen, werden nie aus der Datei übernommen: Update-Schalter und letzte Prüfung ("_update"),
  // Navigation angeheftet ("_nav", Stecknadel), Sprache der Oberfläche ("_sprache", ab 2.77).
- public static readonly string[] LocalKeys={"_update","_nav","_sprache"};
+ // Zeilenhöhe der Programmliste ("_zeilenhoehe", ab 2.85).
+ public static readonly string[] LocalKeys={"_update","_nav","_sprache","_zeilenhoehe"};
  // Liest eine exportierte Datei (auch eine Positionen.json oder Startwerte.json) und prüft sie.
  public static Dictionary<string,object> ReadSettings(string path) {
   // begrenzt lesen (ab 2.75, Globale Richtlinien „Begrenztes Lesen“): ein Öffnen, Grenze beim Lesen; geprüft und

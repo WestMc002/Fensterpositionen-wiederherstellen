@@ -1,6 +1,6 @@
 ﻿FENSTERPOSITIONEN (RESTORE WINDOW POSITIONS)
 ============================================
-Version 2.84 (file version with build date, e.g. 2.84.2026.1209)
+Version 2.85 (file version with build date, e.g. 2.85.2026.1210)
 Deutsche Anleitung: Anleitung.txt
 Start: double-click "Fensterpositionen wiederherstellen.exe".
 If the folder Resources with Startwerte.json is next to the EXE, these values
@@ -55,6 +55,8 @@ Navigation > Settings opens a page of its own with cards (one column, two
 from a width of 900 pixels, at most 1200 pixels wide). Each row has a title,
 a grey description below it and the control on the right.
 - General: language (Automatic, Deutsch, English).
+- Program list: row height (Compact, Normal, Large; from 2.85, default
+  Normal). Applies after saving and only on this PC.
 - Help and logs: open the manual, open the folder of the log files.
 - Window: "Remember window position" and "Default size" (see below).
 - Updates: "Check automatically" and "Update automatically" (see "Updates").
@@ -915,6 +917,16 @@ version then starts again at 0.
 
 Version history
 ---------------
+2.85           - Program list: adjustable row height (Settings > Program
+                 list: Compact, Normal, Large), default Normal instead of the
+                 previous compact rows.
+               - Groups in the program list and in "Edges per program" are
+                 tinted across the full width, fine separator lines between
+                 the rows; "Edges per program" has its column titles exactly
+                 above the check boxes (also for "Center").
+               - Menus with less space below the last entry.
+               (Global guidelines of 10.12.2026, "Lists in cards" and menus.)
+
 2.84           - Align once: the time in "Recently aligned" is no longer cut
                  off (lists with the slim scroll bar fit their width exactly
                  again).

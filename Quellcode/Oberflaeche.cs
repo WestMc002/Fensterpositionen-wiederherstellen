@@ -348,6 +348,10 @@ public class GlyphView:Control {
 }
 public class Card:Panel {
  public int Radius;
+ // Farbe der Luft unter der letzten Zeile (Innenrand unten), ab 2.85: getönt, wenn dort eine getönte Gruppenzeile
+ // angrenzt (Regel „Listen in Karten“ vom 10.12.2026); die runden Ecken unten zeichnet die Karte mit.
+ Color footColor=Color.Empty;
+ public Color FootColor{get{return footColor;}set{if(footColor==value)return;footColor=value;Invalidate();}}
  public Card() {
   SetStyle(ControlStyles.UserPaint|ControlStyles.AllPaintingInWmPaint|ControlStyles.OptimizedDoubleBuffer|ControlStyles.ResizeRedraw,true);
   BackColor=Ui.Bg;Radius=Ui.Px(8);
@@ -360,6 +364,12 @@ public class Card:Panel {
   using(var brush=new SolidBrush(Ui.Surface))
   using(var pen=new Pen(Ui.Border)) {
    g.FillPath(brush,path);
+   if(!footColor.IsEmpty&&footColor!=Ui.Surface&&Padding.Bottom>1) {
+    var old=g.Clip;
+    g.SetClip(new Rectangle(0,Height-Padding.Bottom,Width,Padding.Bottom));
+    using(var fill=new SolidBrush(footColor)) g.FillPath(fill,path);
+    g.Clip=old;
+   }
    // Grauer Spaltenkopf (CardHead): Band über die volle Breite, auch neben dem Kopf (rechter Innenrand der Karte).
    foreach(Control c in Controls) {
     var head=c as CardHead;
@@ -560,8 +570,11 @@ public class SlimScroll:Control {
  int dragY,dragPos;
  // Verweis halten, sonst könnte die Speicherbereinigung die Beobachtung der Liste einsammeln.
  Hook hook;
+ // Hintergrund der Leistenspalte (ab 2.85): getönte Gruppenzeilen der Liste auch neben der Liste zeichnen.
+ public Action<Graphics,Rectangle> PaintBack;
  // Liste mit eigener Leiste; statt der Liste wird das zurückgegebene Feld eingefügt (gleiches Dock bzw. gleiche Lage).
- public static Panel Wrap(Control target) {
+ public static Panel Wrap(Control target){SlimScroll bar;return Wrap(target,out bar);}
+ public static Panel Wrap(Control target,out SlimScroll scroll) {
   var host=new Panel{Dock=target.Dock,BackColor=target.BackColor,Margin=target.Margin};
   if(target.Dock==DockStyle.None){host.Bounds=target.Bounds;host.Anchor=target.Anchor;}
   var clip=new Panel{Dock=DockStyle.Fill,BackColor=target.BackColor};
@@ -570,6 +583,7 @@ public class SlimScroll:Control {
   clip.Controls.Add(target);
   // zuerst die Leiste andocken (rechts), dann füllt der Ausschnitt den Rest
   host.Controls.Add(clip);host.Controls.Add(bar);
+  scroll=bar;
   return host;
  }
  SlimScroll(Control target,Panel clip) {
@@ -593,6 +607,8 @@ public class SlimScroll:Control {
    int msg=m.Msg;
    // WM_PAINT, WM_SIZE, WM_VSCROLL, WM_MOUSEWHEEL, WM_WINDOWPOSCHANGED, WM_STYLECHANGED, WM_NCCALCSIZE
    if(msg==0x0F||msg==0x05||msg==0x115||msg==0x20A||msg==0x47||msg==0x7D||msg==0x83)bar.Changed();
+   // Liste neu gezeichnet: Hintergrund der Leiste (getönte Gruppen) mitziehen.
+   if(msg==0x0F&&bar.PaintBack!=null)bar.Invalidate();
   }
  }
  [StructLayout(LayoutKind.Sequential)]
@@ -680,6 +696,7 @@ public class SlimScroll:Control {
  protected override void OnPaint(PaintEventArgs e) {
   var g=e.Graphics;
   g.Clear(target.BackColor);
+  if(PaintBack!=null)PaintBack(g,ClientRectangle);
   if(!Active)return;
   g.SmoothingMode=SmoothingMode.AntiAlias;
   var r=Thumb;
@@ -757,8 +774,20 @@ public class ProgramList:Panel {
   SetStyle(ControlStyles.StandardDoubleClick,false);
   BackColor=Ui.Surface;AutoScroll=true;TabStop=true;
  }
- // Ab 2.52 flacher (vorher 42), damit mehr Programme ohne Bildlauf Platz haben.
- public int RowHeight{get{return Ui.Px(32);}}
+ // Zeilenhöhe ab 2.85 nach „Listen in Karten“ (Regel vom 10.12.2026): Standard 44, einstellbar Kompakt 40 / Normal 44 /
+ // Groß 48 (Einstellungen › Programmliste, lokal in Positionen.json "_zeilenhoehe"); gilt für Programme und Gruppen.
+ // Bis 2.84 fest 32.
+ public static int RowSize=44;
+ public static int ValidRowSize(int value){return value==40||value==48?value:44;}
+ public int RowHeight{get{return Ui.Px(RowSize);}}
+ // Ab 2.85 reicht die Liste links bis an den Rahmen der Karte (getönte Gruppenzeilen über die volle Breite);
+ // der Inhalt bleibt um diesen Betrag eingerückt an seiner bisherigen Stelle.
+ static int Inset{get{return Ui.Px(7);}}
+ // Farbe der Luft unter dem Kopf bzw. unter der letzten Zeile: getönt, wenn dort eine Gruppenzeile angrenzt.
+ public Color TopTint{get;private set;}
+ public Color BottomTint{get;private set;}
+ public event EventHandler TintChanged;
+ public static Color GroupTint{get{return Ui.SurfaceHover;}}
  public int LineCount{get{return lines.Count;}}
  static string GroupOf(ProgramRow row){return row.Entry!=null&&!String.IsNullOrEmpty(row.Entry.Group)?row.Entry.Group:"";}
  // Gruppennamen in Anzeigereihenfolge (Reihenfolge des ersten Programms je Gruppe).
@@ -840,7 +869,7 @@ public class ProgramList:Panel {
  // Kästchen einer Gruppenzeile: bündig mit den Programmen ohne Gruppe; die Programme der Gruppe sind eingerückt.
  Rectangle GroupBox(int index) {
   int cb=Ui.Px(18),top=AutoScrollPosition.Y+index*RowHeight;
-  return new Rectangle(Ui.Px(16),top+(RowHeight-cb)/2,cb,cb);
+  return new Rectangle(Inset+Ui.Px(16),top+(RowHeight-cb)/2,cb,cb);
  }
  protected override void OnHandleCreated(EventArgs e){base.OnHandleCreated(e);Native.DarkScroll(this);}
  // Einfügestelle für die Mausposition: zwischen zwei Zeilen, gemessen an der Zeilenmitte.
@@ -1036,20 +1065,25 @@ public class ProgramList:Panel {
    var row=new Rectangle(0,offset+i*h,w,h);
    if(row.Bottom<0||row.Top>ClientSize.Height)continue;
    var line=lines[i];
+   // Gruppenzeilen getönt über die volle Breite (ab 2.85, Regel „Listen in Karten“ vom 10.12.2026).
+   if(line.Row==null)using(var brush=new SolidBrush(GroupTint)) g.FillRectangle(brush,row);
    bool draggedLine=dragging&&dragIndex>=0&&dragIndex<lines.Count&&(i==dragIndex||lines[dragIndex].Row==null&&line.Row!=null&&Same(GroupOf(line.Row),lines[dragIndex].Group));
    if((i==hover&&Enabled&&!dragging)||draggedLine) {
     using(var path=Ui.Round(Rectangle.Inflate(row,-Ui.Px(2),-Ui.Px(2)),Ui.Px(4)))
-    using(var brush=new SolidBrush(Ui.SurfaceHover)) g.FillPath(brush,path);
+    using(var brush=new SolidBrush(line.Row==null?Ui.Blend(GroupTint,Ui.Border,0.35f):Ui.SurfaceHover)) g.FillPath(brush,path);
    }
    if(Focused&&i==focusIndex&&ShowFocusCues) {
     using(var path=Ui.Round(Rectangle.Inflate(row,-Ui.Px(2),-Ui.Px(2)),Ui.Px(4)))
     using(var pen=new Pen(Ui.Blend(Ui.Accent,Ui.Surface,0.3f))) g.DrawPath(pen,path);
    }
-   // Trennlinie unter Programmen; über einer Gruppenzeile eine kräftigere Linie über die volle Breite.
-   if(i<lines.Count-1&&lines[i+1].Row!=null)
-    using(var pen=new Pen(Ui.Blend(Ui.Border,Ui.Surface,0.35f))) g.DrawLine(pen,Ui.Px(14),row.Bottom-1,row.Right-Ui.Px(14),row.Bottom-1);
+   // Feine Trennlinie oben an jeder Zeile (ab 2.85, Regel vom 10.12.2026): bei Programmen 12 eingerückt, bei Gruppen über
+   // die volle Breite; nicht an der ersten Zeile und nicht direkt unter dem Kopf (beim Scrollen oben angekommen).
+   if(i>0&&row.Top>0)
+    using(var pen=new Pen(Ui.Border)) {
+     int inset=line.Row==null?0:Ui.Px(12);
+     g.DrawLine(pen,inset,row.Top,row.Right-inset,row.Top);
+    }
    if(line.Row==null) {
-    if(i>0)using(var pen=new Pen(Ui.Border)) g.DrawLine(pen,Ui.Px(14),row.Top,row.Right-Ui.Px(14),row.Top);
     var members=RowsOf(line.Group);
     bool closed=Collapsed.Contains(line.Group);
     if(Ui.IconFont!=null)
@@ -1071,7 +1105,7 @@ public class ProgramList:Panel {
    // Programme einer Gruppe etwas eingerückt.
    int indent=GroupOf(item).Length>0?Ui.Px(24):0;
    int cb=Ui.Px(18);
-   var box=new Rectangle(row.X+Ui.Px(16)+indent,row.Y+(h-cb)/2,cb,cb);
+   var box=new Rectangle(row.X+Inset+Ui.Px(16)+indent,row.Y+(h-cb)/2,cb,cb);
    DrawCheck(g,box,item.Checked,Enabled);
    var nameRect2=new Rectangle(box.Right+Ui.Px(14),row.Y,Ui.Px(170)-indent,h);
    TextRenderer.DrawText(g,item.Name,Ui.UiSemibold,nameRect2,Enabled?Ui.TextColor:Ui.Muted,flags|TextFormatFlags.Left);
@@ -1091,6 +1125,7 @@ public class ProgramList:Panel {
    var textRect=new Rectangle(dotRect.Right+Ui.Px(8),pill.Y,pill.Right-dotRect.Right-Ui.Px(16),pillH);
    TextRenderer.DrawText(g,item.Status,Ui.SmallFont,textRect,neutral?Ui.Muted:Ui.Blend(color,Ui.Tint,Ui.Dark?0.25f:0.1f),flags|TextFormatFlags.Left|TextFormatFlags.NoPadding);
   }
+  UpdateTints();
   // Ziehen: Einfügestelle als Linie in Akzentfarbe mit Punkt links (eingerückt, wenn sie in einer Gruppe landet).
   if(dragging&&dropIndex>=0&&dragIndex>=0&&dragIndex<lines.Count) {
    bool groupDrag=lines[dragIndex].Row==null;
@@ -1098,10 +1133,34 @@ public class ProgramList:Panel {
    int y=Math.Max(Ui.Px(2),Math.Min(ClientSize.Height-Ui.Px(2),offset+at*h));
    bool inGroup=false;
    if(!groupDrag)for(int i=dropIndex-1;i>=0;i--){if(i==dragIndex)continue;inGroup=lines[i].Row==null||GroupOf(lines[i].Row).Length>0;break;}
-   int r=Ui.Px(4),x=Ui.Px(10)+(inGroup?Ui.Px(24):0);
+   int r=Ui.Px(4),x=Inset+Ui.Px(10)+(inGroup?Ui.Px(24):0);
    using(var pen=new Pen(Ui.Accent,Math.Max(2f,2f*Ui.S))) g.DrawLine(pen,x+r,y,w-Ui.Px(10),y);
    using(var brush=new SolidBrush(Ui.Accent)) g.FillEllipse(brush,x-r,y-r,2*r,2*r);
   }
+ }
+ // Luft unter dem Kopf bzw. unter der letzten Zeile in Gruppenfarbe, wenn dort eine Gruppenzeile angrenzt: oben die Zeile
+ // am oberen Rand der Ansicht, unten die letzte Zeile, wenn sie am unteren Rand der Ansicht endet.
+ void UpdateTints() {
+  int h=RowHeight,pos=-AutoScrollPosition.Y;
+  Color top=BackColor,bottom=BackColor;
+  if(lines.Count>0) {
+   int first=Math.Max(0,Math.Min(lines.Count-1,pos/h));
+   if(pos%h==0&&lines[first].Row==null)top=GroupTint;
+   if(lines[lines.Count-1].Row==null&&lines.Count*h-pos<=ClientSize.Height+1&&lines.Count*h-pos>=ClientSize.Height-1)bottom=GroupTint;
+  }
+  if(top==TopTint&&bottom==BottomTint)return;
+  TopTint=top;BottomTint=bottom;
+  if(TintChanged!=null)TintChanged(this,EventArgs.Empty);
+ }
+ // Getönte Gruppenzeilen auch in der Spalte der schmalen Bildlaufleiste (gleiche Höhe wie die Liste).
+ public void PaintBands(Graphics g,Rectangle area) {
+  int h=RowHeight,offset=AutoScrollPosition.Y;
+  using(var brush=new SolidBrush(GroupTint))
+   for(int i=0;i<lines.Count;i++)
+    if(lines[i].Row==null) {
+     var band=new Rectangle(area.X,offset+i*h,area.Width,h);
+     if(band.Bottom>=0&&band.Top<=area.Bottom)g.FillRectangle(brush,band);
+    }
  }
  internal static void DrawCheck(Graphics g,Rectangle box,bool on,bool enabled){DrawCheck(g,box,on,enabled,false);}
  // mixed: einige Programme der Gruppe angehakt (Strich statt Haken).
@@ -1189,7 +1248,7 @@ public class FooterPanel:Control {
 // (globale Richtlinien, Vorlage WindowGrid ModernMenu.cs): Segoe UI 9,5 pt, Zeilenhöhe = Höhe von "Ag" + 8 × Skalierung,
 // Innenabstand je Eintrag 5 × Skalierung, Symbolspalte 36 × Skalierung, Menü-Padding oben 4 × Skalierung,
 // Text nach der Buchstabenmitte zentriert, Symbole nach sichtbaren Pixeln zentriert, oben Leerzeile 4 × Skalierung,
-// unten MenuSpacer 6 × Skalierung (wie Monitor Dimmer ab v2.37), Abstand Symbolspalte -> Text 8 statt 14 × Skalierung,
+// unten MenuSpacer 4 × Skalierung (ab 2.85, Menüs ohne Kopf; bis 2.84 6 wie Monitor Dimmer ab v2.37), Abstand Symbolspalte -> Text 8 statt 14 × Skalierung,
 // kein alter WinForms-Schatten unter Windows 11.
 public static class MenuStyle {
  static Font font;
@@ -1270,7 +1329,9 @@ public static class MenuStyle {
  }
  // Unsichtbare Leerzeilen: oben 4 × Skalierung, unter dem letzten Eintrag 6 × Skalierung.
  public static ToolStripItem TopSpacer(){return new MenuSpacer(K(4));}
- public static ToolStripItem BottomSpacer(){return new MenuSpacer(K(6));}
+ // Ab 2.85 4 statt 6 × Skalierung (Globale Richtlinien vom 10.12.2026: Menüs ohne Kopf; Fensterpositionen hat kein
+ // Tray-Menü mit Kopf).
+ public static ToolStripItem BottomSpacer(){return new MenuSpacer(K(4));}
  static Bitmap blank;
  static Image Blank(int width,int height) {
   if(blank==null||blank.Width!=width||blank.Height!=height)blank=new Bitmap(width,height);

@@ -867,16 +867,17 @@ public class AlignRulesForm:FixedSizeForm {
   protected override void OnMouseClick(MouseEventArgs e){base.OnMouseClick(e);if(e.Button==MouseButtons.Left)owner.ToggleGroup(Group);}
   protected override void OnPaint(PaintEventArgs e) {
    var g=e.Graphics;
-   g.Clear(Ui.Surface);
+   // Getönt wie in der Programmliste (ab 2.85, Regel „Listen in Karten“ vom 10.12.2026).
+   g.Clear(ProgramList.GroupTint);
    g.SmoothingMode=SmoothingMode.AntiAlias;
    int h=Height;
    if(hover)
-    using(var path=Ui.Round(new Rectangle(Ui.Px(6),Ui.Px(3),Width-Ui.Px(12),h-Ui.Px(6)),Ui.Px(4)))
-    using(var brush=new SolidBrush(Ui.SurfaceHover)) g.FillPath(brush,path);
+    using(var path=Ui.Round(new Rectangle(Ui.Px(2),Ui.Px(2),Width-Ui.Px(4),h-Ui.Px(4)),Ui.Px(4)))
+    using(var brush=new SolidBrush(Ui.Blend(ProgramList.GroupTint,Ui.Border,0.35f))) g.FillPath(brush,path);
    g.SmoothingMode=SmoothingMode.None;
-   // kräftigere Linie über der Gruppe (wie in der Programmliste), nicht ganz oben in der Tabelle
+   // Trennlinie über der Gruppe über die volle Breite, nicht an der ersten Zeile der Tabelle
    if(Top-owner.rows.AutoScrollPosition.Y>0)
-    using(var pen=new Pen(Ui.Border)) g.DrawLine(pen,Ui.Px(14),0,Width-Ui.Px(14),0);
+    using(var pen=new Pen(Ui.Border)) g.DrawLine(pen,0,0,Width,0);
    bool closed=owner.collapsed.Contains(Group);
    var flags=TextFormatFlags.SingleLine|TextFormatFlags.NoPrefix|TextFormatFlags.NoPadding|TextFormatFlags.VerticalCenter|TextFormatFlags.Left;
    int x=Ui.Px(16);
@@ -891,6 +892,24 @@ public class AlignRulesForm:FixedSizeForm {
   }
  }
  readonly Label programHead;
+ // Haken in der Zelle mittig: Zelle 36 breit, Haken 18 – der Haken beginnt 9 hinter dem Spaltenanfang.
+ static int CheckCellWidth{get{return Ui.Px(36);}}
+ static int CheckInset{get{return (Ui.Px(36)-Ui.Px(18))/2;}}
+ // Luft unter dem Kopf bzw. unter der letzten Zeile in Gruppenfarbe, wenn dort eine Gruppenzeile angrenzt (ab 2.85).
+ Panel headGap;
+ void UpdateTints() {
+  if(headGap==null)return;
+  Color top=Ui.Surface,bottom=Ui.Surface;
+  int lastBottom=-1;bool lastGroup=false;
+  foreach(Control c in rows.Controls) {
+   if(!c.Visible)continue;
+   if(c is GroupLine&&c.Top==0)top=ProgramList.GroupTint;
+   if(c.Bottom>lastBottom){lastBottom=c.Bottom;lastGroup=c is GroupLine;}
+  }
+  if(lastGroup&&Math.Abs(lastBottom-rows.ClientSize.Height)<=1)bottom=ProgramList.GroupTint;
+  if(headGap.BackColor!=top)headGap.BackColor=top;
+  card.FootColor=bottom;
+ }
  void ApplySort() {
   var order=Enumerable.Range(0,programs.Count).ToList();
   if(sortMode==1)order=order.OrderBy(k=>programs[k].Name,StringComparer.CurrentCultureIgnoreCase).ToList();
@@ -940,7 +959,9 @@ public class AlignRulesForm:FixedSizeForm {
    if(group.Length>0&&!groupNames.Contains(group,StringComparer.CurrentCultureIgnoreCase))groupNames.Add(group);
   }
   rowTop=new int[programs.Count];rowShown=new bool[programs.Count];
-  groupH=Ui.Px(40);
+  // Gruppenzeilen 44 wie in der Programmliste (Regel vom 10.12.2026); die Programmzeilen bleiben fest 50, weil jede
+  // Zelle zwei Zeilen hat (Haken mit Abstand, darunter der Bezug) – begründete Ausnahme, entschieden 10.12.2026.
+  groupH=Ui.Px(44);
   Refs=new Dictionary<string,Dictionary<string,string>>(StringComparer.OrdinalIgnoreCase);
   refMenu.Opened+=(s,e)=>MenuStyle.RoundCorners(refMenu);
   Rules=new Dictionary<string,HashSet<string>>(StringComparer.OrdinalIgnoreCase);
@@ -957,7 +978,7 @@ public class AlignRulesForm:FixedSizeForm {
   // Höchstens 10 Zeilen, auf kleinen Bildschirmen weniger (darüber wird in der Tabelle gescrollt).
   int fitRows=(Screen.PrimaryScreen.WorkingArea.Height-Ui.Px(540))/rowH;
   int visibleRows=Math.Max(3,Math.Min(programs.Count,Math.Min(10,fitRows)));
-  card=new Card{Bounds=new Rectangle(pad,0,inner,head+visibleRows*rowH+2*CardHead.Gap+2),Padding=new Padding(1,1,Ui.Px(2),1+CardHead.Gap)};
+  card=new Card{Bounds=new Rectangle(pad,0,inner,head+visibleRows*rowH+2*CardHead.Gap+2),Padding=new Padding(1,1,1,1+CardHead.Gap)};
   header=new CardHead{Dock=DockStyle.Top};
   // Sortieren (ab 2.52): Klick auf "Programm" wechselt Name A–Z, Name Z–A und die Reihenfolge der Programmliste.
   programHead=new Label{Font=Ui.SmallFont,ForeColor=Ui.Muted,BackColor=CardHead.Fill,Cursor=Cursors.Hand,UseMnemonic=false};
@@ -973,9 +994,13 @@ public class AlignRulesForm:FixedSizeForm {
   placers.Add(()=>programHead.Bounds=new Rectangle(Ui.Px(10),0,colX-Ui.Px(10),head-1));
   for(int i=0;i<Titles.Length;i++) {
    int index=i;
-   var title=new Label{Text=Titles[i],Font=Ui.SmallFont,ForeColor=Ui.Muted,BackColor=CardHead.Fill,Tag="muted",TextAlign=i<EdgeCount?ContentAlignment.MiddleLeft:ContentAlignment.MiddleCenter};
+   // Ab 2.85 (Regel vom 10.12.2026): Titel linksbündig genau dort, wo der Haken der Spalte beginnt; ohne Innenabstand
+   // gezeichnet, damit er nicht vom Inhalt abweicht.
+   var title=new Label{Text="",Font=Ui.SmallFont,ForeColor=Ui.Muted,BackColor=CardHead.Fill,Tag="muted",UseMnemonic=false};
+   string titleText=Titles[i];
+   title.Paint+=(s,e)=>TextRenderer.DrawText(e.Graphics,titleText,Ui.SmallFont,((Label)s).ClientRectangle,Ui.Muted,TextFormatFlags.Left|TextFormatFlags.VerticalCenter|TextFormatFlags.SingleLine|TextFormatFlags.NoPrefix|TextFormatFlags.NoPadding|TextFormatFlags.EndEllipsis);
    header.Controls.Add(title);
-   placers.Add(()=>title.Bounds=index<EdgeCount?new Rectangle(colLeft[index]+Ui.Px(8),0,colW[index]-Ui.Px(8),head-1):new Rectangle(colLeft[index],0,colW[index],head-1));
+   placers.Add(()=>title.Bounds=new Rectangle(colLeft[index]+CheckInset,0,colW[index]-CheckInset,head-1));
   }
   rows=new Panel{Dock=DockStyle.Fill,AutoScroll=true,BackColor=Ui.Surface};
   rows.HandleCreated+=(s,e)=>Native.DarkScroll(rows);
@@ -985,6 +1010,11 @@ public class AlignRulesForm:FixedSizeForm {
    var rowPanel=new Panel{BackColor=Ui.Surface};
    rows.Controls.Add(rowPanel);rowPanels.Add(rowPanel);
    int rowIndex=r;
+   // Feine Trennlinie oben an jeder Zeile, 12 eingerückt (ab 2.85, Regel vom 10.12.2026); nicht an der ersten Zeile.
+   rowPanel.Paint+=(s,e)=>{
+    if(rowTop[rowIndex]<=0)return;
+    using(var pen=new Pen(Ui.Border)) e.Graphics.DrawLine(pen,Ui.Px(12),0,rowPanel.Width-Ui.Px(12),0);
+   };
    // Zeilen zugeklappter Gruppen ausgeblendet und nach oben gelegt, damit sie den Bildlaufbereich nicht vergrößern.
    placers.Add(()=>{rowPanel.Visible=rowShown[rowIndex];rowPanel.Bounds=new Rectangle(0,rowShown[rowIndex]?rowTop[rowIndex]:0,tableWidth,rowH);rowPanel.TabIndex=slot[rowIndex];});
    int top=0;
@@ -1009,7 +1039,8 @@ public class AlignRulesForm:FixedSizeForm {
     var cell=new CheckCell{Checked=allowed.Contains(Directions[i])};
     row[i]=cell;
     rowPanel.Controls.Add(cell);
-    placers.Add(()=>cell.Bounds=edge?new Rectangle(colLeft[index],lineTop,Ui.Px(36),lineH):new Rectangle(colLeft[index],lineTop,colW[index],lineH));
+    // Ab 2.85 auch die Mitte-Spalten linksbündig wie die Kanten (Titel darüber an derselben Stelle).
+    placers.Add(()=>cell.Bounds=new Rectangle(colLeft[index],lineTop,CheckCellWidth,lineH));
     if(!edge)continue;
     // Abstandsfeld erscheint nur bei angehakter Kante.
     var field=new Card{Size=new Size(Ui.Px(58),Ui.Px(26)),Padding=new Padding(Ui.Px(6),Ui.Px(4),Ui.Px(6),0)};
@@ -1054,8 +1085,17 @@ public class AlignRulesForm:FixedSizeForm {
    });
   }
   // Schmale Bildlaufleiste wie in Windows 11 (ab 2.82, Regel „Listen in Karten“).
-  var rowsHost=SlimScroll.Wrap(rows);
-  var headGap=new Panel{Dock=DockStyle.Top,Height=CardHead.Gap,BackColor=Ui.Surface};
+  SlimScroll rowsBar;
+  var rowsHost=SlimScroll.Wrap(rows,out rowsBar);
+  // Getönte Gruppenzeilen auch in der Spalte der Bildlaufleiste.
+  rowsBar.PaintBack=(g,area)=>{
+   UpdateTints();
+   using(var brush=new SolidBrush(ProgramList.GroupTint))
+    foreach(Control c in rows.Controls)
+     if(c is GroupLine&&c.Visible)g.FillRectangle(brush,new Rectangle(area.X,c.Top,area.Width,c.Height));
+  };
+  rows.Paint+=(s,e)=>UpdateTints();
+  headGap=new Panel{Dock=DockStyle.Top,Height=CardHead.Gap,BackColor=Ui.Surface};
   card.Controls.Add(rowsHost);card.Controls.Add(headGap);card.Controls.Add(header);rowsHost.BringToFront();
   Controls.Add(card);
   // Statuszeile neben "Standard" auf Höhe der Knöpfe (zwei Zeilen Platz, voller Text im Tooltip).
@@ -1187,7 +1227,7 @@ public class AlignRulesForm:FixedSizeForm {
   for(int i=0;i<colW.Length;i++)colW[i]=(int)Math.Round((i<EdgeCount?124:70)*factor*Ui.S);
   measureW=(int)Math.Round(96*factor*Ui.S);
   // Platz für die schmale Bildlaufleiste der Tabelle freihalten (ab 2.82 eigene Leiste, die von Windows liegt außerhalb).
-  tableWidth=inner-1-Ui.Px(2)-SlimScroll.BarWidth;
+  tableWidth=inner-2-SlimScroll.BarWidth;
   colX=tableWidth-Ui.Px(12)-colW.Sum()-measureW;
   for(int i=0,x=colX;i<colW.Length;x+=colW[i],i++)colLeft[i]=x;
   // In einer gescrollten Tabelle gelten Positionen relativ zur Ansicht: erst nach oben, dann zurück.
