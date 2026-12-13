@@ -1076,11 +1076,12 @@ public class ProgramList:Panel {
     using(var path=Ui.Round(Rectangle.Inflate(row,-Ui.Px(2),-Ui.Px(2)),Ui.Px(4)))
     using(var pen=new Pen(Ui.Blend(Ui.Accent,Ui.Surface,0.3f))) g.DrawPath(pen,path);
    }
-   // Feine Trennlinie oben an jeder Zeile (ab 2.85, Regel vom 10.12.2026): bei Programmen 12 eingerückt, bei Gruppen über
-   // die volle Breite; nicht an der ersten Zeile und nicht direkt unter dem Kopf (beim Scrollen oben angekommen).
+   // Feine Trennlinie oben an jeder Zeile (ab 2.85, Regel vom 10.12.2026): bei Programmen 12 eingerückt, über und
+   // unter Gruppen über die volle Breite (ab 2.88, wie Wake on LAN); nicht an der ersten Zeile und nicht direkt unter
+   // dem Kopf (beim Scrollen oben angekommen).
    if(i>0&&row.Top>0)
     using(var pen=new Pen(Ui.Border)) {
-     int inset=line.Row==null?0:Ui.Px(12);
+     int inset=line.Row==null||lines[i-1].Row==null?0:Ui.Px(12);
      g.DrawLine(pen,inset,row.Top,row.Right-inset,row.Top);
     }
    if(line.Row==null) {

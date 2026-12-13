@@ -1,6 +1,6 @@
 ﻿FENSTERPOSITIONEN
 ================
-Version 2.87 (Dateiversion mit Build-Datum, z.B. 2.87.2026.1213)
+Version 2.88 (Dateiversion mit Build-Datum, z.B. 2.88.2026.1213)
 English manual: Manual.txt
 Start: "Fensterpositionen wiederherstellen.exe" per Doppelklick.
 Liegt neben der EXE der Ordner Resources mit Startwerte.json, werden diese
@@ -929,6 +929,11 @@ Da jeder Build eine neue Nebenversion bekommt, ist jeder Ordnername eindeutig,
 auch bei mehreren Builds am selben Tag (v2.1..., v2.2..., v2.3...).
 Für eine neue Hauptversion MAJOR in Erstellen.bat ändern (z.B. 3);
 die Nebenversion beginnt dann wieder bei 0.
+
+2.88           - Programmliste und "Kanten je Programm": Die Trennlinie direkt
+                 unter einer Gruppenzeile geht jetzt über die volle Breite wie
+                 die Linie darüber; nur zwischen zwei Programmen bleibt sie
+                 eingerückt.
 
 2.87           - Kommt es nach einem Neustart mit normalen Rechten nicht zum
                  Update (z. B. kein Update mehr oder Rückfrage abgelehnt),

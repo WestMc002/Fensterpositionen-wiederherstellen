@@ -1,6 +1,6 @@
 ﻿FENSTERPOSITIONEN (RESTORE WINDOW POSITIONS)
 ============================================
-Version 2.87 (file version with build date, e.g. 2.87.2026.1213)
+Version 2.88 (file version with build date, e.g. 2.88.2026.1213)
 Deutsche Anleitung: Anleitung.txt
 Start: double-click "Fensterpositionen wiederherstellen.exe".
 If the folder Resources with Startwerte.json is next to the EXE, these values
@@ -917,6 +917,10 @@ version then starts again at 0.
 
 Version history
 ---------------
+2.88           - Program list and "Edges per program": the separator line
+                 directly below a group row now spans the full width like the
+                 line above it; only between two programs it stays indented.
+
 2.87           - If no update happens after a restart with normal rights
                  (e.g. no update any more or the question was declined), the
                  program checks for updates again as usual afterwards (global

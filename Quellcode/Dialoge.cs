@@ -842,6 +842,8 @@ public class AlignRulesForm:FixedSizeForm {
  readonly Dictionary<string,int> groupTop=new Dictionary<string,int>(StringComparer.CurrentCultureIgnoreCase);
  int[] rowTop;
  bool[] rowShown;
+ // Zeile steht direkt unter einer Gruppenzeile: Trennlinie dann über die volle Breite (ab 2.88).
+ bool[] afterGroup;
  readonly int groupH;
  string GroupOf(int k){return String.IsNullOrEmpty(programs[k].Group)?"":programs[k].Group;}
  bool Grouped(int k){return sortMode==0&&GroupOf(k).Length>0;}
@@ -918,12 +920,12 @@ public class AlignRulesForm:FixedSizeForm {
   // ihre Programme – wie ProgramList.Rebuild; sonst eine flache Liste.
   groupTop.Clear();
   for(int k=0;k<programs.Count;k++)rowShown[k]=false;
-  int y=0,tab=0;
-  Action<int> place=k=>{rowTop[k]=y;rowShown[k]=true;slot[k]=tab++;y+=rowH;};
+  int y=0,tab=0;bool underGroup=false;
+  Action<int> place=k=>{rowTop[k]=y;rowShown[k]=true;afterGroup[k]=underGroup;underGroup=false;slot[k]=tab++;y+=rowH;};
   if(sortMode==0) {
    foreach(int k in order)if(GroupOf(k).Length==0)place(k);
    foreach(string group in groupNames) {
-    groupTop[group]=y;y+=groupH;tab++;
+    groupTop[group]=y;y+=groupH;tab++;underGroup=true;
     if(collapsed.Contains(group))continue;
     foreach(int k in order)if(String.Equals(GroupOf(k),group,StringComparison.CurrentCultureIgnoreCase))place(k);
    }
@@ -958,7 +960,7 @@ public class AlignRulesForm:FixedSizeForm {
    string group=GroupOf(k);
    if(group.Length>0&&!groupNames.Contains(group,StringComparer.CurrentCultureIgnoreCase))groupNames.Add(group);
   }
-  rowTop=new int[programs.Count];rowShown=new bool[programs.Count];
+  rowTop=new int[programs.Count];rowShown=new bool[programs.Count];afterGroup=new bool[programs.Count];
   // Gruppenzeilen 44 wie in der Programmliste (Regel vom 10.12.2026); die Programmzeilen bleiben fest 50, weil jede
   // Zelle zwei Zeilen hat (Haken mit Abstand, darunter der Bezug) – begründete Ausnahme, entschieden 10.12.2026.
   groupH=Ui.Px(44);
@@ -1010,13 +1012,15 @@ public class AlignRulesForm:FixedSizeForm {
    var rowPanel=new Panel{BackColor=Ui.Surface};
    rows.Controls.Add(rowPanel);rowPanels.Add(rowPanel);
    int rowIndex=r;
-   // Feine Trennlinie oben an jeder Zeile, 12 eingerückt (ab 2.85, Regel vom 10.12.2026); nicht an der ersten Zeile.
+   // Feine Trennlinie oben an jeder Zeile, 12 eingerückt (ab 2.85, Regel vom 10.12.2026), direkt unter einer Gruppe
+   // über die volle Breite (ab 2.88, wie Wake on LAN); nicht an der ersten Zeile.
    rowPanel.Paint+=(s,e)=>{
     if(rowTop[rowIndex]<=0)return;
-    using(var pen=new Pen(Ui.Border)) e.Graphics.DrawLine(pen,Ui.Px(12),0,rowPanel.Width-Ui.Px(12),0);
+    int inset=afterGroup[rowIndex]?0:Ui.Px(12);
+    using(var pen=new Pen(Ui.Border)) e.Graphics.DrawLine(pen,inset,0,rowPanel.Width-inset,0);
    };
    // Zeilen zugeklappter Gruppen ausgeblendet und nach oben gelegt, damit sie den Bildlaufbereich nicht vergrößern.
-   placers.Add(()=>{rowPanel.Visible=rowShown[rowIndex];rowPanel.Bounds=new Rectangle(0,rowShown[rowIndex]?rowTop[rowIndex]:0,tableWidth,rowH);rowPanel.TabIndex=slot[rowIndex];});
+   placers.Add(()=>{rowPanel.Visible=rowShown[rowIndex];rowPanel.Bounds=new Rectangle(0,rowShown[rowIndex]?rowTop[rowIndex]:0,tableWidth,rowH);rowPanel.TabIndex=slot[rowIndex];rowPanel.Invalidate();});
    int top=0;
    int lineTop=top+Ui.Px(4),lineH=Ui.Px(28);
    var name=new Label{Text=entry.Name,Font=Ui.UiSemibold,ForeColor=Ui.TextColor,BackColor=Ui.Surface,AutoEllipsis=true,UseMnemonic=false,TextAlign=ContentAlignment.MiddleLeft};
