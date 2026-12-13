@@ -6,7 +6,7 @@
 # nicht auf GitHub), und haengt beide an das Release.
 # Ausloeser: Aenderung dieser Datei auf main oder per Hand ueber "Run workflow"
 # (Eingabe der Versionsnummer). Ohne Eingabe gilt die Version aus dem neuesten
-# Commit "Fensterpositionen wiederherstellen <Version> - Aenderungen".
+# Commit "Fensterpositionen wiederherstellen <Version> - Aenderungen" (ab 2.87 gezielt ueber genau diesen Titel).
 # Versionsnummer ab 2.78 kurz (Haupt.Neben, z. B. 2.78): Tag, Titel, ZIP und Manifest ohne Datum;
 # das Datum steht nur noch in der Dateiversion der EXE. Aeltere Releases tragen die lange Nummer.
 # Gibt es das Release zur Version schon, wird nur der Text aufgefrischt.
@@ -85,10 +85,16 @@ jobs:
         run: |
           [Console]::OutputEncoding = [Text.Encoding]::UTF8
           $ver = '${{ steps.ver.outputs.ver }}'
-          # neuester Commit, dessen Titel genau diese Versionsnummer nennt
+          # ab 2.87 gezielt der Commit mit genau dem Titel "Fensterpositionen wiederherstellen <Version> - Aenderungen"
+          # (Gedankenstrich U+2013); andere Commits mit der Versionsnummer im Titel (z. B. der Datei-Commit
+          # "Fensterpositionen wiederherstellen 2.87: ...") zaehlen nicht. Aeltere Versionen ohne solchen Commit nehmen
+          # weiter den neuesten Commit, dessen Titel genau diese Versionsnummer nennt (Vorlage Sync Pilot 1.148).
+          $titel = '^[0-9a-f]+ Fensterpositionen wiederherstellen v?' + [regex]::Escape($ver) + ' ' + [char]0x2013 + ' ' + [char]0x00C4 + 'nderungen$'
           $genau = '^[0-9a-f]+ Fensterpositionen wiederherstellen v?' + [regex]::Escape($ver) + '(?=[ :]|$)'
           $sha = $null
-          $treffer = git log --format='%H %s' | Where-Object { $_ -match $genau } | Select-Object -First 1
+          $alle = @(git log --format='%H %s')
+          $treffer = $alle | Where-Object { $_ -match $titel } | Select-Object -First 1
+          if(-not $treffer) { $treffer = $alle | Where-Object { $_ -match $genau } | Select-Object -First 1 }
           if($treffer) { $sha = $treffer.Split(' ')[0] }
           # Text des Versions-Commits: Zeilen mit "- " auf Deutsch, danach eine Zeile "English:" und dieselben
           # Punkte auf Englisch. Ohne "English:" gelten alle Punkte als deutsch (Versionen vor der Umstellung).

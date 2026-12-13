@@ -858,7 +858,18 @@ public class MainForm:Form {
  }
  // Nach „--aktualisieren“: auf das Ende der alten Instanz warten (höchstens 10 s), dann prüfen und ohne weitere
  // Rückfrage installieren; Fehler werden gemeldet, weil das Update ausdrücklich gewollt war.
+ // Ab 2.87 (Globale Richtlinien vom 13.12.2026, Referenz RDP Pilot 1.74): Kommt es nicht zur Installation (kein
+ // Auftrag, alte Instanz nicht beendet, kein Update mehr, anderes Release abgelehnt, Installation gescheitert), wird
+ // InstallNow zurückgesetzt und die normale Update-Prüfung gestartet; sonst prüfte das Programm in dieser Sitzung
+ // nicht mehr still auf Updates. Nach erfolgreichem Start des Updates schließt sich das Fenster (installing bleibt).
  async Task RunInstallNow() {
+  try {await InstallNowSteps();}
+  finally {
+   InstallNow=false;
+   if(!installing&&!IsDisposed&&!Disposing){updateTimer.Stop();updateTimer.Start();}
+  }
+ }
+ async Task InstallNowSteps() {
   int old=InstallNowWaitFor;
   // Ab 2.79 (zwei Befunde P3 vom 06.12.2026): Nur installieren, wenn die alte Instanz den Auftrag über ihren Kanal
   // erteilt hat und diese Instanz ihn übernommen und bestätigt hat (Updater.AcceptRestart). Sonst normal weiterlaufen,
@@ -868,7 +879,6 @@ public class MainForm:Form {
   string refused=await Task.Run(()=>Updater.AcceptRestart(old,token,out approvedVersion,out approvedSha));
   if(refused!=null) {
    TraceLog.Write("Update: Start mit „--aktualisieren“ ohne Updateauftrag – nicht installiert ("+refused+").");
-   updateTimer.Start();
    return;
   }
   // Nur fortfahren, wenn das Ende der alten Instanz feststeht (Befund P3 aus 2.73); sonst melden und abbrechen.
@@ -1696,17 +1706,23 @@ public class MainForm:Form {
  // gespeicherte Positionen, Kanten und Gruppe bleiben. Nur .exe (keine Verknüpfung); passt der Dateiname nicht zum
  // Prozess, an dem das Programm erkannt wird, oder liegt die Datei im Netzwerk bzw. hinter einem Reparse Point, erst
  // nach Rückfrage (Vorauswahl „Nein“). Letzteres setzt „AllowNetwork“ wie beim Import.
+ // Ab 2.86 (Befund P2): Die Netzwerkfreigabe gilt nur für den Pfad, für den sie erteilt wurde. Bei jedem Pfadwechsel
+ // wird sie neu ermittelt: neues Netzwerkziel bzw. neue Umleitung = erneute Rückfrage, lokales Ziel = Freigabe gelöscht.
  void ChangeProgramPath(ProgramRow row) {
   if(busy)return;
   var entry=row.Entry;
   string file;
   using(var dialog=new OpenFileDialog{Title=Texte.Get(TextId.ChangePathTitle,entry.Name),Filter=Texte.Get(TextId.ExeFilter),CheckFileExists=true,DereferenceLinks=false}) {
    try {
-    // Startordner: der bisherige Ordner, aber nur ohne Zugriff ins Netzwerk
+    // Startordner: der bisherige Ordner, aber nur ohne Zugriff ins Netzwerk. Ab 2.86 (Befund P3) wird er vor
+    // Directory.Exists auch Teil für Teil auf Reparse Points geprüft (ohne ihnen zu folgen); bei einem indirekten oder
+    // unklaren Ziel bleibt der Standardordner des Dialogs.
     string current=String.IsNullOrEmpty(entry.Exe)?null:Path.GetFullPath(entry.Exe);
     if(current!=null&&!Store.IsNetworkPath(current)) {
      string dir=Path.GetDirectoryName(current);
-     if(!String.IsNullOrEmpty(dir)&&Directory.Exists(dir)){dialog.InitialDirectory=dir;dialog.FileName=Path.GetFileName(current);}
+     if(!String.IsNullOrEmpty(dir)&&!Store.HasReparsePoint(dir,Path.GetPathRoot(dir))&&Directory.Exists(dir)) {
+      dialog.InitialDirectory=dir;dialog.FileName=Path.GetFileName(current);
+     }
     }
    } catch {}
    if(dialog.ShowDialog(this)!=DialogResult.OK)return;
@@ -1724,12 +1740,11 @@ public class MainForm:Form {
    (!String.IsNullOrEmpty(entry.AltProcessName)&&String.Equals(process,entry.AltProcessName,StringComparison.OrdinalIgnoreCase));
   if(!matches&&MessageBox.Show(this,Texte.Get(TextId.ChangePathOtherProcess,Path.GetFileName(full),entry.ProcessName),AppInfo.Product,
    MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
-  bool allow=entry.AllowNetwork;
-  if(!allow&&(Store.IsNetworkPath(full)||Store.HasReparsePoint(full,Path.GetPathRoot(full)))) {
-   if(MessageBox.Show(this,Texte.Get(TextId.ChangePathNetwork),AppInfo.Product,MessageBoxButtons.YesNo,MessageBoxIcon.Warning,
-    MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
-   allow=true;
-  }
+  // Freigabe immer für das neue Ziel neu ermitteln, nie von der bisherigen Datei übernehmen (ab 2.86, Befund P2).
+  bool indirect=Store.IsNetworkPath(full)||Store.HasReparsePoint(full,Path.GetPathRoot(full));
+  if(indirect&&MessageBox.Show(this,Texte.Get(TextId.ChangePathNetwork),AppInfo.Product,MessageBoxButtons.YesNo,MessageBoxIcon.Warning,
+   MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
+  bool allow=indirect;
   if(busy)return;
   if(String.Equals(entry.Exe,full,StringComparison.OrdinalIgnoreCase)&&allow==entry.AllowNetwork)return;
   entry.Exe=full;

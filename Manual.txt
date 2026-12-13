@@ -1,6 +1,6 @@
 ﻿FENSTERPOSITIONEN (RESTORE WINDOW POSITIONS)
 ============================================
-Version 2.85 (file version with build date, e.g. 2.85.2026.1210)
+Version 2.87 (file version with build date, e.g. 2.87.2026.1213)
 Deutsche Anleitung: Anleitung.txt
 Start: double-click "Fensterpositionen wiederherstellen.exe".
 If the folder Resources with Startwerte.json is next to the EXE, these values
@@ -917,6 +917,19 @@ version then starts again at 0.
 
 Version history
 ---------------
+2.87           - If no update happens after a restart with normal rights
+                 (e.g. no update any more or the question was declined), the
+                 program checks for updates again as usual afterwards (global
+                 guidelines of 13.12.2026).
+
+2.86           - "Change path of … …": if the new program file is on the
+                 network or behind a redirection, the program asks every time,
+                 even if the previous path was already approved; for a local
+                 file the previous network approval is removed (finding P2).
+               - The file dialog only opens the previous folder if it is
+                 local and contains no redirection; otherwise the default
+                 folder (finding P3).
+
 2.85           - Program list: adjustable row height (Settings > Program
                  list: Compact, Normal, Large), default Normal instead of the
                  previous compact rows.
