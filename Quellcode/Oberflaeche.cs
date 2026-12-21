@@ -133,6 +133,7 @@ public static class Ui {
   return parts.Length>2?parts[0]+"."+parts[1]:version??"";
  }
  public static Font UiFont,UiSemibold,TitleFont,HeadingFont,SmallFont,MonoFont,IconFont,StatusFont;
+ public static Font ButtonFont,RowButtonFont,GhostButtonFont,GhostRowButtonFont,ButtonGlyphFont;
  public static void Init() {
   ApplyPalette(DetectDark());
   using(var g=Graphics.FromHwnd(IntPtr.Zero)) S=g.DpiX/96f;
@@ -144,6 +145,13 @@ public static class Ui {
   HeadingFont=Pick(new[]{"Segoe UI Semibold"},14f)??new Font("Segoe UI",14f,FontStyle.Bold);
   MonoFont=Pick(new[]{"Cascadia Mono","Consolas"},9.5f)??new Font(FontFamily.GenericMonospace,9.5f);
   IconFont=Pick(new[]{"Segoe Fluent Icons","Segoe MDL2 Assets"},11f);
+  // Knöpfe (Regel „Knopfgröße und Aussehen“ vom 21.12.2026): Segoe UI Variable Text halbfett, 10,5 pt (Kartenzeilen 10 pt),
+  // Symbole in 12 pt (= 16 × 16 bei 100 %).
+  ButtonFont=Pick(new[]{"Segoe UI Variable Text Semibold","Segoe UI Semibold"},10.5f)??new Font("Segoe UI",10.5f,FontStyle.Bold);
+  RowButtonFont=Pick(new[]{"Segoe UI Variable Text Semibold","Segoe UI Semibold"},10f)??new Font("Segoe UI",10f,FontStyle.Bold);
+  GhostButtonFont=Pick(new[]{"Segoe UI Variable Text"},10.5f)??new Font("Segoe UI",10.5f);
+  GhostRowButtonFont=Pick(new[]{"Segoe UI Variable Text"},10f)??new Font("Segoe UI",10f);
+  ButtonGlyphFont=IconFont!=null?new Font(IconFont.FontFamily,12f):null;
   // Info- und Statuszeilen (Regel vom 21.12.2026): Segoe UI Variable Text 10,5 pt, sonst Segoe UI.
   StatusFont=Pick(new[]{"Segoe UI Variable Text"},10.5f)??new Font("Segoe UI",10.5f);
  }
@@ -201,17 +209,25 @@ public static class Ui {
   return SuccessColor;
  }
 }
-public enum ButtonKind {Primary,Secondary,Ghost}
+// Danger: gefährlicher Knopf in riskanten Rückfragen (rot mit Symbol, z.B. erzwungenes „Beenden“ E7E8; ab 2.90).
+public enum ButtonKind {Primary,Secondary,Ghost,Danger}
+// Größe nach der Regel „Knopfgröße und Aussehen“ (21.12.2026, Referenz Monitor Dimmer 2.108 und RDP Pilot 1.81):
+// Footer = Knopfpaare unter Karten und in Dialogen sowie Rückfragen (120 × 36, Text 10,5 pt),
+// Bar = Knopfleisten (36 hoch, mindestens 120), Row = Knöpfe in Kartenzeilen und in der Hinweisleiste (32 hoch,
+// mindestens 96, 12 Rand, Text 10 pt), Icon = Symbolknopf ohne Text (32 × 32, quadratisch).
+public enum ButtonSize {Footer,Bar,Row,Icon}
 public class ModernButton:Button {
  bool hover,down;
  ButtonKind kind;
+ ButtonSize size=ButtonSize.Footer;
  string glyph;
- // Symbolschrift für das Symbol (null = Ui.IconFont), z.B. 10 pt bei kleinen Knöpfen.
- Font glyphFont;
- public Font GlyphFont{get{return glyphFont;}set{glyphFont=value;Invalidate();}}
+ int minWidth=-1;
  // Art und Symbol lassen sich nachträglich ändern (z.B. "Jetzt prüfen" → "Aktualisieren").
- public ButtonKind Kind{get{return kind;}set{kind=value;Font=kind==ButtonKind.Ghost?Ui.UiFont:Ui.UiSemibold;UpdateWidth();Invalidate();}}
+ public ButtonKind Kind{get{return kind;}set{kind=value;ApplyFont();UpdateWidth();Invalidate();}}
  public string Glyph{get{return glyph;}set{glyph=value;UpdateWidth();Invalidate();}}
+ public ButtonSize SizeKind{get{return size;}set{size=value;Height=size==ButtonSize.Row||size==ButtonSize.Icon?Ui.Px(32):Ui.Px(36);ApplyFont();UpdateWidth();Invalidate();}}
+ // Mindestbreite in Pixeln (z.B. von SameWidth); -1 = Vorgabe der Größe (120 bzw. 96).
+ public int MinWidth{get{return minWidth;}set{minWidth=value;UpdateWidth();}}
  // Auswahlfeld im Windows-11-Stil (Globale Richtlinien): Text links, Pfeil (Chevron) rechts, Auswahl über ein Menü.
  bool dropDown;
  public bool DropDown{get{return dropDown;}set{dropDown=value;UpdateWidth();Invalidate();}}
@@ -221,17 +237,34 @@ public class ModernButton:Button {
   this.kind=kind;this.glyph=glyph;
   SetStyle(ControlStyles.UserPaint|ControlStyles.AllPaintingInWmPaint|ControlStyles.OptimizedDoubleBuffer|ControlStyles.ResizeRedraw,true);
   FlatStyle=FlatStyle.Flat;FlatAppearance.BorderSize=0;Cursor=Cursors.Hand;
-  Font=kind==ButtonKind.Ghost?Ui.UiFont:Ui.UiSemibold;
-  Height=Ui.Px(38);Margin=new Padding(0,0,Ui.Px(8),0);
+  ApplyFont();
+  Height=Ui.Px(36);Margin=new Padding(0,0,Ui.Px(10),0);
   Text=text;UpdateWidth();
  }
- bool HasGlyph{get{return Ui.IconFont!=null&&!String.IsNullOrEmpty(glyph);}}
+ public ModernButton(string text,ButtonKind kind,string glyph,ButtonSize size):this(text,kind,glyph){SizeKind=size;}
+ // Mehrere Knöpfe gleich breit (z.B. „Abbrechen“/„Speichern“): alle so breit wie der breiteste.
+ public static void SameWidth(params ModernButton[] buttons) {
+  int w=0;
+  foreach(var b in buttons){if(b==null)continue;b.minWidth=-1;b.UpdateWidth();w=Math.Max(w,b.Width);}
+  foreach(var b in buttons)if(b!=null)b.MinWidth=w;
+ }
+ void ApplyFont() {
+  bool row=size==ButtonSize.Row||size==ButtonSize.Icon;
+  if(kind==ButtonKind.Ghost)Font=row?Ui.GhostRowButtonFont:Ui.GhostButtonFont;
+  else Font=row?Ui.RowButtonFont:Ui.ButtonFont;
+ }
+ bool HasGlyph{get{return Ui.ButtonGlyphFont!=null&&!String.IsNullOrEmpty(glyph);}}
+ bool HasText{get{return !String.IsNullOrEmpty(Text);}}
+ int Pad{get{return size==ButtonSize.Row?Ui.Px(12):Ui.Px(16);}}
  void UpdateWidth() {
   if(Font==null)return;
-  int width=TextRenderer.MeasureText(Text,Font).Width+Ui.Px(28);
-  if(HasGlyph)width+=Ui.Px(26);
-  if(dropDown)width+=Ui.Px(24);
-  Width=width;
+  if(size==ButtonSize.Icon){Width=Height;return;}
+  int width=2*Pad;
+  if(HasText)width+=TextRenderer.MeasureText(Text,Font,Size.Empty,TextFormatFlags.SingleLine|TextFormatFlags.NoPrefix|TextFormatFlags.NoPadding).Width;
+  if(HasGlyph)width+=Ui.Px(16)+(HasText?Ui.Px(8):0);
+  if(dropDown)width+=Ui.Px(8)+Ui.Px(14);
+  int min=minWidth>=0?minWidth:dropDown?0:size==ButtonSize.Row?Ui.Px(96):Ui.Px(120);
+  Width=Math.Max(width,min);
  }
  protected override void OnTextChanged(EventArgs e){base.OnTextChanged(e);UpdateWidth();Invalidate();}
  protected override void OnMouseEnter(EventArgs e){base.OnMouseEnter(e);hover=true;Invalidate();}
@@ -244,19 +277,31 @@ public class ModernButton:Button {
   Color parent=Ui.ParentFill(this);
   g.Clear(parent);
   g.SmoothingMode=SmoothingMode.AntiAlias;
-  Color fill,border,fore;
+  Color fill,border,fore,glyphColor;
   if(kind==ButtonKind.Primary) {
    fill=!Enabled?Ui.Blend(Ui.Primary,parent,0.6f):down?Ui.PrimaryPressed:hover?Ui.PrimaryHover:Ui.Primary;
    border=fill;
    fore=Enabled?Ui.OnPrimary:Ui.Blend(Ui.OnPrimary,parent,0.5f);
+   glyphColor=fore;
+  } else if(kind==ButtonKind.Danger) {
+   // Rot wie Windows (C42B1C) in hell und dunkel, weißer Text.
+   Color red=Color.FromArgb(196,43,28);
+   fill=!Enabled?Ui.Blend(red,parent,0.6f):down?Ui.Blend(red,Color.Black,0.25f):hover?Ui.Blend(red,Color.Black,0.12f):red;
+   border=fill;
+   fore=Enabled?Color.White:Ui.Blend(Color.White,parent,0.5f);
+   glyphColor=fore;
   } else if(kind==ButtonKind.Secondary) {
-   fill=!Enabled?Ui.Blend(Ui.Surface2,parent,0.5f):down?Ui.Blend(Ui.Surface2,Ui.Tint,0.12f):hover?Ui.Blend(Ui.Surface2,Ui.Tint,0.05f):Ui.Surface2;
+   // Weiß (Dunkelmodus: Kartenfarbe) mit dünnem Rand.
+   Color baseFill=Ui.Surface;
+   fill=!Enabled?baseFill:down?Ui.Blend(baseFill,Ui.Tint,0.12f):hover?Ui.Blend(baseFill,Ui.Tint,0.05f):baseFill;
    border=Enabled?Ui.Blend(Ui.Border,Ui.Tint,hover?0.08f:0f):Ui.Blend(Ui.Border,parent,0.5f);
    fore=Enabled?Ui.TextColor:Ui.Blend(Ui.Muted,parent,0.4f);
+   glyphColor=fore;
   } else {
    fill=Enabled&&(hover||down)?Ui.Blend(parent,Ui.Tint,down?0.10f:0.06f):parent;
    border=fill;
    fore=Enabled?Ui.Accent:Ui.Blend(Ui.Accent,parent,0.5f);
+   glyphColor=fore;
   }
   var r=new Rectangle(0,0,Width-1,Height-1);
   using(var path=Ui.Round(r,Ui.Px(4)))
@@ -267,20 +312,31 @@ public class ModernButton:Button {
    using(var pen=new Pen(Ui.Blend(Ui.Accent,Ui.Tint,0.3f),Math.Max(1f,Ui.S))) g.DrawPath(pen,path);
   }
   var flags=TextFormatFlags.SingleLine|TextFormatFlags.NoPrefix|TextFormatFlags.NoPadding|TextFormatFlags.VerticalCenter;
-  int textWidth=TextRenderer.MeasureText(Text,Font,Size.Empty,flags).Width;
-  int total=textWidth+(HasGlyph?Ui.Px(26):0);
+  int textWidth=HasText?TextRenderer.MeasureText(Text,Font,Size.Empty,flags).Width:0;
+  int icon=Ui.Px(16);
+  int total=textWidth+(HasGlyph?icon+(HasText?Ui.Px(8):0):0);
   int x=(Width-total)/2;
   if(dropDown) {
    // Pfeil rechts, Text links.
-   x=Ui.Px(14);
-   if(ChevronFont!=null)TextRenderer.DrawText(g,"\uE70D",ChevronFont,new Rectangle(Width-Ui.Px(14)-Ui.Px(14),0,Ui.Px(14),Height),Enabled?Ui.Muted:Ui.Blend(Ui.Muted,parent,0.4f),flags|TextFormatFlags.HorizontalCenter);
+   x=Pad;
+   if(ChevronFont!=null)TextRenderer.DrawText(g,"\uE70D",ChevronFont,new Rectangle(Width-Pad-Ui.Px(14),0,Ui.Px(14),Height),Enabled?Ui.Muted:Ui.Blend(Ui.Muted,parent,0.4f),flags|TextFormatFlags.HorizontalCenter);
   }
-  if(HasGlyph) {
-   TextRenderer.DrawText(g,glyph,glyphFont??Ui.IconFont,new Rectangle(x,0,Ui.Px(18),Height),fore,flags|TextFormatFlags.HorizontalCenter);
-   x+=Ui.Px(26);
+  bool glyphRight=HasGlyph&&GlyphRight;
+  if(HasGlyph&&!glyphRight) {
+   DrawGlyph(g,glyph,new Rectangle(x,(Height-icon)/2,icon,icon),glyphColor);
+   x+=icon+(HasText?Ui.Px(8):0);
   }
-  TextRenderer.DrawText(g,Text,Font,new Rectangle(x,0,textWidth+Ui.Px(4),Height),fore,flags|TextFormatFlags.Left);
+  if(HasText)TextRenderer.DrawText(g,Text,Font,new Rectangle(x,0,textWidth+Ui.Px(4),Height),fore,flags|TextFormatFlags.Left);
+  if(glyphRight)DrawGlyph(g,glyph,new Rectangle(x+textWidth+Ui.Px(8),(Height-icon)/2,icon,icon),glyphColor);
  }
+ // Symbol in ein Feld von 16 × 16 zeichnen, Feld genau auf der Knopfmitte (nicht auf der Grundlinie des Textes).
+ public static void DrawGlyph(Graphics g,string glyph,Rectangle box,Color color) {
+  if(Ui.ButtonGlyphFont==null||String.IsNullOrEmpty(glyph))return;
+  TextRenderer.DrawText(g,glyph,Ui.ButtonGlyphFont,box,color,
+   TextFormatFlags.SingleLine|TextFormatFlags.NoPrefix|TextFormatFlags.NoPadding|TextFormatFlags.NoClipping|TextFormatFlags.HorizontalCenter|TextFormatFlags.VerticalCenter);
+ }
+ // Symbol rechts vom Text (nur „Weiter“ bzw. „Nächster Schritt“ E72A nach der Symbolliste).
+ public bool GlyphRight{get;set;}
 }
 // Ein-/Aus-Schalter im Windows-11-Stil (40 × 20): an = Akzentfarbe mit weißem Knopf rechts.
 public class ToggleSwitch:Control {
@@ -628,7 +684,7 @@ public class ActivityBar:Control {
 public class ActionSeparator:Control {
  public ActionSeparator() {
   SetStyle(ControlStyles.UserPaint|ControlStyles.AllPaintingInWmPaint|ControlStyles.OptimizedDoubleBuffer,true);
-  BackColor=Ui.Bg;Width=Ui.Px(25);Height=Ui.Px(38);Margin=new Padding(0);
+  BackColor=Ui.Bg;Width=Ui.Px(25);Height=Ui.Px(36);Margin=new Padding(0);
  }
  protected override void OnPaint(PaintEventArgs e) {
   e.Graphics.Clear(BackColor);

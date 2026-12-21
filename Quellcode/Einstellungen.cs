@@ -58,7 +58,7 @@ public class SettingsPage:FixedSizeForm {
   // ---------- Allgemein ----------
   var general=NewCard(L.T("Allgemein"));
   languageChoice=current.Language;
-  language=new ModernButton(LanguageText(languageChoice),ButtonKind.Secondary,null){DropDown=true,Margin=new Padding(0)};
+  language=new ModernButton(LanguageText(languageChoice),ButtonKind.Secondary,null,ButtonSize.Row){DropDown=true,Margin=new Padding(0)};
   language.Click+=(s,e)=>ShowLanguageMenu();
   languageMenu.Opened+=(s,e)=>MenuStyle.RoundCorners(languageMenu);
   AddRow(general,L.T("Sprache"),L.F("„Automatisch“ folgt der Anzeigesprache von Windows. Eine andere Sprache gilt nach einem Neustart, den {0} nach dem Speichern anbietet.",AppInfo.Product),language,null);
@@ -67,21 +67,21 @@ public class SettingsPage:FixedSizeForm {
   // Zeilenhöhe nach „Listen in Karten“ (Regel vom 10.12.2026): Kompakt 40, Normal 44, Groß 48; gilt beim Speichern.
   var listCard=NewCard(L.T("Programmliste"));
   rowSizeChoice=ProgramList.ValidRowSize(current.RowSize);
-  rowSize=new ModernButton(RowSizeText(rowSizeChoice),ButtonKind.Secondary,null){DropDown=true,Margin=new Padding(0)};
+  rowSize=new ModernButton(RowSizeText(rowSizeChoice),ButtonKind.Secondary,null,ButtonSize.Row){DropDown=true,Margin=new Padding(0)};
   rowSize.Click+=(s,e)=>ShowRowSizeMenu();
   rowSizeMenu.Opened+=(s,e)=>MenuStyle.RoundCorners(rowSizeMenu);
   AddRow(listCard,L.T("Zeilenhöhe"),L.T("Höhe der Zeilen in der Programmliste. Gilt nach dem Speichern."),rowSize,null);
 
   // ---------- Hilfe und Protokolle (Fachkarte) ----------
   var help=NewCard(L.T("Hilfe und Protokolle"));
-  manualButton=ActionRow(help,L.T("Anleitung"),L.T("Ausführliche Beschreibung aller Funktionen (Anleitung.txt bzw. Manual.txt neben dem Programm)."),L.T("Öffnen"),"",()=>OpenManual);
+  manualButton=ActionRow(help,L.T("Anleitung"),L.T("Ausführliche Beschreibung aller Funktionen (Anleitung.txt bzw. Manual.txt neben dem Programm)."),L.T("Öffnen"),"\uE8A5",()=>OpenManual);
   manualButton.Enabled=System.IO.File.Exists(L.ManualPath);
-  ActionRow(help,L.T("Protokolldateien"),L.T("Eine Datei je Tag, 30 Tage aufbewahrt; die Dateien sind deutsch."),L.T("Öffnen"),"",()=>OpenLogs);
+  ActionRow(help,L.T("Protokolldateien"),L.T("Eine Datei je Tag, 30 Tage aufbewahrt; die Dateien sind deutsch."),L.T("Öffnen"),"\uE8A5",()=>OpenLogs);
 
   // ---------- Fenster ----------
   var window=NewCard(L.T("Fenster"));
   position=SwitchRow(window,L.T("Fensterposition merken"),L.T("Startet an der zuletzt benutzten Stelle statt mittig auf dem zuletzt benutzten Bildschirm. Größe und „maximiert“ merkt sich das Fenster immer."),current.RememberPosition);
-  ActionRow(window,L.T("Standardgröße"),L.T("Setzt das Fenster auf die Standardgröße zurück, mittig auf dem aktuellen Bildschirm."),L.T("Wiederherstellen"),"",()=>ResetSize);
+  ActionRow(window,L.T("Standardgröße"),L.T("Setzt das Fenster auf die Standardgröße zurück, mittig auf dem aktuellen Bildschirm."),L.T("Wiederherstellen"),"\uE7A7",()=>ResetSize);
 
   // ---------- Updates ----------
   var updates=NewCard(L.T("Updates"));
@@ -93,15 +93,16 @@ public class SettingsPage:FixedSizeForm {
 
   // ---------- Sichern und Wiederherstellen ----------
   var backup=NewCard(L.T("Sichern und Wiederherstellen"));
-  ActionRow(backup,L.T("Einstellungen exportieren"),L.T("Programmliste, Positionen, Kanten und Anordnungen als JSON-Datei, z. B. als Sicherung oder für einen anderen PC. Sprache, Fenster und Update-Einstellungen bleiben auf diesem PC."),L.T("Exportieren"),"",()=>ExportSettings);
-  importButton=ActionRow(backup,L.T("Einstellungen importieren"),L.T("Liest eine exportierte Datei; vorher zeigt eine Vorschau alle Programme. Die bisherigen Einstellungen werden gesichert, danach startet das Programm neu."),L.T("Importieren"),"",()=>ImportSettings);
-  ActionRow(backup,L.T("Sicherungen"),L.T("Ordner mit den Sicherungen, die vor jeder Änderung an Einstellungsdateien und Registry der Programme angelegt werden."),L.T("Öffnen"),"",()=>OpenBackups);
+  ActionRow(backup,L.T("Einstellungen exportieren"),L.T("Programmliste, Positionen, Kanten und Anordnungen als JSON-Datei, z. B. als Sicherung oder für einen anderen PC. Sprache, Fenster und Update-Einstellungen bleiben auf diesem PC."),L.T("Exportieren"),"\uE898",()=>ExportSettings);
+  importButton=ActionRow(backup,L.T("Einstellungen importieren"),L.T("Liest eine exportierte Datei; vorher zeigt eine Vorschau alle Programme. Die bisherigen Einstellungen werden gesichert, danach startet das Programm neu."),L.T("Importieren"),"\uE896",()=>ImportSettings);
+  ActionRow(backup,L.T("Sicherungen"),L.T("Ordner mit den Sicherungen, die vor jeder Änderung an Einstellungsdateien und Registry der Programme angelegt werden."),L.T("Öffnen"),"\uE838",()=>OpenBackups);
 
   foreach(var c in cards)Controls.Add(c);
 
   // ---------- Knöpfe: "Abbrechen" links, "Speichern" ganz rechts, rote bzw. grüne Meldung links daneben ----------
   cancel=new ModernButton(L.T("Abbrechen"),ButtonKind.Secondary,null){DialogResult=DialogResult.Cancel,Margin=new Padding(0)};
-  save=new ModernButton(L.T("Speichern"),ButtonKind.Primary,null){Margin=new Padding(0)};
+  save=new ModernButton(L.T("Speichern"),ButtonKind.Primary,"\uE74E"){Margin=new Padding(0)};
+  ModernButton.SameWidth(cancel,save);
   save.Click+=(s,e)=>Save();
   // Statuszeile links neben „Abbrechen“ (Regel „Info- und Statuszeilen“ vom 21.12.2026, ab 2.89).
   status=new StatusLine();
@@ -181,7 +182,8 @@ public class SettingsPage:FixedSizeForm {
  }
  // Aktionszeile: rechts ein Knopf, der sofort wirkt (ändert keine Einstellung dieser Seite).
  ModernButton ActionRow(Card card,string title,string desc,string button,string glyph,Func<Action> action) {
-  var b=new ModernButton(button,ButtonKind.Secondary,glyph){Margin=new Padding(0)};
+  // Knopf in einer Kartenzeile (Regel „Knopfgröße und Aussehen“ 3.): 32 hoch, mindestens 96, Symbol links.
+  var b=new ModernButton(button,ButtonKind.Secondary,glyph,ButtonSize.Row){Margin=new Padding(0)};
   b.AccessibleName=title;
   b.Click+=(s,e)=>{var a=action();if(a!=null)a();};
   var t=TitleLabel(title);

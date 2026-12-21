@@ -84,8 +84,10 @@ public class MainForm:Form {
  string activeArrangement=Store.StandardName;
  // Aufruf mit --wiederherstellen [Anordnung]: minimiert starten, wiederherstellen und bei Erfolg beenden.
  public static bool AutoRestore;
- // Breite des Inhalts ohne Navigation (die Ausrichten-Zeile passt gerade hinein).
- int ContentWidth{get{return Ui.Px(1088);}}
+ // Breite des Inhalts ohne Navigation (die Ausrichten-Zeile passt mit etwas Luft hinein). Ab 2.92 1140 statt 1088: die
+ // Knöpfe der Leiste haben nach der Regel „Knopfgröße und Aussehen“ 10 statt 8 Abstand und 16 Rand; mit 1112 (2.91)
+ // wurde noch „px“ hinter dem Feld „Abstand“ abgeschnitten.
+ int ContentWidth{get{return Ui.Px(1140);}}
  public MainForm() {
   // Screenshots (Demo-Ansicht): kein Administrator-Hinweis, auch wenn Erstellen.bat erhöht läuft.
   bool elevated=!DemoMode&&IsElevated();
@@ -110,20 +112,24 @@ public class MainForm:Form {
   if(!DemoMode)activeArrangement=Store.ActiveName(Store.LoadRaw());
   string skipped=null,hiddenNames=null;
   LoadPrograms(out skipped,out hiddenNames);
-  restore=new ModernButton(L.T("Wiederherstellen"),ButtonKind.Primary,"\uE777");
+  // Symbole nach der festen Liste (Regel „Knopfgröße und Aussehen“, ab 2.90): Wiederherstellen E7A7 (bisher E777).
+  restore=new ModernButton(L.T("Wiederherstellen"),ButtonKind.Primary,"\uE7A7");
   save=new ModernButton(L.T("Positionen speichern"),ButtonKind.Secondary,"\uE74E");
-  alignTop=new ModernButton(L.T("Oben"),ButtonKind.Secondary,"\uE74A");
-  alignBottom=new ModernButton(L.T("Unten"),ButtonKind.Secondary,"\uE74B");
-  alignLeft=new ModernButton(L.T("Links"),ButtonKind.Secondary,"\uE72B");
-  alignRight=new ModernButton(L.T("Rechts"),ButtonKind.Secondary,"\uE72A");
+  alignTop=new ModernButton(L.T("Oben"),ButtonKind.Secondary,"\uE74A",ButtonSize.Bar){MinWidth=0};
+  alignBottom=new ModernButton(L.T("Unten"),ButtonKind.Secondary,"\uE74B",ButtonSize.Bar){MinWidth=0};
+  alignLeft=new ModernButton(L.T("Links"),ButtonKind.Secondary,"\uE72B",ButtonSize.Bar){MinWidth=0};
+  alignRight=new ModernButton(L.T("Rechts"),ButtonKind.Secondary,"\uE72A",ButtonSize.Bar){MinWidth=0};
   // Mitte ohne Symbolschrift: die Pfeile ↔ und ↕ stehen im Text.
-  alignHCenter=new ModernButton(L.T("↔ Mitte"),ButtonKind.Secondary,null);
-  alignVCenter=new ModernButton(L.T("↕ Mitte"),ButtonKind.Secondary,null);
-  alignAuto=new ModernButton(L.T("Automatisch"),ButtonKind.Secondary,"\uE740");
-  all=new ModernButton(L.T("Alle auswählen"),ButtonKind.Ghost,null);
-  all.Height=Ui.Px(32);all.Margin=new Padding(0);
-  addProgram=new ModernButton(L.T("Programm hinzufügen"),ButtonKind.Ghost,"\uE710");
-  addProgram.Height=Ui.Px(32);addProgram.Margin=new Padding(0);
+  // Ausrichten-Leiste (ab 2.90): 36 hoch wie eine Knopfleiste, Breite nach Text (mit mindestens 120 passen die
+  // sieben Knöpfe nicht in die Zeile).
+  alignHCenter=new ModernButton(L.T("↔ Mitte"),ButtonKind.Secondary,null,ButtonSize.Bar){MinWidth=0};
+  alignVCenter=new ModernButton(L.T("↕ Mitte"),ButtonKind.Secondary,null,ButtonSize.Bar){MinWidth=0};
+  alignAuto=new ModernButton(L.T("Automatisch"),ButtonKind.Secondary,"\uE740",ButtonSize.Bar){MinWidth=0};
+  // Knöpfe in der Kopfzeile der Programmliste wie in einer Kartenzeile (32 hoch, 10 pt, Symbol links; ab 2.90).
+  all=new ModernButton(L.T("Alle auswählen"),ButtonKind.Ghost,"\uE8B3",ButtonSize.Row){MinWidth=0};
+  all.Margin=new Padding(0);
+  addProgram=new ModernButton(L.T("Programm hinzufügen"),ButtonKind.Ghost,"\uE710",ButtonSize.Row){MinWidth=0};
+  addProgram.Margin=new Padding(0);
 
   var header=new HeaderPanel{Dock=DockStyle.Fill,Title=AppInfo.Product,Subtitle=L.T("Fenster sichern, ausrichten und wiederherstellen"),Badge=L.F("Version {0}",Ui.DisplayVersion)};
   header.Logo=LoadLogo(Ui.Px(48));
@@ -139,7 +145,7 @@ public class MainForm:Form {
   footerHost.Controls.Add(footer);
   if(!elevated) {
    // Manche Programme (z.B. Easy2Sync) laufen mit Administratorrechten; ihre Fenster lassen sich nur mit gleichen Rechten verschieben.
-   admin=new ModernButton(L.T("Als Administrator"),ButtonKind.Secondary,"\uE7EF");
+   admin=new ModernButton(L.T("Als Administrator"),ButtonKind.Secondary,"\uEA18");
    admin.Margin=new Padding(0);
    admin.Click+=(s,e)=>RestartElevated();
    header.Controls.Add(admin);
@@ -178,10 +184,10 @@ public class MainForm:Form {
 
   var actions=new FlowLayoutPanel{Dock=DockStyle.Fill,Margin=new Padding(0,0,0,Ui.Px(14)),Padding=new Padding(0),BackColor=Ui.Bg,WrapContents=false};
   var alignLabel=new Label{Text=L.T("Ausrichten"),AutoSize=true,Font=Ui.SmallFont,ForeColor=Ui.Muted,BackColor=Ui.Bg,Tag="muted"};
-  alignLabel.Margin=new Padding(0,Math.Max(0,(Ui.Px(38)-alignLabel.PreferredHeight)/2),Ui.Px(10),0);
+  alignLabel.Margin=new Padding(0,Math.Max(0,(Ui.Px(36)-alignLabel.PreferredHeight)/2),Ui.Px(10),0);
   // Anordnung: eigene Positionen und Kanten je Anordnung (z.B. "Arbeit" und "Spielen"), Auswahl über ein Menü.
   var arrangementLabel=new Label{Text=L.T("Anordnung"),AutoSize=true,Font=Ui.SmallFont,ForeColor=Ui.Muted,BackColor=Ui.Bg,Tag="muted"};
-  arrangementLabel.Margin=new Padding(0,Math.Max(0,(Ui.Px(38)-arrangementLabel.PreferredHeight)/2),Ui.Px(10),0);
+  arrangementLabel.Margin=new Padding(0,Math.Max(0,(Ui.Px(36)-arrangementLabel.PreferredHeight)/2),Ui.Px(10),0);
   arrangement=new ModernButton(activeArrangement,ButtonKind.Secondary,null){DropDown=true,Margin=new Padding(0)};
   arrangement.Click+=(s,e)=>ShowArrangementMenu();
   arrangementMenu.Opened+=(s,e)=>MenuStyle.RoundCorners(arrangementMenu);
@@ -191,19 +197,19 @@ public class MainForm:Form {
   // Zweite Zeile: Ausrichten an der sichtbaren Fensterkante mit frei wählbarem Abstand.
   var alignRow=new FlowLayoutPanel{Dock=DockStyle.Fill,Margin=new Padding(0,0,0,Ui.Px(14)),Padding=new Padding(0),BackColor=Ui.Bg,WrapContents=false};
   var gapLabel=new Label{Text=L.T("Abstand"),AutoSize=true,Font=Ui.SmallFont,ForeColor=Ui.Muted,BackColor=Ui.Bg,Tag="muted"};
-  gapLabel.Margin=new Padding(Ui.Px(8),Math.Max(0,(Ui.Px(38)-gapLabel.PreferredHeight)/2),Ui.Px(8),0);
+  gapLabel.Margin=new Padding(Ui.Px(8),Math.Max(0,(Ui.Px(36)-gapLabel.PreferredHeight)/2),Ui.Px(8),0);
   var pxLabel=new Label{Text="px",AutoSize=true,Font=Ui.SmallFont,ForeColor=Ui.Muted,BackColor=Ui.Bg,Tag="muted"};
-  pxLabel.Margin=new Padding(Ui.Px(6),Math.Max(0,(Ui.Px(38)-pxLabel.PreferredHeight)/2),0,0);
-  var gapCard=new Card{Size=new Size(Ui.Px(56),Ui.Px(38)),Margin=new Padding(0),Padding=new Padding(Ui.Px(6),Ui.Px(9),Ui.Px(6),0)};
+  pxLabel.Margin=new Padding(Ui.Px(6),Math.Max(0,(Ui.Px(36)-pxLabel.PreferredHeight)/2),0,0);
+  var gapCard=new Card{Size=new Size(Ui.Px(56),Ui.Px(36)),Margin=new Padding(0),Padding=new Padding(Ui.Px(6),Ui.Px(8),Ui.Px(6),0)};
   gapBox.Dock=DockStyle.Fill;gapBox.BorderStyle=BorderStyle.None;gapBox.TextAlign=HorizontalAlignment.Center;gapBox.MaxLength=3;
   gapBox.Font=Ui.UiFont;gapBox.BackColor=Ui.Surface;gapBox.ForeColor=Ui.TextColor;
   gapBox.Text=SavedGap().ToString();
   gapBox.KeyPress+=(s,e)=>{if(!Char.IsDigit(e.KeyChar)&&!Char.IsControl(e.KeyChar))e.Handled=true;};
   gapBox.Leave+=(s,e)=>SaveGap();
   gapCard.Controls.Add(gapBox);
-  alignRules=new ModernButton(L.T("Kanten je Programm"),ButtonKind.Ghost,"\uE9A6");
+  alignRules=new ModernButton(L.T("Kanten je Programm"),ButtonKind.Ghost,"\uE9A6",ButtonSize.Row){MinWidth=0};
   // "Kanten je Programm" steht oben in der Kopfzeile der Programmliste (die Ausrichten-Zeile ist voll).
-  alignRules.Height=Ui.Px(32);alignRules.Margin=new Padding(0);
+  alignRules.Margin=new Padding(0);
   alignRules.Click+=(s,e)=>EditEdges();
   programsHead.Controls.Add(alignRules);
   alignRules.SizeChanged+=layoutHead;
@@ -238,7 +244,8 @@ public class MainForm:Form {
 
   int programsHeight=ProgramsHeight(ProgramList.CountLines(entries,CollapsedGroups()));
   // Kopf (18 + 76), Fußzeile (66) und die festen Zeilen der Startseite.
-  fixedHeight=Ui.Px(18)+Ui.Px(76)+Ui.Px(66)+Ui.Px(17)+Ui.Px(52)+Ui.Px(52)+Ui.Px(88);
+  // Knopfzeilen ab 2.90 je 36 + 14 (bisher 38 + 14).
+  fixedHeight=Ui.Px(18)+Ui.Px(76)+Ui.Px(66)+Ui.Px(17)+Ui.Px(50)+Ui.Px(50)+Ui.Px(88);
   // Seitenrand 28 rechts und links, links gemessen ab dem Rand der Navigation (Globale Richtlinien).
   layout=new TableLayoutPanel{Dock=DockStyle.Fill,Padding=new Padding(Ui.Px(28),0,Ui.Px(28),0),ColumnCount=1,RowCount=7,BackColor=Ui.Bg};
   layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
@@ -246,8 +253,8 @@ public class MainForm:Form {
   layout.RowStyles.Add(new RowStyle(SizeType.Absolute,0));
   layout.RowStyles.Add(new RowStyle(SizeType.Absolute,Ui.Px(17)));
   layout.RowStyles.Add(new RowStyle(SizeType.Absolute,programsHeight));
-  layout.RowStyles.Add(new RowStyle(SizeType.Absolute,Ui.Px(52)));
-  layout.RowStyles.Add(new RowStyle(SizeType.Absolute,Ui.Px(52)));
+  layout.RowStyles.Add(new RowStyle(SizeType.Absolute,Ui.Px(50)));
+  layout.RowStyles.Add(new RowStyle(SizeType.Absolute,Ui.Px(50)));
   layout.RowStyles.Add(new RowStyle(SizeType.Absolute,Ui.Px(88)));
   layout.RowStyles.Add(new RowStyle(SizeType.Percent,100));
   updateBar.Dock=DockStyle.Fill;updateBar.Margin=new Padding(0,0,0,Ui.Px(10));updateBar.Visible=false;
@@ -1253,7 +1260,9 @@ public class MainForm:Form {
  void UpdateSelection() {
   int count=list.Rows.Count(x=>x.Checked);
   selectionInfo.Text=L.F("{0} von {1} ausgewählt",count,list.Rows.Count);
-  all.Text=(list.Rows.Any(x=>!x.Checked)?L.T("Alle auswählen"):L.T("Auswahl aufheben"));
+  bool some=list.Rows.Any(x=>!x.Checked);
+  all.Text=some?L.T("Alle auswählen"):L.T("Auswahl aufheben");
+  all.Glyph=some?"\uE8B3":"\uE8E6";
  }
  void SetBusy(bool on) {
   busy=on;list.Enabled=!on;

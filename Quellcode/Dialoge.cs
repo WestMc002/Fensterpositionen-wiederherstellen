@@ -26,7 +26,8 @@ public class AboutForm:FixedSizeForm {
   // Normaler Rahmen wie die Hauptfenster (Icon mit gleichem Abstand), Größe fest: siehe FixedSizeForm.
   StartPosition=FormStartPosition.CenterParent;AutoScaleMode=AutoScaleMode.None;
   Font=Ui.UiFont;BackColor=Ui.Bg;ForeColor=Ui.TextColor;Icon=icon;
-  int w=Ui.Px(540),pad=Ui.Px(32),y=Ui.Px(16);
+  // Ab 2.90 620 breit: vier Knöpfe nach der Regel „Knopfgröße und Aussehen“ (mindestens 120) passen nebeneinander.
+  int w=Ui.Px(620),pad=Ui.Px(32),y=Ui.Px(16);
   if(logo!=null) {
    Controls.Add(new LogoView{Logo=logo,BackColor=Ui.Bg,Bounds=new Rectangle(pad,y,w-2*pad,Ui.Px(150))});
    y+=Ui.Px(158);
@@ -60,7 +61,7 @@ public class AboutForm:FixedSizeForm {
   guideButton.Click+=(s,e)=>{try{Process.Start(guide);}catch(Exception ex){MessageBox.Show(this,ex.Message);}};
   var backupButton=new ModernButton(L.T("Sicherungen"),ButtonKind.Secondary,"\uE838");
   backupButton.Click+=openBackups;
-  var traceButton=new ModernButton(L.T("Protokolle"),ButtonKind.Secondary,"\uE81C");
+  var traceButton=new ModernButton(L.T("Protokolle"),ButtonKind.Secondary,"\uE8A5");
   traceButton.Click+=(s,e)=>{
    try{Directory.CreateDirectory(TraceLog.Folder);Process.Start(Store.ExplorerExe,"\""+TraceLog.Folder+"\"");}
    catch(Exception ex){MessageBox.Show(this,ex.Message);}
@@ -68,11 +69,11 @@ public class AboutForm:FixedSizeForm {
   var closeButton=new ModernButton(L.T("Schließen"),ButtonKind.Primary,null);
   closeButton.DialogResult=DialogResult.OK;
   var buttons=new[]{guideButton,backupButton,traceButton,closeButton};
-  int total=0;foreach(var b in buttons)total+=b.Width;total+=Ui.Px(8)*(buttons.Length-1);
+  int total=0;foreach(var b in buttons)total+=b.Width;total+=Ui.Px(10)*(buttons.Length-1);
   int bx=(w-total)/2;
-  foreach(var b in buttons){b.Location=new Point(bx,y);bx+=b.Width+Ui.Px(8);Controls.Add(b);}
+  foreach(var b in buttons){b.Location=new Point(bx,y);bx+=b.Width+Ui.Px(10);Controls.Add(b);}
   AcceptButton=closeButton;CancelButton=closeButton;
-  y+=Ui.Px(38)+Ui.Px(16);
+  y+=Ui.Px(36)+Ui.Px(16);
   Controls.Add(new Label{Text="© "+year+" Günther Schoder",Font=Ui.SmallFont,ForeColor=Ui.Muted,BackColor=Ui.Bg,TextAlign=ContentAlignment.MiddleCenter,Bounds=new Rectangle(0,y,w,Ui.Px(22))});
   y+=Ui.Px(22)+Ui.Px(18);
   ClientSize=new Size(w,y);
@@ -82,7 +83,7 @@ public class AboutForm:FixedSizeForm {
  // "Details"), Knopf rechts neben beiden Zeilen. "Automatisch prüfen" und "Automatisch aktualisieren" stehen ab 2.78
  // in den Einstellungen; ist die Prüfung aus, zeigt die zweite Zeile bei "Aktuell" und "Noch nicht geprüft"
  // "Automatische Prüfung aus" (Datum der letzten Prüfung im Tooltip). uy = Beginn der Zeile, X0 = Beginn der Werte.
- static Font titleFont,detailFont,smallGlyphFont;
+ static Font titleFont,detailFont;
  GlyphView statusGlyph;Label statusText,statusDetail,moreLink;ModernButton statusButton;
  Panel moreBox;TextBox moreText;
  UpdateHooks hooks;Card updateCard;
@@ -101,7 +102,6 @@ public class AboutForm:FixedSizeForm {
   hooks=updates;updateCard=card;uy=top;
   if(titleFont==null)titleFont=new Font("Segoe UI",9.5f);
   if(detailFont==null)detailFont=new Font("Segoe UI",8.75f);
-  if(smallGlyphFont==null&&Ui.IconFont!=null)smallGlyphFont=new Font(Ui.IconFont.FontFamily,10f);
   updateTips=new ModernToolTip();
   card.Controls.Add(new Label{Text=L.T("Updates"),Font=Ui.SmallFont,ForeColor=Ui.Muted,BackColor=Ui.Surface,TextAlign=ContentAlignment.MiddleLeft,Bounds=new Rectangle(Ui.Px(16),uy+Ui.Px(2),Ui.Px(96),Ui.Px(22))});
   statusGlyph=new GlyphView{BackColor=Ui.Surface,Bounds=new Rectangle(X0,uy+Ui.Px(2),Ui.Px(20),Ui.Px(22))};
@@ -114,7 +114,8 @@ public class AboutForm:FixedSizeForm {
   moreText=new TextBox{Multiline=true,ReadOnly=true,WordWrap=true,BorderStyle=BorderStyle.None,BackColor=Ui.Bg,ForeColor=Ui.TextColor,Font=detailFont,Dock=DockStyle.Fill,TabStop=false};
   // Schmale Bildlaufleiste wie in Windows 11 (ab 2.82).
   moreBox.Controls.Add(SlimScroll.Wrap(moreText));
-  statusButton=new ModernButton(L.T("Jetzt prüfen"),ButtonKind.Secondary,"\uE72C"){Height=Ui.Px(30),Margin=new Padding(0),GlyphFont=smallGlyphFont};
+  // Knopf wie in einer Kartenzeile (Regel „Knopfgröße und Aussehen“ 6.: 32 hoch, mindestens 96, Symbol links).
+  statusButton=new ModernButton(L.T("Jetzt prüfen"),ButtonKind.Secondary,"\uE72C",ButtonSize.Row){Margin=new Padding(0)};
   statusButton.Click+=async(s,e)=>await StatusButtonClick();
   foreach(Control c in new Control[]{statusGlyph,statusText,statusDetail,moreLink,moreBox,statusButton})card.Controls.Add(c);
   statusButton.BringToFront();
@@ -340,8 +341,9 @@ public class AddProgramForm:FixedSizeForm {
   refresh.Location=new Point(pad,y);
   refresh.Click+=(s,e)=>LoadWindows();
   Controls.Add(refresh);
-  addButton=new ModernButton(L.T("Hinzufügen"),ButtonKind.Primary,null);
+  addButton=new ModernButton(L.T("Hinzufügen"),ButtonKind.Primary,"\uE710");
   var cancel=new ModernButton(L.T("Abbrechen"),ButtonKind.Secondary,null);
+  ModernButton.SameWidth(cancel,addButton);
   cancel.DialogResult=DialogResult.Cancel;
   // Wie bei den Einstellungsseiten: "Abbrechen" links, Primärknopf ganz rechts, 10 Abstand.
   addButton.Location=new Point(w-pad-addButton.Width,y);
@@ -349,7 +351,7 @@ public class AddProgramForm:FixedSizeForm {
   addButton.Click+=(s,e)=>Accept();
   Controls.Add(cancel);Controls.Add(addButton);
   CancelButton=cancel;
-  y+=Ui.Px(38)+Ui.Px(20);
+  y+=Ui.Px(36)+Ui.Px(20);
   ClientSize=new Size(w,y);
   // Im Hauptfenster füllt die Seite den Inhaltsbereich: Liste wächst mit, Name und Knöpfe bleiben unten.
   // (Anker erst nach der endgültigen Startgröße setzen, sonst stimmen die Abstände nicht.)
@@ -512,7 +514,7 @@ public class OneTimeAlignForm:FixedSizeForm {
   intro=new Label{Text=L.T("Ein beliebiges offenes Fenster anklicken oder unten in der Liste wählen, dann die Richtung anklicken. Es wird nicht in die Liste der Programme aufgenommen und nichts gespeichert."),Font=Ui.SmallFont,ForeColor=Ui.Muted,BackColor=Ui.Bg,Tag="muted"};
   Controls.Add(intro);
   card=new Card{Size=new Size(Ui.Px(600),Ui.Px(64))};
-  pick=new ModernButton(L.T("Fenster anklicken"),ButtonKind.Primary,"\uE7C9");
+  pick=new ModernButton(L.T("Fenster anklicken"),ButtonKind.Primary,"\uE7C9",ButtonSize.Row);
   pick.Click+=(s,e)=>StartPick();
   windowTitle=new Label{Text=L.T("Noch kein Fenster gewählt"),Font=Ui.UiSemibold,ForeColor=Ui.TextColor,BackColor=Ui.Surface,AutoEllipsis=true,UseMnemonic=false};
   windowDetail=new Label{Text=L.T("„Fenster anklicken“ und danach auf das gewünschte Fenster klicken – oder unten in der Liste wählen"),Font=Ui.SmallFont,ForeColor=Ui.Muted,BackColor=Ui.Surface,Tag="muted",AutoEllipsis=true,UseMnemonic=false};
@@ -523,7 +525,8 @@ public class OneTimeAlignForm:FixedSizeForm {
   string[] names={L.T("Oben"),L.T("Unten"),L.T("Links"),L.T("Rechts"),L.T("↔ Mitte"),L.T("↕ Mitte")};
   string[] glyphs={"\uE74A","\uE74B","\uE72B","\uE72A",null,null};
   for(int i=0;i<modes.Length;i++) {
-   var button=new ModernButton(names[i],ButtonKind.Secondary,glyphs[i]);
+   // Knopfleiste (36 hoch); sechs Richtungen passen mit mindestens 120 nicht in die Seite, daher Breite nach Text.
+   var button=new ModernButton(names[i],ButtonKind.Secondary,glyphs[i],ButtonSize.Bar){MinWidth=0};
    string mode=modes[i],name=names[i];
    button.Click+=async(s,e)=>await Apply(mode,name);
    directions.Add(button);Controls.Add(button);
@@ -534,8 +537,8 @@ public class OneTimeAlignForm:FixedSizeForm {
   // Links: offene Fenster zum Auswählen (falls das Fenster verdeckt ist), rechts: zuletzt ausgerichtet.
   listTitle=new Label{Text=L.T("Offene Fenster"),Font=Ui.UiSemibold,ForeColor=Ui.TextColor,BackColor=Ui.Bg,AutoSize=true};
   Controls.Add(listTitle);
-  refresh=new ModernButton(L.T("Aktualisieren", "Anzeige"),ButtonKind.Ghost,"\uE72C");
-  refresh.Height=Ui.Px(32);refresh.Margin=new Padding(0);
+  refresh=new ModernButton(L.T("Aktualisieren", "Anzeige"),ButtonKind.Ghost,"\uE72C",ButtonSize.Row){MinWidth=0};
+  refresh.Margin=new Padding(0);
   refresh.Click+=(s,e)=>LoadWindows();
   Controls.Add(refresh);
   listCard=new Card{Padding=new Padding(Ui.Px(4))};
@@ -592,8 +595,8 @@ public class OneTimeAlignForm:FixedSizeForm {
   card.Bounds=new Rectangle(pad,y,inner,Ui.Px(64));
   y+=card.Height+Ui.Px(16);
   int x=pad;
-  foreach(var button in directions){button.Location=new Point(x,y);x+=button.Width+Ui.Px(6);}
-  y+=Ui.Px(38)+Ui.Px(10);
+  foreach(var button in directions){button.Location=new Point(x,y);x+=button.Width+Ui.Px(10);}
+  y+=Ui.Px(36)+Ui.Px(10);
   status.Bounds=new Rectangle(pad,y+Ui.Px(4),inner,Ui.Px(32));
   y+=Ui.Px(40)+Ui.Px(12);
   int gapBetween=Ui.Px(16);
@@ -1069,8 +1072,8 @@ public class AlignRulesForm:FixedSizeForm {
     rowPanel.Controls.Add(field);rowPanel.Controls.Add(refLabel);
     fields[i]=box;labels[i]=refLabel;
    }
-   var measure=new ModernButton(L.T("Messen"),ButtonKind.Ghost,null);
-   measure.Height=Ui.Px(28);measure.Margin=new Padding(0);
+   var measure=new ModernButton(L.T("Messen"),ButtonKind.Ghost,null,ButtonSize.Row){MinWidth=0};
+   measure.Margin=new Padding(0);
    placers.Add(()=>measure.Location=new Point(colX+colW.Sum()+(measureW-measure.Width)/2,lineTop+(lineH-measure.Height)/2));
    var measured=entry;
    measure.Click+=(s,e)=>Measure(measured);
@@ -1109,16 +1112,17 @@ public class AlignRulesForm:FixedSizeForm {
   // Fehler rot, „Gespeichert“ und Messergebnisse verschwinden nach 5 s und machen der Meldung davor wieder Platz).
   status=new StatusLine();
   Controls.Add(status);
-  standard=new ModernButton(L.T("Standard"),ButtonKind.Secondary,"");
+  standard=new ModernButton(L.T("Standard"),ButtonKind.Secondary,"\uE7A7");
   standard.Click+=(s,e)=>ResetToDefaults();
-  ok=new ModernButton(L.T("Speichern"),ButtonKind.Primary,null);
+  ok=new ModernButton(L.T("Speichern"),ButtonKind.Primary,"\uE74E");
   cancel=new ModernButton(L.T("Abbrechen"),ButtonKind.Secondary,null);
+  ModernButton.SameWidth(cancel,ok);
   cancel.DialogResult=DialogResult.Cancel;
   ok.Click+=(s,e)=>Accept();
   Controls.Add(standard);Controls.Add(cancel);Controls.Add(ok);
   AcceptButton=ok;CancelButton=cancel;
   // Starthöhe: Beschreibung, Tabelle, Statuszeile und Knöpfe; im Hauptfenster füllt die Seite den Inhaltsbereich.
-  ClientSize=new Size(w,Ui.Px(4)+DescriptionHeight(inner)+Ui.Px(14)+card.Height+Ui.Px(16)+Ui.Px(38)+Ui.Px(20));
+  ClientSize=new Size(w,Ui.Px(4)+DescriptionHeight(inner)+Ui.Px(14)+card.Height+Ui.Px(16)+Ui.Px(36)+Ui.Px(20));
   Resize+=(s,e)=>Arrange();
   HandleCreated+=(s,e)=>{Arrange();PerformLayout();};
   Arrange();
@@ -1214,7 +1218,7 @@ public class AlignRulesForm:FixedSizeForm {
   int descriptionHeight=DescriptionHeight(inner);
   description.Bounds=new Rectangle(pad,y,inner,descriptionHeight);
   y+=descriptionHeight+Ui.Px(14);
-  int buttonsTop=ClientSize.Height-Ui.Px(20)-Ui.Px(38);
+  int buttonsTop=ClientSize.Height-Ui.Px(20)-Ui.Px(36);
   int cardHeight=Math.Max(head+rowH+2*CardHead.Gap+2,buttonsTop-Ui.Px(16)-y);
   card.Bounds=new Rectangle(pad,y,inner,cardHeight);
   buttonsTop=card.Bottom+Ui.Px(16);
@@ -1399,18 +1403,19 @@ public class ImportPreviewForm:FixedSizeForm {
   y=AddSwitch(network,L.F("Programme mit Netzwerkpfad oder indirektem Ziel übernehmen ({0}) – Windows meldet sich dabei eventuell mit deinem Benutzerkonto am Server an",networkCount),networkCount>0,pad,y,inner);
   y=AddSwitch(special,L.F("Sonderfälle freigegebener Programme übernehmen ({0}) – Dienst neu starten, geplante Aufgabe beenden",specialCount),specialCount>0,pad,y,inner);
   y+=Ui.Px(14);
-  var all=new ModernButton(L.T("Alle anhaken"),ButtonKind.Secondary,null);
+  var all=new ModernButton(L.T("Alle anhaken"),ButtonKind.Secondary,"\uE8B3");
   all.Location=new Point(pad,y);
   all.Enabled=programs.Any(NeedsApproval);
   all.Click+=(s,e)=>{foreach(ImportItem item in items.Items)if(NeedsApproval(item))item.Approved=true;items.Invalidate();};
-  var import=new ModernButton(L.T("Importieren"),ButtonKind.Primary,null);
+  var import=new ModernButton(L.T("Importieren"),ButtonKind.Primary,"\uE896");
   var cancel=new ModernButton(L.T("Abbrechen"),ButtonKind.Secondary,null);
+  ModernButton.SameWidth(cancel,import);
   import.DialogResult=DialogResult.OK;cancel.DialogResult=DialogResult.Cancel;
   import.Location=new Point(w-pad-import.Width,y);
   cancel.Location=new Point(import.Left-Ui.Px(10)-cancel.Width,y);
   Controls.Add(all);Controls.Add(cancel);Controls.Add(import);
   CancelButton=cancel;AcceptButton=cancel;
-  y+=Ui.Px(38)+Ui.Px(20);
+  y+=Ui.Px(36)+Ui.Px(20);
   ClientSize=new Size(w,y);
   ActiveControl=cancel;
   FormClosed+=(s,e)=>tips.Dispose();
@@ -1540,7 +1545,10 @@ public class ForceKillForm:FixedSizeForm {
   y+=Ui.Px(88);
   var always=new ModernButton(L.T("Immer ohne Rückfrage"),ButtonKind.Secondary,null);
   var keep=new ModernButton(L.T("Nicht beenden"),ButtonKind.Secondary,null);
-  var kill=new ModernButton(L.T("Beenden", "Programm"),ButtonKind.Primary,null);
+  // Riskante Rückfrage (Regel „Knopfgröße und Aussehen“ 2., ergänzt 21.12.2026): erzwungenes „Beenden“ rot mit E7E8,
+  // „Nicht beenden“ ohne Symbol; beide gleich breit, mindestens 120 × 36.
+  var kill=new ModernButton(L.T("Beenden", "Programm"),ButtonKind.Danger,"\uE7E8");
+  ModernButton.SameWidth(keep,kill);
   always.Location=new Point(pad,y);
   kill.Location=new Point(w-pad-kill.Width,y);
   keep.Location=new Point(kill.Left-Ui.Px(10)-keep.Width,y);
@@ -1549,7 +1557,7 @@ public class ForceKillForm:FixedSizeForm {
   keep.DialogResult=DialogResult.Cancel;
   Controls.Add(always);Controls.Add(keep);Controls.Add(kill);
   CancelButton=keep;AcceptButton=keep;
-  y+=Ui.Px(38)+Ui.Px(20);
+  y+=Ui.Px(36)+Ui.Px(20);
   ClientSize=new Size(w,y);
   ActiveControl=keep;
  }

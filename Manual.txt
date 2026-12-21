@@ -1,6 +1,6 @@
 ﻿FENSTERPOSITIONEN (RESTORE WINDOW POSITIONS)
 ============================================
-Version 2.89 (file version with build date, e.g. 2.89.2026.1221)
+Version 2.92 (file version with build date, e.g. 2.92.2026.1222)
 Deutsche Anleitung: Anleitung.txt
 Start: double-click "Fensterpositionen wiederherstellen.exe".
 If the folder Resources with Startwerte.json is next to the EXE, these values
@@ -922,6 +922,27 @@ version then starts again at 0.
 
 Version history
 ---------------
+2.92           - Buttons follow the global guidelines of 21.12.2026: button
+                 pairs and questions 120 × 36, equal width, semibold text,
+                 symbols 16 × 16 exactly in the middle of the button; buttons
+                 in card rows and in the notice bar are 32 high.
+               - Every blue button has a symbol: "Save" (disk), "Add" and
+                 "Create" (plus), "Import" (download), "Rename" (pencil);
+                 "Restore" now shows the undo arrow. "Cancel" and questions
+                 without symbol.
+               - Question "Close program": "Close" is red with the power
+                 symbol because unsaved data can be lost; "Don't close"
+                 stays preselected.
+               - Settings: "Open" with document symbol (manual, log files)
+                 or folder symbol (backups), "Export", "Import" and
+                 "Restore" with the uniform symbols; "As administrator" with
+                 shield.
+               - "Select all" or "Clear selection" with symbol.
+               - The About window is a little wider so that the four buttons
+                 fit side by side; the main window is a little wider so that
+                 the align row including "Gap" fits completely.
+               - 2.90 and 2.91 were built but not published.
+
 2.89           - Messages on the pages (settings, "Edges per program", "Align
                  once") now appear consistently in one line with symbol and
                  colour; success messages disappear after 5 seconds, notes,

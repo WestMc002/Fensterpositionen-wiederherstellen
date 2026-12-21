@@ -88,25 +88,26 @@ public class MsgDialog:FixedSizeForm {
   if(index>=buttons.Count)index=0;
   var primary=buttons[index];
   primary.Kind=ButtonKind.Primary;
-  foreach(var b in buttons)b.Width=Math.Max(Ui.Px(110),b.Width);
+  // Rückfragen und Meldungen (Regel „Knopfgröße und Aussehen“ 2.): 120 × 36 ohne Symbol, alle Knöpfe gleich breit.
+  ModernButton.SameWidth(buttons.ToArray());
   int width=textLeft+textWidth+pad;
   int x=width-pad;
   for(int i=buttons.Count-1;i>=0;i--) {
    x-=buttons[i].Width;
    buttons[i].Location=new Point(x,y);
-   x-=Ui.Px(8);
+   x-=Ui.Px(10);
   }
   foreach(var b in buttons)Controls.Add(b);
   if(!String.IsNullOrEmpty(checkText)) {
    check=new CheckBox{Text=checkText,AutoSize=true,Font=Ui.UiFont,ForeColor=Ui.TextColor,BackColor=Ui.Bg,UseMnemonic=false};
    Controls.Add(check);
-   check.Location=new Point(pad,y+(Ui.Px(38)-check.PreferredSize.Height)/2);
+   check.Location=new Point(pad,y+(Ui.Px(36)-check.PreferredSize.Height)/2);
   }
   AcceptButton=primary;
   ActiveControl=primary;
   // Esc wie bei Windows: Ja/Nein → Nein, OK → OK, sonst Abbrechen.
   KeyDown+=(s,e)=>{if(e.KeyCode==Keys.Escape){result=escape;e.Handled=true;Close();}};
-  ClientSize=new Size(width,y+Ui.Px(38)+pad);
+  ClientSize=new Size(width,y+Ui.Px(36)+pad);
  }
 
  void Add(string text,DialogResult value) {
@@ -195,16 +196,19 @@ public class InputDialog:FixedSizeForm {
   error=new StatusLine{Multiline=true,Bounds=new Rectangle(pad,y,inner,Ui.Px(44))};
   Controls.Add(error);
   y+=Ui.Px(44)+Ui.Px(14);
-  var ok=new ModernButton(okText,ButtonKind.Primary,null){Margin=new Padding(0)};
+  // Primärknopf mit Symbol nach der festen Liste: „Anlegen“ wie Hinzufügen E710, „Umbenennen“ wie Bearbeiten E70F.
+  string okGlyph=okText==L.T("Anlegen")?"\uE710":okText==L.T("Umbenennen")?"\uE70F":null;
+  var ok=new ModernButton(okText,ButtonKind.Primary,okGlyph){Margin=new Padding(0)};
   var cancel=new ModernButton(L.T("Abbrechen"),ButtonKind.Secondary,null){Margin=new Padding(0)};
-  ok.Width=Math.Max(Ui.Px(110),ok.Width);cancel.Width=Math.Max(Ui.Px(110),cancel.Width);
+  // Knopfpaar nach der Regel „Knopfgröße und Aussehen“: mindestens 120 × 36, beide gleich breit.
+  ModernButton.SameWidth(cancel,ok);
   ok.Location=new Point(width-pad-ok.Width,y);
   cancel.Location=new Point(ok.Left-Ui.Px(10)-cancel.Width,y);
   ok.Click+=(s,e)=>Accept();
   cancel.Click+=(s,e)=>{DialogResult=DialogResult.Cancel;Close();};
   Controls.Add(cancel);Controls.Add(ok);
   AcceptButton=ok;CancelButton=cancel;
-  ClientSize=new Size(width,y+Ui.Px(38)+pad);
+  ClientSize=new Size(width,y+Ui.Px(36)+pad);
   ActiveControl=box;
   box.SelectAll();
  }

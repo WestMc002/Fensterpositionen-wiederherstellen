@@ -2978,10 +2978,11 @@ else { Start-Program $false }
     }
 
 // Hinweisleiste oben im Hauptfenster: neue Version mit "Jetzt aktualisieren", "Release-Seite" und "Später".
+// Knöpfe wie in einer Kartenzeile (Regel „Knopfgröße und Aussehen“ 6., ab 2.90): 32 hoch, mindestens 96, 10 Abstand.
 public class UpdateBar:Control {
- public readonly ModernButton Install=new ModernButton(L.T("Jetzt aktualisieren"),ButtonKind.Primary,"\uE896");
- public readonly ModernButton Page=new ModernButton(L.T("Release-Seite"),ButtonKind.Secondary,"\uE774");
- public readonly ModernButton Later=new ModernButton(L.T("Später"),ButtonKind.Ghost,null);
+ public readonly ModernButton Install=new ModernButton(L.T("Jetzt aktualisieren"),ButtonKind.Primary,"\uE896",ButtonSize.Row);
+ public readonly ModernButton Page=new ModernButton(L.T("Release-Seite"),ButtonKind.Secondary,"\uE774",ButtonSize.Row);
+ public readonly ModernButton Later=new ModernButton(L.T("Später"),ButtonKind.Ghost,null,ButtonSize.Row);
  public UpdateBar() {
   SetStyle(ControlStyles.UserPaint|ControlStyles.AllPaintingInWmPaint|ControlStyles.OptimizedDoubleBuffer|ControlStyles.ResizeRedraw|ControlStyles.SupportsTransparentBackColor,true);
   BackColor=Ui.Bg;
@@ -2996,7 +2997,7 @@ public class UpdateBar:Control {
   foreach(var b in new[]{Later,Page,Install}) {
    x-=b.Width;
    b.Location=new Point(x,(Height-b.Height)/2);
-   x-=Ui.Px(8);
+   x-=Ui.Px(10);
   }
  }
  protected override void OnPaint(PaintEventArgs e) {
