@@ -94,11 +94,11 @@ namespace Fensterpositionen
                 }
                 string detail = ex.Message;
                 if (ex.InnerException != null && ex.InnerException.Message != ex.Message) detail += "\r\n" + ex.InnerException.Message;
-                if (http != null && (int)http.StatusCode == 403) throw Fail(TextId.TooManyRequests, detail);
+                if (http != null && (int)http.StatusCode == 403) throw Fail("Zu viele Anfragen.", detail);
                 if (ex.Status == WebExceptionStatus.NameResolutionFailure || ex.Status == WebExceptionStatus.ProxyNameResolutionFailure
-                    || ex.Status == WebExceptionStatus.ConnectFailure) throw Fail(TextId.NoConnection, detail);
-                if (ex.Status == WebExceptionStatus.Timeout) throw Fail(TextId.NoResponse, detail);
-                throw Fail(TextId.NotReachable, detail);
+                    || ex.Status == WebExceptionStatus.ConnectFailure) throw Fail("Keine Verbindung.", detail);
+                if (ex.Status == WebExceptionStatus.Timeout) throw Fail("Keine Antwort.", detail);
+                throw Fail("Nicht erreichbar.", detail);
             }
             catch (IOException ex)
             {
@@ -110,7 +110,7 @@ namespace Fensterpositionen
             catch { obj = null; }
             string tag = obj != null && obj.ContainsKey("tag_name") ? obj["tag_name"] as string : null;
             string version = (tag ?? "").TrimStart('v', 'V').Trim();
-            if (Parse(version) == null) throw Fail(TextId.ResponseUnreadable, null); // ohne „Details“
+            if (Parse(version) == null) throw Fail("Antwort unlesbar.", null); // ohne „Details“
 
             var info = new ReleaseInfo { Version = version, PageUrl = ReleasesPage };
             string url = obj.ContainsKey("html_url") ? obj["html_url"] as string : null;
@@ -143,7 +143,7 @@ namespace Fensterpositionen
             if (zipUrl == null) return info; // kein passendes ZIP: nur die Release-Seite
             if (manifestUrl == null)
             {
-                info.Problem = Texte.Get(TextId.NotSigned);
+                info.Problem = L.T("Nicht signiert.");
                 info.ProblemDetail = "Im Release fehlt die Signatur (" + wantedManifest + "). Fensterpositionen installiert nur signierte Updates.";
                 return info;
             }
@@ -151,7 +151,7 @@ namespace Fensterpositionen
             try { manifest = DownloadSmall(manifestUrl, 8192); }
             catch (Exception ex)
             {
-                info.Problem = Texte.Get(TextId.SignatureUnreadable);
+                info.Problem = L.T("Signatur nicht lesbar.");
                 info.ProblemDetail = "Die Signatur konnte nicht geladen werden: " + ex.Message;
                 return info;
             }
@@ -166,9 +166,9 @@ namespace Fensterpositionen
         }
 
         /// <summary>Feste Kurzmeldung mit technischem Originaltext für „Details“ (null = ohne „Details“).</summary>
-        private static Exception Fail(TextId id, string detail)
+        private static Exception Fail(string id, string detail)
         {
-            var ex = Texte.Fail(id);
+            var ex = L.Fail(id);
             ex.Data["Detail"] = detail ?? "";
             return ex;
         }
@@ -194,8 +194,8 @@ namespace Fensterpositionen
         private const string ManifestProgram = "Fensterpositionen wiederherstellen";
         // Die Windows-Oberfläche gehört einem anderen Benutzerkonto (z. B. „Als anderer Benutzer ausführen“): kein Neustart
         // in deren Konto, sondern Hinweis, Fensterpositionen im eigenen Konto normal zu starten (Befund P2 aus 2.73).
-        private static string OtherUserText { get { return Texte.Get(TextId.OtherUserText); } }
-        private static string ElevatedText { get { return Texte.Get(TextId.ElevatedText); } }
+        private static string OtherUserText { get { return L.T("Fensterpositionen läuft mit Administratorrechten unter einem anderen Benutzerkonto als die Windows-Oberfläche. Bitte Fensterpositionen in diesem Benutzerkonto normal starten (nicht „Als Administrator“) und dann aktualisieren."); } }
+        private static string ElevatedText { get { return L.T("Fensterpositionen läuft gerade mit Administratorrechten. Bitte Fensterpositionen normal starten (nicht „Als Administrator“) und dann aktualisieren."); } }
 
         // ------------------------------------------------------------------ Signatur
 
@@ -214,7 +214,7 @@ namespace Fensterpositionen
         {
             sha = null;
             detail = null;
-            string Invalid = Texte.Get(TextId.SignatureInvalid);
+            string Invalid = L.T("Signatur ungültig.");
             byte[] marker = Encoding.ASCII.GetBytes("\nSignatur=");
             int at = IndexOf(data, marker);
             if (at < 0) { detail = "Im Manifest fehlt die Zeile „Signatur=“."; return Invalid; }
@@ -316,7 +316,7 @@ namespace Fensterpositionen
                 while ((n = stream.Read(buffer, 0, buffer.Length)) > 0)
                 {
                     ms.Write(buffer, 0, n);
-                    if (ms.Length > max) throw Texte.Fail(TextId.ResponseTooLarge);
+                    if (ms.Length > max) throw L.Fail("Antwort zu groß.");
                 }
                 return ms.ToArray();
             }
@@ -334,7 +334,7 @@ namespace Fensterpositionen
             {
                 using (var response = (HttpWebResponse)request.GetResponse())
                 {
-                    if (response.ContentLength > max) throw Texte.Fail(TextId.UpdateLargerThanExpected);
+                    if (response.ContentLength > max) throw L.Fail("Das Update ist größer als erwartet.");
                     long expected = response.ContentLength > 0 ? response.ContentLength : max;
                     using (var stream = response.GetResponseStream())
                     using (var fs = new FileStream(file, FileMode.CreateNew, FileAccess.Write))
@@ -345,7 +345,7 @@ namespace Fensterpositionen
                         while ((n = stream.Read(buffer, 0, buffer.Length)) > 0)
                         {
                             total += n;
-                            if (total > max) throw Texte.Fail(TextId.UpdateLargerThanExpected);
+                            if (total > max) throw L.Fail("Das Update ist größer als erwartet.");
                             fs.Write(buffer, 0, n);
                             int percent = (int)Math.Min(100, total * 100 / Math.Max(1, expected));
                             if (progress != null && percent != last) { last = percent; progress(percent); }
@@ -376,7 +376,7 @@ namespace Fensterpositionen
                 while ((n = stream.Read(buffer, 0, buffer.Length)) > 0)
                 {
                     ms.Write(buffer, 0, n);
-                    if (ms.Length > max) throw Texte.Fail(TextId.FileTooLarge);
+                    if (ms.Length > max) throw L.Fail("Die Datei ist zu groß.");
                 }
                 return ms.ToArray();
             }
@@ -391,7 +391,7 @@ namespace Fensterpositionen
         /// <summary>Ein früheres Update wurde nicht abgeschlossen – „Jetzt aktualisieren“ bietet dann die Wiederherstellung an.</summary>
         public static bool RepairPending { get { return InstallBlocker() == PendingText; } }
 
-        private static string NoZip { get { return Texte.Get(TextId.NoZipInRelease); } }
+        private static string NoZip { get { return L.T("Im Release ist keine passende ZIP-Datei."); } }
 
         /// <summary>
         /// Warum nicht installiert wird (null = kann installiert werden):
@@ -404,7 +404,7 @@ namespace Fensterpositionen
         public static string InstallBlocker()
         {
             if (InProjectFolder)
-                return Texte.Get(TextId.InProjectFolder);
+                return L.T("Im Projektordner (mit Erstellen.bat) wird nicht automatisch aktualisiert – dort entsteht die EXE beim Erstellen.");
             // mit Administratorrechten nur aktualisieren, wenn es auf diesem System keine normalen Rechte gibt (dann über
             // den geschützten Arbeitsordner unter ProgramData); sonst mit normalen Rechten neu starten (RestartUnelevated)
             if (IsElevated && !AlwaysElevated)
@@ -466,7 +466,7 @@ namespace Fensterpositionen
                 try { pipe = CreateRestartPipe(token); }
                 catch (Exception ex)
                 {
-                    TraceLog.Write("Update: Neustart mit normalen Rechten nicht möglich – Kanal für den Updateauftrag nicht angelegt: " + Texte.De(ex));
+                    TraceLog.Write("Update: Neustart mit normalen Rechten nicht möglich – Kanal für den Updateauftrag nicht angelegt: " + L.De(ex));
                     return false;
                 }
                 using (pipe)
@@ -482,10 +482,10 @@ namespace Fensterpositionen
                     sta.IsBackground = true;
                     Stopwatch timer = Stopwatch.StartNew();
                     sta.Start();
-                    if (!sta.Join(10000)) failure = Texte.Fail(TextId.ExplorerNoResponse);
+                    if (!sta.Join(10000)) failure = L.Fail("Der Explorer hat nicht geantwortet.");
                     if (failure != null)
                     {
-                        TraceLog.Write("Update: Neustart mit normalen Rechten nicht möglich: " + Texte.De(failure));
+                        TraceLog.Write("Update: Neustart mit normalen Rechten nicht möglich: " + L.De(failure));
                         return false;
                     }
                     // Auftrag übergeben und Bestätigung abwarten (zusammen mit dem Start höchstens 10 s, mindestens 5 s)
@@ -500,7 +500,7 @@ namespace Fensterpositionen
                     return false;
                 }
             }
-            catch (Exception ex) { TraceLog.Write("Update: Neustart mit normalen Rechten nicht möglich: " + Texte.De(ex)); return false; }
+            catch (Exception ex) { TraceLog.Write("Update: Neustart mit normalen Rechten nicht möglich: " + L.De(ex)); return false; }
         }
 
         // ------------------------------------------------------------------ Updateauftrag über eine Named Pipe (ab 2.79)
@@ -615,7 +615,7 @@ namespace Fensterpositionen
                     return null;
                 }
             }
-            catch (Exception ex) { return "Updateauftrag nicht übernommen: " + Texte.De(ex); }
+            catch (Exception ex) { return "Updateauftrag nicht übernommen: " + L.De(ex); }
         }
 
         /// <summary>
@@ -913,7 +913,7 @@ namespace Fensterpositionen
         /// (Englisch, Globale Richtlinien „Sprachen“). Das Update-Skript stammt aus der bisherigen Version; Manual.txt kommt
         /// deshalb erst mit dem zweiten Update nach der Umstellung auf den PC (beim ersten liegt sie nur im ZIP).
         /// </summary>
-        private const string ExeName = "Fensterpositionen wiederherstellen.exe", ManualName = Texte.ManualGerman, ManualEnName = Texte.ManualEnglish;
+        private const string ExeName = "Fensterpositionen wiederherstellen.exe", ManualName = L.ManualGerman, ManualEnName = L.ManualEnglish;
 
         // Ergebnis bis 2.67: eine gemeinsame Datei (nur noch, wenn ein altes Skript die neue EXE startet oder eine
         // Wiederherstellung eine ältere EXE zurückbringt). Ab 2.68 je Installationsziel und Versuch eine eigene Datei;
@@ -957,7 +957,7 @@ namespace Fensterpositionen
         {
             // nur ein Update zur Zeit: von Hand und automatisch teilen sich diese Sperre; sie bleibt nach dem Start
             // des Skripts gesetzt, weil sich das Programm danach beendet
-            if (Interlocked.CompareExchange(ref _busy, 1, 0) != 0) throw Texte.Fail(TextId.UpdateRunning);
+            if (Interlocked.CompareExchange(ref _busy, 1, 0) != 0) throw L.Fail("Ein Update läuft bereits.");
             bool started = false;
             try
             {
@@ -980,7 +980,7 @@ namespace Fensterpositionen
         /// <summary>„Update“ bzw. „Wiederherstellung“ in der Sprache der Oberfläche (für Meldungen).</summary>
         private static Msg WhatMsg(string what)
         {
-            return Texte.Both(what == "Update" ? TextId.WhatUpdate : TextId.WhatRepair);
+            return L.Both(what == "Update" ? "Update" : "Wiederherstellung");
         }
 
         /// <summary>Wirft eine als „verschoben“ markierte Ausnahme, wenn BeforeStart noch laufende Arbeit meldet.</summary>
@@ -989,7 +989,7 @@ namespace Fensterpositionen
             Func<Msg> check = BeforeStart;
             Msg still = check != null ? check() : null;
             if (still == null) return;
-            var later = Texte.Fail(TextId.WhatPostponed, WhatMsg(what), still);
+            var later = L.Fail("{0} verschoben: {1}", WhatMsg(what), still);
             later.Data["Verschoben"] = true;
             throw later;
         }
@@ -1040,7 +1040,7 @@ namespace Fensterpositionen
         }
 
         private static int _busy;
-        private static string Running { get { return Texte.Get(TextId.UpdateRunning); } }
+        private static string Running { get { return L.T("Ein Update läuft bereits."); } }
 
         /// <summary>
         /// Name der Sperre, die Update- und Reparatur-Skript bis zum Ende des Dateiaustauschs bzw. der Rücksicherung
@@ -1079,19 +1079,19 @@ namespace Fensterpositionen
         {
             if (release.Problem != null)
             {
-                Exception unsigned = new TextException(Texte.Known(release.Problem));
+                Exception unsigned = new TextException(L.Known(release.Problem));
                 unsigned.Data["Detail"] = release.ProblemDetail;
                 throw unsigned;
             }
-            if (string.IsNullOrEmpty(release.ZipUrl) || string.IsNullOrEmpty(release.Sha256) || release.Manifest == null) throw Texte.Fail(TextId.NoZipInRelease);
+            if (string.IsNullOrEmpty(release.ZipUrl) || string.IsNullOrEmpty(release.Sha256) || release.Manifest == null) throw L.Fail("Im Release ist keine passende ZIP-Datei.");
             string blocker = InstallBlocker();
-            if (blocker != null) throw new TextException(Texte.Known(blocker));
-            if (ScriptRunning()) throw Texte.Fail(TextId.UpdateRunning);
+            if (blocker != null) throw new TextException(L.Known(blocker));
+            if (ScriptRunning()) throw L.Fail("Ein Update läuft bereits.");
             PrepareTls();
             Directory.CreateDirectory(Folder);
             // Aufräumen nur unter der Sperre des Installationsziels; ist sie belegt, läuft gerade ein Update
-            if (!WithTargetLock(CleanupLocked)) throw Texte.Fail(TextId.UpdateRunning);
-            if (PendingRestore() != null) throw Texte.Fail(TextId.PendingText);
+            if (!WithTargetLock(CleanupLocked)) throw L.Fail("Ein Update läuft bereits.");
+            if (PendingRestore() != null) throw L.Fail("Das letzte Update wurde nicht abgeschlossen.");
             // eigener Arbeitsordner je Versuch; der Name beginnt mit der Zielkennung, damit die Sperrprüfung nur Ordner
             // dieses Installationsziels betrachtet
             string attemptId = Guid.NewGuid().ToString("N");
@@ -1102,20 +1102,20 @@ namespace Fensterpositionen
             long limit = MaxZip;
             if (release.ZipSize > 0)
             {
-                if (release.ZipSize > MaxZip) throw Texte.Fail(TextId.UpdateTooLarge);
+                if (release.ZipSize > MaxZip) throw L.Fail("Das Update ist ungewöhnlich groß und wird nicht geladen.");
                 limit = release.ZipSize;
             }
             DownloadLimited(release.ZipUrl, zip, limit, progress);
             if (release.ZipSize > 0 && new FileInfo(zip).Length != release.ZipSize)
             {
                 try { File.Delete(zip); } catch { }
-                throw Texte.Fail(TextId.DownloadIncomplete);
+                throw L.Fail("Download unvollständig.");
             }
             string hash = Sha256Of(zip);
             if (!string.Equals(hash, release.Sha256, StringComparison.OrdinalIgnoreCase))
             {
                 try { File.Delete(zip); } catch { }
-                Exception bad = Texte.Fail(TextId.DownloadDamaged);
+                Exception bad = L.Fail("Download beschädigt.");
                 bad.Data["Detail"] = "Die Prüfsumme (SHA-256) der heruntergeladenen Datei stimmt nicht mit dem signierten Manifest überein.\n" +
                                      "Erwartet: " + release.Sha256 + "\nErhalten: " + hash;
                 throw bad;
@@ -1196,7 +1196,7 @@ namespace Fensterpositionen
             string startFile = StartFileFor(attemptId), readyFile = ReadyFileFor(attemptId);
             string releaseFile = ReleaseFileFor(attemptId), ackFile = AckFileFor(attemptId);
             foreach (string f in new string[] { startFile, readyFile, releaseFile, ackFile }) try { File.Delete(f); } catch { }
-            Msg failed = Texte.Both(TextId.WhatNotStarted, WhatMsg(what));
+            Msg failed = L.Both("{0} nicht gestartet: Der Neustart konnte nicht vorbereitet werden. Es wurde nichts verändert.", WhatMsg(what));
             Process helper = StartRestartHelper(pid, attempt, exe, work, attemptId, startFile, readyFile, ackFile, helperLog, tray);
             DateTime until = DateTime.UtcNow.AddSeconds(20);
             while (!File.Exists(readyFile))
@@ -1216,7 +1216,7 @@ namespace Fensterpositionen
             catch (System.ComponentModel.Win32Exception ex)
             {
                 WriteStartFile(startFile, "ABBRUCH");
-                if (ex.NativeErrorCode == 1223) throw Texte.Fail(TextId.WhatCancelled, WhatMsg(what));
+                if (ex.NativeErrorCode == 1223) throw L.Fail("{0} abgebrochen (Administratorrechte nicht erteilt).", WhatMsg(what));
                 throw;
             }
             catch { WriteStartFile(startFile, "ABBRUCH"); throw; }
@@ -1287,7 +1287,7 @@ namespace Fensterpositionen
         private const string PendingMarker = "Wiederherstellung-offen";
 
         /// <summary>Kurzmeldung für Anwender: Ein Update wurde nicht abgeschlossen (Technisches steht im Fehlerprotokoll).</summary>
-        public static string PendingText { get { return Texte.Get(TextId.PendingText); } }
+        public static string PendingText { get { return L.T("Das letzte Update wurde nicht abgeschlossen."); } }
 
         /// <summary>
         /// Arbeitsordner eines nicht abgeschlossenen Updates für dieses Installationsziel (null = keiner). Nur lesend:
@@ -1574,18 +1574,18 @@ namespace Fensterpositionen
             if (ElevatedWithoutHash(dir))
             {
                 TraceLog.Write("Erhöhte Wiederherstellung abgelehnt: Sicherungen ohne Prüfsumme (Format 2.67).");
-                if (MessageBox.Show(owner, WithoutHashText + "\n\n" + Texte.Get(TextId.OpenDownloadPage),
+                if (MessageBox.Show(owner, WithoutHashText + "\n\n" + L.T("Download-Seite jetzt öffnen?"),
                     "Update", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) == DialogResult.Yes)
                     try { Process.Start(new ProcessStartInfo(ReleasesPage) { UseShellExecute = true }); } catch { }
                 return false;
             }
             if (MessageBox.Show(owner,
-                PendingText + "\n\n" + Texte.Get(TextId.RepairQuestion),
+                PendingText + "\n\n" + L.T("Fensterpositionen stellt jetzt die vorherige Version wieder her und startet danach neu.\n\nJetzt wiederherstellen?"),
                 "Update", MessageBoxButtons.YesNo, MessageBoxIcon.Information) != DialogResult.Yes) return false;
             try { Repair(dir, tray); return true; }
             catch (Exception ex)
             {
-                TraceLog.Write("Wiederherstellung nicht gestartet: " + Texte.De(ex));
+                TraceLog.Write("Wiederherstellung nicht gestartet: " + L.De(ex));
                 MessageBox.Show(owner, ex.Message, "Update", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return false;
             }
@@ -1607,25 +1607,25 @@ namespace Fensterpositionen
             return false;
         }
 
-        private static string WithoutHashText { get { return Texte.Get(TextId.WithoutHashText); } }
+        private static string WithoutHashText { get { return L.T("Das nicht abgeschlossene Update stammt aus einer älteren Version, deren Sicherungen keine Prüfsumme haben. Mit Administratorrechten wird daraus nichts zurückgesetzt.\n\nBitte Fensterpositionen neu herunterladen (signiertes Paket von GitHub) und die Programmdatei ersetzen."); } }
 
         private static void Repair(string dir, bool tray)
         {
-            if (InProjectFolder) throw Texte.Fail(TextId.NoRepairInProject);
+            if (InProjectFolder) throw L.Fail("Im Projektordner wird nichts zurückgesetzt.");
             string data = Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
             bool protectedDir = string.Equals(Path.GetDirectoryName(dir), data, StringComparison.OrdinalIgnoreCase);
             // Sicherungen aus dem Temp-Ordner nie erhöht zurückkopieren; erhöht nur ohne normale Rechte (AlwaysElevated)
             // und nur aus dem geschützten Arbeitsordner unter ProgramData
             if (IsElevated && !(AlwaysElevated && protectedDir))
-                throw AlwaysElevated ? Texte.Fail(TextId.CannotRepair) : Texte.Fail(TextId.ElevatedText);
+                throw AlwaysElevated ? L.Fail("Die vorherige Version lässt sich nicht automatisch wiederherstellen. Bitte Fensterpositionen neu herunterladen.") : L.Fail("Fensterpositionen läuft gerade mit Administratorrechten. Bitte Fensterpositionen normal starten (nicht „Als Administrator“) und dann aktualisieren.");
             string exe = Application.ExecutablePath;
             bool writable = CanWrite(Path.GetDirectoryName(exe));
             // Sicherungen aus dem Temp-Ordner nie mit Administratorrechten zurückkopieren (jedes Programm des Benutzers
             // könnte sie verändert haben); dort hat das Update ohne Adminrechte gearbeitet, also reichen sie auch jetzt.
             if (!protectedDir && !writable)
-                throw Texte.Fail(TextId.CannotRepair);
+                throw L.Fail("Die vorherige Version lässt sich nicht automatisch wiederherstellen. Bitte Fensterpositionen neu herunterladen.");
             bool elevated = protectedDir;
-            if (elevated && ElevatedWithoutHash(dir)) throw Texte.Fail(TextId.WithoutHashText);
+            if (elevated && ElevatedWithoutHash(dir)) throw L.Fail("Das nicht abgeschlossene Update stammt aus einer älteren Version, deren Sicherungen keine Prüfsumme haben. Mit Administratorrechten wird daraus nichts zurückgesetzt.\n\nBitte Fensterpositionen neu herunterladen (signiertes Paket von GitHub) und die Programmdatei ersetzen.");
             string attemptId = Guid.NewGuid().ToString("N");
             int pid = Process.GetCurrentProcess().Id;
             StringBuilder vars = new StringBuilder();
@@ -1713,10 +1713,10 @@ namespace Fensterpositionen
             string system = Environment.GetFolderPath(Environment.SpecialFolder.System);
             string ps = Path.Combine(system, @"WindowsPowerShell\v1.0\powershell.exe");
             // nur der feste Systempfad, kein Suchen über PATH oder den aktuellen Ordner
-            if (!File.Exists(ps)) throw Texte.Fail(TextId.NoPowerShell);
+            if (!File.Exists(ps)) throw L.Fail("Windows PowerShell wurde nicht gefunden.");
             string arguments = "-NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -EncodedCommand " +
                                Convert.ToBase64String(Encoding.Unicode.GetBytes(Compact(script)));
-            if (arguments.Length > 32000) throw Texte.Fail(TextId.ScriptTooLong);
+            if (arguments.Length > 32000) throw L.Fail("Das Update-Skript ist zu lang.");
             ProcessStartInfo start = new ProcessStartInfo(ps, arguments);
             start.UseShellExecute = true;
             start.WindowStyle = ProcessWindowStyle.Hidden;
@@ -1746,7 +1746,7 @@ namespace Fensterpositionen
                 sb.Append(c);
                 // PowerShell nimmt auch typografische einfache Anführungszeichen als Begrenzer: verdoppeln
                 if (c == '\'' || c == '\u2018' || c == '\u2019' || c == '\u201A' || c == '\u201B') sb.Append(c);
-                if (c == '\n' || c == '\r') throw Texte.Fail(TextId.InvalidUpdatePath);
+                if (c == '\n' || c == '\r') throw L.Fail("Ungültiger Pfad für das Update.");
             }
             sb.Append("'\n");
         }
@@ -2979,9 +2979,9 @@ else { Start-Program $false }
 
 // Hinweisleiste oben im Hauptfenster: neue Version mit "Jetzt aktualisieren", "Release-Seite" und "Später".
 public class UpdateBar:Control {
- public readonly ModernButton Install=new ModernButton(Texte.Get(TextId.UpdateNow),ButtonKind.Primary,"\uE896");
- public readonly ModernButton Page=new ModernButton(Texte.Get(TextId.ReleasePage),ButtonKind.Secondary,"\uE774");
- public readonly ModernButton Later=new ModernButton(Texte.Get(TextId.Later),ButtonKind.Ghost,null);
+ public readonly ModernButton Install=new ModernButton(L.T("Jetzt aktualisieren"),ButtonKind.Primary,"\uE896");
+ public readonly ModernButton Page=new ModernButton(L.T("Release-Seite"),ButtonKind.Secondary,"\uE774");
+ public readonly ModernButton Later=new ModernButton(L.T("Später"),ButtonKind.Ghost,null);
  public UpdateBar() {
   SetStyle(ControlStyles.UserPaint|ControlStyles.AllPaintingInWmPaint|ControlStyles.OptimizedDoubleBuffer|ControlStyles.ResizeRedraw|ControlStyles.SupportsTransparentBackColor,true);
   BackColor=Ui.Bg;

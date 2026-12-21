@@ -76,11 +76,11 @@ public class MsgDialog:FixedSizeForm {
   // Knöpfe: Reihenfolge wie bei Windows, deutsche Beschriftungen.
   DialogResult escape;
   switch(kind) {
-   case MessageBoxButtons.OKCancel: Add("OK",DialogResult.OK);Add(Texte.Get(TextId.Cancel),DialogResult.Cancel);escape=DialogResult.Cancel;break;
-   case MessageBoxButtons.YesNo: Add(Texte.Get(TextId.Yes),DialogResult.Yes);Add(Texte.Get(TextId.No),DialogResult.No);escape=DialogResult.No;break;
-   case MessageBoxButtons.YesNoCancel: Add(Texte.Get(TextId.Yes),DialogResult.Yes);Add(Texte.Get(TextId.No),DialogResult.No);Add(Texte.Get(TextId.Cancel),DialogResult.Cancel);escape=DialogResult.Cancel;break;
-   case MessageBoxButtons.RetryCancel: Add(Texte.Get(TextId.Retry),DialogResult.Retry);Add(Texte.Get(TextId.Cancel),DialogResult.Cancel);escape=DialogResult.Cancel;break;
-   case MessageBoxButtons.AbortRetryIgnore: Add(Texte.Get(TextId.Abort),DialogResult.Abort);Add(Texte.Get(TextId.Retry),DialogResult.Retry);Add(Texte.Get(TextId.Ignore),DialogResult.Ignore);escape=DialogResult.Abort;break;
+   case MessageBoxButtons.OKCancel: Add("OK",DialogResult.OK);Add(L.T("Abbrechen"),DialogResult.Cancel);escape=DialogResult.Cancel;break;
+   case MessageBoxButtons.YesNo: Add(L.T("Ja"),DialogResult.Yes);Add(L.T("Nein"),DialogResult.No);escape=DialogResult.No;break;
+   case MessageBoxButtons.YesNoCancel: Add(L.T("Ja"),DialogResult.Yes);Add(L.T("Nein"),DialogResult.No);Add(L.T("Abbrechen"),DialogResult.Cancel);escape=DialogResult.Cancel;break;
+   case MessageBoxButtons.RetryCancel: Add(L.T("Wiederholen"),DialogResult.Retry);Add(L.T("Abbrechen"),DialogResult.Cancel);escape=DialogResult.Cancel;break;
+   case MessageBoxButtons.AbortRetryIgnore: Add(L.T("Abbrechen", "Abbruch"),DialogResult.Abort);Add(L.T("Wiederholen"),DialogResult.Retry);Add(L.T("Ignorieren"),DialogResult.Ignore);escape=DialogResult.Abort;break;
    default: Add("OK",DialogResult.OK);escape=DialogResult.OK;break;
   }
   result=escape;
@@ -164,7 +164,7 @@ public class MsgDialog:FixedSizeForm {
 // Knöpfe wie bei Unterdialogen: "Abbrechen" links, Primärknopf ganz rechts; Fehler als rote Zeile, das Fenster bleibt offen.
 public class InputDialog:FixedSizeForm {
  readonly TextBox box=new TextBox();
- readonly Label error;
+ readonly StatusLine error;
  readonly Func<string,string> validate;
  public string Value{get{return box.Text.Trim();}}
  public InputDialog(string heading,string prompt,string initial,string okText,Func<string,string> validate) {
@@ -186,15 +186,17 @@ public class InputDialog:FixedSizeForm {
   var field=new Card{Bounds=new Rectangle(pad,y,inner,Ui.Px(36)),Padding=new Padding(Ui.Px(10),Ui.Px(8),Ui.Px(10),0)};
   box.Dock=DockStyle.Fill;box.BorderStyle=BorderStyle.None;box.BackColor=Ui.Surface;box.ForeColor=Ui.TextColor;box.Font=Ui.UiFont;box.MaxLength=40;
   box.Text=initial??"";
-  box.TextChanged+=(s,e)=>error.Text="";
+  box.TextChanged+=(s,e)=>error.Clear();
   field.Controls.Add(box);
   Controls.Add(field);
   y+=field.Height+Ui.Px(6);
-  error=new Label{Text="",Font=Ui.SmallFont,ForeColor=Ui.ErrorColor,BackColor=Ui.Bg,Tag="error",AutoEllipsis=true,UseMnemonic=false,Bounds=new Rectangle(pad,y,inner,Ui.Px(20))};
+  // Eingabehinweis über die Inhaltsbreite direkt über den Knöpfen, bis zwei Zeilen, im Aussehen der Infozeile; der Platz
+  // ist vorgesehen, das Fenster wird dafür nicht höher (ab 2.89, Ausnahme „Eingabehinweise“ der Regel vom 21.12.2026).
+  error=new StatusLine{Multiline=true,Bounds=new Rectangle(pad,y,inner,Ui.Px(44))};
   Controls.Add(error);
-  y+=Ui.Px(20)+Ui.Px(14);
+  y+=Ui.Px(44)+Ui.Px(14);
   var ok=new ModernButton(okText,ButtonKind.Primary,null){Margin=new Padding(0)};
-  var cancel=new ModernButton(Texte.Get(TextId.Cancel),ButtonKind.Secondary,null){Margin=new Padding(0)};
+  var cancel=new ModernButton(L.T("Abbrechen"),ButtonKind.Secondary,null){Margin=new Padding(0)};
   ok.Width=Math.Max(Ui.Px(110),ok.Width);cancel.Width=Math.Max(Ui.Px(110),cancel.Width);
   ok.Location=new Point(width-pad-ok.Width,y);
   cancel.Location=new Point(ok.Left-Ui.Px(10)-cancel.Width,y);
@@ -208,7 +210,7 @@ public class InputDialog:FixedSizeForm {
  }
  void Accept() {
   string message=validate!=null?validate(Value):null;
-  if(message!=null){error.Text=message;box.Focus();box.SelectAll();return;}
+  if(message!=null){error.Show(message,StatusKind.Error);box.Focus();box.SelectAll();return;}
   DialogResult=DialogResult.OK;
   Close();
  }

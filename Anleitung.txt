@@ -1,6 +1,6 @@
 ﻿FENSTERPOSITIONEN
 ================
-Version 2.88 (Dateiversion mit Build-Datum, z.B. 2.88.2026.1213)
+Version 2.89 (Dateiversion mit Build-Datum, z.B. 2.89.2026.1221)
 English manual: Manual.txt
 Start: "Fensterpositionen wiederherstellen.exe" per Doppelklick.
 Liegt neben der EXE der Ordner Resources mit Startwerte.json, werden diese
@@ -54,7 +54,7 @@ die andere.
 Einstellungen
 -------------
 Navigation > Einstellungen öffnet eine eigene Seite mit Karten (eine Spalte,
-ab 900 Pixel Breite zwei, höchstens 1200 Pixel breit). Jede Zeile hat einen
+ab 900 Pixel Breite zwei; die Karten wachsen mit der Fensterbreite). Jede Zeile hat einen
 Titel, darunter grau eine Beschreibung und rechts das Bedienelement.
 - Allgemein: Sprache (Automatisch, Deutsch, English).
 - Programmliste: Zeilenhöhe (Kompakt, Normal, Groß; ab 2.85, Standard Normal).
@@ -66,9 +66,16 @@ Titel, darunter grau eine Beschreibung und rechts das Bedienelement.
 - Sichern und Wiederherstellen: Einstellungen exportieren und importieren,
   Ordner Sicherungen öffnen.
 Die Knöpfe öffnen sofort. Sprache und Schalter gelten erst mit "Speichern"
-(unten rechts; danach erscheint "Einstellungen gespeichert."); "Abbrechen"
-verwirft sie und kehrt zur Programmliste zurück. Läuft gerade ein
-Wiederherstellen oder Speichern, wird nicht gespeichert (Hinweis rot).
+(unten rechts; danach erscheint links daneben "Einstellungen gespeichert." und
+verschwindet nach 5 Sekunden); "Abbrechen" verwirft sie und kehrt zur
+Programmliste zurück. Läuft gerade ein Wiederherstellen oder Speichern, wird
+nicht gespeichert (Hinweis rot, bleibt stehen).
+Meldungen auf den Seiten (Einstellungen, "Kanten je Programm", "Einmalig
+ausrichten") stehen in einer Zeile mit Symbol: grüner Haken für Erfolg
+(verschwindet nach 5 Sekunden, danach erscheint wieder die Meldung davor),
+blaues "i" für Hinweise, orangefarbenes Warnzeichen für Warnungen, rotes
+Zeichen für Fehler; Hinweise, Warnungen und Fehler bleiben stehen. Ist der Text
+zu lang, endet er mit "…", der ganze Text steht dann im Tooltip.
 
 Fenstergröße und -position
 --------------------------
@@ -929,6 +936,31 @@ Da jeder Build eine neue Nebenversion bekommt, ist jeder Ordnername eindeutig,
 auch bei mehreren Builds am selben Tag (v2.1..., v2.2..., v2.3...).
 Für eine neue Hauptversion MAJOR in Erstellen.bat ändern (z.B. 3);
 die Nebenversion beginnt dann wieder bei 0.
+
+2.89           - Meldungen auf den Seiten (Einstellungen, "Kanten je Programm",
+                 "Einmalig ausrichten") stehen jetzt einheitlich in einer Zeile
+                 mit Symbol und Farbe; Erfolgsmeldungen verschwinden nach 5
+                 Sekunden, Hinweise, Warnungen und Fehler bleiben stehen. Zu
+                 lange Texte enden mit "…", der ganze Text steht im Tooltip.
+                 In "Kanten je Programm" steht die Zeile zwischen "Standard"
+                 und "Abbrechen", in den Einstellungen links neben
+                 "Abbrechen". Der Hinweis bei einem ungültigen Namen (z.B.
+                 neue Gruppe) erscheint im selben Aussehen über den Knöpfen
+                 (Globale Richtlinien vom 21.12.2026).
+               - Einstellungen: Die Karten haben keine Höchstbreite mehr und
+                 wachsen mit der Fensterbreite.
+               - "Kanten je Programm": Bei wenig Platz werden zuerst die
+                 Spalten etwas schmaler, damit der Programmname lesbar bleibt.
+               - Die Vorschau beim Importieren lässt sich größer ziehen und
+                 maximieren; die Liste nutzt den Platz. Sie öffnet immer in
+                 der Standardgröße.
+               - Intern: Texte der Oberfläche nach der neuen Technik (deutsche
+                 Texte im Code, englische Tabelle in L.en.cs); weitere
+                 Sprachen lassen sich so leichter beisteuern. Gespeichert wird
+                 die Sprache als Code ("de", "en" oder "Auto"); ältere
+                 Einstellungen werden gelesen.
+               - Erstellen.bat sucht das Signierskript im Ordner "Globale
+                 Signatur" (Rückfall auf "Signatur").
 
 2.88           - Programmliste und "Kanten je Programm": Die Trennlinie direkt
                  unter einer Gruppenzeile geht jetzt über die volle Breite wie

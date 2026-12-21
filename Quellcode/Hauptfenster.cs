@@ -100,32 +100,32 @@ public class MainForm:Form {
   Msg programsMigrated=null,programsError=null;
   if(!DemoMode) {
    try {programsMigrated=Store.MigratePrograms();}
-   catch(Exception ex) {programsError=Texte.Both(TextId.LogProgramsNotMigrated,ex);}
+   catch(Exception ex) {programsError=L.Both("Programmliste konnte nicht in Positionen.json übernommen werden – {0}",ex);}
   }
   profiles=DemoMode?new Dictionary<string,object>():Store.Load();
   // Sprache der Oberfläche (ab 2.77): Automatisch nach Windows, Deutsch oder Englisch; Screenshots immer deutsch.
-  Texte.Language=DemoMode?UiLanguage.DE:LanguageSetting();
+  L.Set(DemoMode?"de":LanguageSetting());
   // Zeilenhöhe der Programmliste (ab 2.85), Screenshots immer Normal.
   ProgramList.RowSize=DemoMode?44:RowSizeSetting();
   if(!DemoMode)activeArrangement=Store.ActiveName(Store.LoadRaw());
   string skipped=null,hiddenNames=null;
   LoadPrograms(out skipped,out hiddenNames);
-  restore=new ModernButton(Texte.Get(TextId.RestoreButton),ButtonKind.Primary,"\uE777");
-  save=new ModernButton(Texte.Get(TextId.SavePositions),ButtonKind.Secondary,"\uE74E");
-  alignTop=new ModernButton(Texte.Get(TextId.EdgeTop),ButtonKind.Secondary,"\uE74A");
-  alignBottom=new ModernButton(Texte.Get(TextId.EdgeBottom),ButtonKind.Secondary,"\uE74B");
-  alignLeft=new ModernButton(Texte.Get(TextId.EdgeLeft),ButtonKind.Secondary,"\uE72B");
-  alignRight=new ModernButton(Texte.Get(TextId.EdgeRight),ButtonKind.Secondary,"\uE72A");
+  restore=new ModernButton(L.T("Wiederherstellen"),ButtonKind.Primary,"\uE777");
+  save=new ModernButton(L.T("Positionen speichern"),ButtonKind.Secondary,"\uE74E");
+  alignTop=new ModernButton(L.T("Oben"),ButtonKind.Secondary,"\uE74A");
+  alignBottom=new ModernButton(L.T("Unten"),ButtonKind.Secondary,"\uE74B");
+  alignLeft=new ModernButton(L.T("Links"),ButtonKind.Secondary,"\uE72B");
+  alignRight=new ModernButton(L.T("Rechts"),ButtonKind.Secondary,"\uE72A");
   // Mitte ohne Symbolschrift: die Pfeile ↔ und ↕ stehen im Text.
-  alignHCenter=new ModernButton(Texte.Get(TextId.HCenterButton),ButtonKind.Secondary,null);
-  alignVCenter=new ModernButton(Texte.Get(TextId.VCenterButton),ButtonKind.Secondary,null);
-  alignAuto=new ModernButton(Texte.Get(TextId.Automatic),ButtonKind.Secondary,"\uE740");
-  all=new ModernButton(Texte.Get(TextId.SelectAll),ButtonKind.Ghost,null);
+  alignHCenter=new ModernButton(L.T("↔ Mitte"),ButtonKind.Secondary,null);
+  alignVCenter=new ModernButton(L.T("↕ Mitte"),ButtonKind.Secondary,null);
+  alignAuto=new ModernButton(L.T("Automatisch"),ButtonKind.Secondary,"\uE740");
+  all=new ModernButton(L.T("Alle auswählen"),ButtonKind.Ghost,null);
   all.Height=Ui.Px(32);all.Margin=new Padding(0);
-  addProgram=new ModernButton(Texte.Get(TextId.AddProgram),ButtonKind.Ghost,"\uE710");
+  addProgram=new ModernButton(L.T("Programm hinzufügen"),ButtonKind.Ghost,"\uE710");
   addProgram.Height=Ui.Px(32);addProgram.Margin=new Padding(0);
 
-  var header=new HeaderPanel{Dock=DockStyle.Fill,Title=AppInfo.Product,Subtitle=Texte.Get(TextId.Subtitle),Badge=Texte.Get(TextId.VersionLabel,Ui.DisplayVersion)};
+  var header=new HeaderPanel{Dock=DockStyle.Fill,Title=AppInfo.Product,Subtitle=L.T("Fenster sichern, ausrichten und wiederherstellen"),Badge=L.F("Version {0}",Ui.DisplayVersion)};
   header.Logo=LoadLogo(Ui.Px(48));
   signature=LoadSignature();
   header.BadgeClick+=(s,e)=>ShowInfo();
@@ -139,7 +139,7 @@ public class MainForm:Form {
   footerHost.Controls.Add(footer);
   if(!elevated) {
    // Manche Programme (z.B. Easy2Sync) laufen mit Administratorrechten; ihre Fenster lassen sich nur mit gleichen Rechten verschieben.
-   admin=new ModernButton(Texte.Get(TextId.AsAdmin),ButtonKind.Secondary,"\uE7EF");
+   admin=new ModernButton(L.T("Als Administrator"),ButtonKind.Secondary,"\uE7EF");
    admin.Margin=new Padding(0);
    admin.Click+=(s,e)=>RestartElevated();
    header.Controls.Add(admin);
@@ -155,7 +155,7 @@ public class MainForm:Form {
   // reichen bis an den Rahmen; Kopf und Liste rücken ihren Inhalt dafür selbst ein (ProgramList.Inset).
   var programsCard=new Card{Dock=DockStyle.Fill,Margin=new Padding(0,0,0,Ui.Px(14)),Padding=new Padding(1,Ui.Px(8),1,CardHead.Gap)};
   var programsHead=new Panel{Dock=DockStyle.Top,Height=Ui.Px(44),BackColor=Ui.Surface};
-  var programsTitle=new Label{Text=Texte.Get(TextId.Programs),AutoSize=true,Font=Ui.UiSemibold,ForeColor=Ui.TextColor,BackColor=Ui.Surface};
+  var programsTitle=new Label{Text=L.T("Programme"),AutoSize=true,Font=Ui.UiSemibold,ForeColor=Ui.TextColor,BackColor=Ui.Surface};
   selectionInfo.AutoSize=true;selectionInfo.Font=Ui.SmallFont;selectionInfo.ForeColor=Ui.Muted;selectionInfo.Tag="muted";selectionInfo.BackColor=Ui.Surface;
   programsHead.Controls.Add(programsTitle);programsHead.Controls.Add(selectionInfo);programsHead.Controls.Add(all);programsHead.Controls.Add(addProgram);
   EventHandler layoutHead=(s,e)=>{
@@ -177,10 +177,10 @@ public class MainForm:Form {
   programsCard.Controls.Add(programsHost);programsCard.Controls.Add(programsGap);programsCard.Controls.Add(programsHead);programsHost.BringToFront();
 
   var actions=new FlowLayoutPanel{Dock=DockStyle.Fill,Margin=new Padding(0,0,0,Ui.Px(14)),Padding=new Padding(0),BackColor=Ui.Bg,WrapContents=false};
-  var alignLabel=new Label{Text=Texte.Get(TextId.AlignLabel),AutoSize=true,Font=Ui.SmallFont,ForeColor=Ui.Muted,BackColor=Ui.Bg,Tag="muted"};
+  var alignLabel=new Label{Text=L.T("Ausrichten"),AutoSize=true,Font=Ui.SmallFont,ForeColor=Ui.Muted,BackColor=Ui.Bg,Tag="muted"};
   alignLabel.Margin=new Padding(0,Math.Max(0,(Ui.Px(38)-alignLabel.PreferredHeight)/2),Ui.Px(10),0);
   // Anordnung: eigene Positionen und Kanten je Anordnung (z.B. "Arbeit" und "Spielen"), Auswahl über ein Menü.
-  var arrangementLabel=new Label{Text=Texte.Get(TextId.ArrangementLabel),AutoSize=true,Font=Ui.SmallFont,ForeColor=Ui.Muted,BackColor=Ui.Bg,Tag="muted"};
+  var arrangementLabel=new Label{Text=L.T("Anordnung"),AutoSize=true,Font=Ui.SmallFont,ForeColor=Ui.Muted,BackColor=Ui.Bg,Tag="muted"};
   arrangementLabel.Margin=new Padding(0,Math.Max(0,(Ui.Px(38)-arrangementLabel.PreferredHeight)/2),Ui.Px(10),0);
   arrangement=new ModernButton(activeArrangement,ButtonKind.Secondary,null){DropDown=true,Margin=new Padding(0)};
   arrangement.Click+=(s,e)=>ShowArrangementMenu();
@@ -190,7 +190,7 @@ public class MainForm:Form {
 
   // Zweite Zeile: Ausrichten an der sichtbaren Fensterkante mit frei wählbarem Abstand.
   var alignRow=new FlowLayoutPanel{Dock=DockStyle.Fill,Margin=new Padding(0,0,0,Ui.Px(14)),Padding=new Padding(0),BackColor=Ui.Bg,WrapContents=false};
-  var gapLabel=new Label{Text=Texte.Get(TextId.GapLabel),AutoSize=true,Font=Ui.SmallFont,ForeColor=Ui.Muted,BackColor=Ui.Bg,Tag="muted"};
+  var gapLabel=new Label{Text=L.T("Abstand"),AutoSize=true,Font=Ui.SmallFont,ForeColor=Ui.Muted,BackColor=Ui.Bg,Tag="muted"};
   gapLabel.Margin=new Padding(Ui.Px(8),Math.Max(0,(Ui.Px(38)-gapLabel.PreferredHeight)/2),Ui.Px(8),0);
   var pxLabel=new Label{Text="px",AutoSize=true,Font=Ui.SmallFont,ForeColor=Ui.Muted,BackColor=Ui.Bg,Tag="muted"};
   pxLabel.Margin=new Padding(Ui.Px(6),Math.Max(0,(Ui.Px(38)-pxLabel.PreferredHeight)/2),0,0);
@@ -201,7 +201,7 @@ public class MainForm:Form {
   gapBox.KeyPress+=(s,e)=>{if(!Char.IsDigit(e.KeyChar)&&!Char.IsControl(e.KeyChar))e.Handled=true;};
   gapBox.Leave+=(s,e)=>SaveGap();
   gapCard.Controls.Add(gapBox);
-  alignRules=new ModernButton(Texte.Get(TextId.EdgesTitle),ButtonKind.Ghost,"\uE9A6");
+  alignRules=new ModernButton(L.T("Kanten je Programm"),ButtonKind.Ghost,"\uE9A6");
   // "Kanten je Programm" steht oben in der Kopfzeile der Programmliste (die Ausrichten-Zeile ist voll).
   alignRules.Height=Ui.Px(32);alignRules.Margin=new Padding(0);
   alignRules.Click+=(s,e)=>EditEdges();
@@ -209,25 +209,25 @@ public class MainForm:Form {
   alignRules.SizeChanged+=layoutHead;
   layoutHead(null,EventArgs.Empty);
   alignRow.Controls.AddRange(new Control[]{alignLabel,alignTop,alignBottom,alignLeft,alignRight,alignHCenter,alignVCenter,new ActionSeparator(),alignAuto,gapLabel,gapCard,pxLabel});
-  alignTips.SetToolTip(alignRules,Texte.Get(TextId.TipEdges));
-  alignTips.SetToolTip(alignTop,Texte.Get(TextId.TipTop));
-  alignTips.SetToolTip(alignBottom,Texte.Get(TextId.TipBottom));
-  alignTips.SetToolTip(alignLeft,Texte.Get(TextId.TipLeft));
-  alignTips.SetToolTip(alignRight,Texte.Get(TextId.TipRight));
-  alignTips.SetToolTip(save,Texte.Get(TextId.TipSave));
-  alignTips.SetToolTip(restore,Texte.Get(TextId.TipRestore));
-  alignTips.SetToolTip(alignHCenter,Texte.Get(TextId.TipHCenter));
-  alignTips.SetToolTip(alignVCenter,Texte.Get(TextId.TipVCenter));
-  alignTips.SetToolTip(alignAuto,Texte.Get(TextId.TipAuto));
-  alignTips.SetToolTip(arrangement,Texte.Get(TextId.TipArrangement));
-  alignTips.SetToolTip(gapBox,Texte.Get(TextId.TipGap));
+  alignTips.SetToolTip(alignRules,L.T("Je Programm festlegen, welche Kanten ausgerichtet werden"));
+  alignTips.SetToolTip(alignTop,L.T("Ausgewählte Fenster an die Oberkante des Arbeitsbereichs setzen"));
+  alignTips.SetToolTip(alignBottom,L.T("Ausgewählte Fenster an die Unterkante des Arbeitsbereichs setzen (z.B. über die Taskleiste)"));
+  alignTips.SetToolTip(alignLeft,L.T("Ausgewählte Fenster an den linken Rand setzen"));
+  alignTips.SetToolTip(alignRight,L.T("Ausgewählte Fenster an den rechten Rand setzen"));
+  alignTips.SetToolTip(save,L.T("Lage, Größe und Bildschirm der ausgewählten Fenster merken.\r\nNötig für alles, was unter „Kanten je Programm“ nicht angehakt ist (z.B. die Breite bei nur Oben/Unten),\r\nund für Programme ohne angehakte Kante."));
+  alignTips.SetToolTip(restore,L.T("Gespeicherte Lage, Größe und Bildschirm wiederherstellen,\r\ndanach die angehakten Kanten aus „Kanten je Programm“ ausrichten."));
+  alignTips.SetToolTip(alignHCenter,L.T("Ausgewählte Fenster waagerecht mittig setzen (gleicher Abstand links und rechts)"));
+  alignTips.SetToolTip(alignVCenter,L.T("Ausgewählte Fenster senkrecht mittig setzen (gleicher Abstand oben und unten)"));
+  alignTips.SetToolTip(alignAuto,L.T("Alle angehakten Kanten aus „Kanten je Programm“ auf einmal ausrichten\r\n(Oben + Unten = volle Höhe, Links + Rechts = volle Breite, ↔/↕ Mitte = mittig)"));
+  alignTips.SetToolTip(arrangement,L.T("Anordnung wählen, neu anlegen, umbenennen oder löschen.\r\nJede Anordnung hat eigene Positionen und Kanten; Programmliste und Gruppen gelten für alle."));
+  alignTips.SetToolTip(gapBox,L.T("Abstand der sichtbaren Fensterkante zum Rand in Bildschirmpixeln (Standard 18)"));
 
   hint.Dock=DockStyle.Fill;hint.Margin=new Padding(0,0,0,Ui.Px(14));
   // Drei kurze Zeilen, je ein Thema, damit nichts mitten im Satz umbricht.
-  hint.Text=Texte.Get(TextId.MainHint);
+  hint.Text=L.T("„Positionen speichern“ merkt sich Lage, Größe und Bildschirm; „Wiederherstellen“ setzt sie zurück und richtet danach die Kanten aus „Kanten je Programm“ aus.\r\nProgramme mit Einstellungsdatei oder Registry werden dafür beendet und neu gestartet; die übrigen bleiben offen.\r\nZiehen verschiebt ein Programm (auch in eine Gruppe); Rechtsklick: Gruppe, sortieren, ausblenden oder entfernen.");
 
   var logCard=new Card{Dock=DockStyle.Fill,Margin=new Padding(0),Padding=new Padding(Ui.Px(16),Ui.Px(6),Ui.Px(2),CardHead.Gap)};
-  var logTitle=new Label{Text=Texte.Get(TextId.LogTitle),Dock=DockStyle.Top,Height=Ui.Px(36),Font=Ui.UiSemibold,ForeColor=Ui.TextColor,BackColor=Ui.Surface,TextAlign=ContentAlignment.MiddleLeft};
+  var logTitle=new Label{Text=L.T("Protokoll"),Dock=DockStyle.Top,Height=Ui.Px(36),Font=Ui.UiSemibold,ForeColor=Ui.TextColor,BackColor=Ui.Surface,TextAlign=ContentAlignment.MiddleLeft};
   // Schmale Bildlaufleiste wie in Windows 11 (ab 2.82): der Schieber erscheint nur, wenn es etwas zu scrollen gibt;
   // die Leiste von Windows (ohne Inhalt ausgegraut sichtbar) liegt außerhalb.
   log.Dock=DockStyle.Fill;log.Multiline=true;log.ReadOnly=true;log.ScrollBars=ScrollBars.Vertical;log.BorderStyle=BorderStyle.None;
@@ -315,26 +315,26 @@ public class MainForm:Form {
   };
   FormClosed+=(s,e)=>{navTimer.Stop();navHover.Stop();sizeSave.Stop();};
   ApplyTheme();
-  Log(TextId.LogStart,AppInfo.Product,AppInfo.Version,Texte.Both(Ui.Dark?TextId.LogDark:TextId.LogLight),Ui.Hex(Ui.AccentBase));
+  Log("{0} Version {1} – Farbschema: {2}, Akzentfarbe {3}",AppInfo.Product,AppInfo.Version,L.Both(Ui.Dark?"dunkel":"hell"),Ui.Hex(Ui.AccentBase));
   TraceLog.Cleanup(30);
   if(migrated!=null)Log(migrated);
   if(programsMigrated!=null)Log(programsMigrated);
   if(Store.StartNote!=null)Log(Store.StartNote);
   if(programsError!=null)Log(programsError);
-  if(activeArrangement!=Store.StandardName)Log(TextId.LogPositionsArrangement,Store.Display(Store.Profiles),activeArrangement);
-  else Log(TextId.LogPositions,Store.Display(Store.Profiles));
-  Log(TextId.LogFile,Store.Display(TraceLog.Today));
-  if(skipped!=null)Log(TextId.LogNotInstalled,skipped);
-  if(hiddenNames!=null)Log(TextId.LogHiddenStart,hiddenNames);
+  if(activeArrangement!=Store.StandardName)Log("Positionen: {0} – Anordnung „{1}“",Store.Display(Store.Profiles),activeArrangement);
+  else Log("Positionen: {0}",Store.Display(Store.Profiles));
+  Log("Protokolldatei: {0}",Store.Display(TraceLog.Today));
+  if(skipped!=null)Log("Nicht installiert (nicht angezeigt): {0}",skipped);
+  if(hiddenNames!=null)Log("Ausgeblendet: {0} – Rechtsklick in die Liste zeigt sie wieder an.",hiddenNames);
   if(AfterUpdate) {
    // Ergebnis des Update-Skripts: OK, ZURUECK (vorherige Version wiederhergestellt), sonst nicht installiert.
    // Meldung ohne Pfade und Technik; der Originaltext steht nur in der Protokolldatei.
    string result=Updater.LastResult(UpdateAttemptId);
-   if(result!=null&&result.StartsWith("OK"))Log(TextId.LogUpdateInstalled,result.Substring(2).Trim());
-   else if(result!=null&&result.StartsWith("ZURUECK"))Log(TextId.LogUpdateRestored);
+   if(result!=null&&result.StartsWith("OK"))Log("Update auf Version {0} installiert.",result.Substring(2).Trim());
+   else if(result!=null&&result.StartsWith("ZURUECK"))Log("Vorherige Version wiederhergestellt – das Update kann jetzt erneut installiert werden.");
    else if(result!=null) {
     TraceLog.Write("Update nicht installiert: "+result);
-    Log(TextId.LogUpdateNotInstalled);
+    Log("Update nicht installiert – die bisherige Version läuft weiter. Einzelheiten stehen in der Protokolldatei.");
    }
   }
   // Update-Prüfung still ca. 15 s nach jedem Start (Globale Richtlinien, Updates; abschaltbar in den Einstellungen).
@@ -359,7 +359,7 @@ public class MainForm:Form {
    Ui.ApplyPalette(Ui.DetectDark());
    if(Ui.Dark!=oldDark||Ui.AccentBase!=oldBase) {
     ApplyTheme();
-    Log(TextId.LogColorScheme,Texte.Both(Ui.Dark?TextId.LogDark:TextId.LogLight),Ui.Hex(Ui.AccentBase));
+    Log("Farbschema: {0}, Akzentfarbe {1}",L.Both(Ui.Dark?"dunkel":"hell"),Ui.Hex(Ui.AccentBase));
    }
   }
  }
@@ -398,17 +398,17 @@ public class MainForm:Form {
    if(NavPinned())SetNavPinned(false);
    else {navOpen=!navOpen;ApplyNav();}
   });
-  navMenu.AccessibleName=Texte.Get(TextId.NavToggle);
-  alignTips.SetToolTip(navMenu,Texte.Get(TextId.NavToggle));
+  navMenu.AccessibleName=L.T("Navigation aus- bzw. einklappen");
+  alignTips.SetToolTip(navMenu,L.T("Navigation aus- bzw. einklappen"));
   navPin=AddNav("",'\uE718',()=>SetNavPinned(!NavPinned()));
   navPin.IconOnly=true;
-  navPrograms=AddNav(Texte.Get(TextId.Programs),'\uE8FD',()=>{CloseNav();if(ConfirmLeaveView())CloseView();});
+  navPrograms=AddNav(L.T("Programme"),'\uE8FD',()=>{CloseNav();if(ConfirmLeaveView())CloseView();});
   navPrograms.Selected=true;
-  navEdges=AddNav(Texte.Get(TextId.EdgesTitle),'\uE9A6',EditEdges);
-  navOneTime=AddNav(Texte.Get(TextId.OneTimeTitle),'\uE7C9',AlignOneWindow);
-  alignTips.SetToolTip(navOneTime,Texte.Get(TextId.TipOneTime));
-  navMore=AddNav(Texte.Get(TextId.Settings),'\uE713',ShowSettings);
-  navQuit=AddNav(Texte.Get(TextId.Exit),'\uE7E8',()=>{CloseNav();Close();});
+  navEdges=AddNav(L.T("Kanten je Programm"),'\uE9A6',EditEdges);
+  navOneTime=AddNav(L.T("Einmalig ausrichten"),'\uE7C9',AlignOneWindow);
+  alignTips.SetToolTip(navOneTime,L.T("Ein beliebiges offenes Fenster anklicken und einmalig ausrichten\r\n(wird nicht in die Liste aufgenommen, nichts wird gespeichert)"));
+  navMore=AddNav(L.T("Einstellungen"),'\uE713',ShowSettings);
+  navQuit=AddNav(L.T("Beenden"),'\uE7E8',()=>{CloseNav();Close();});
   nav.Resize+=(s,e)=>LayoutNav();
   navTimer.Tick+=(s,e)=>{
    // Ausgeklappt, nicht angepinnt: wieder einklappen, sobald die Maus die Navigation verlässt.
@@ -450,10 +450,10 @@ public class MainForm:Form {
  }
  // Sprache der Oberfläche (ab 2.77, Globale Richtlinien „Sprachen“): gespeichert in Positionen.json ("_sprache": wert =
  // Auto/DE/EN); bleibt wie "_nav" lokal (wird beim Import nicht übernommen). Gilt nach einem Neustart.
- UiLanguage LanguageSetting(){return LanguageFrom(profiles);}
- static UiLanguage LanguageFrom(Dictionary<string,object> data) {
+ string LanguageSetting(){return LanguageFrom(profiles);}
+ static string LanguageFrom(Dictionary<string,object> data) {
   var saved=data!=null&&data.ContainsKey("_sprache")?data["_sprache"] as Dictionary<string,object>:null;
-  try {return saved!=null&&saved.ContainsKey("wert")?Texte.ParseLanguage(Convert.ToString(saved["wert"])):UiLanguage.Auto;} catch {return UiLanguage.Auto;}
+  try {return saved!=null&&saved.ContainsKey("wert")?L.ParseSetting(Convert.ToString(saved["wert"])):L.AutoSetting;} catch {return L.AutoSetting;}
  }
  // Zeilenhöhe der Programmliste (ab 2.85, Regel „Listen in Karten“ vom 10.12.2026): Positionen.json "_zeilenhoehe"
  // (wert = 40/44/48), lokal wie "_sprache" (LocalKeys, nicht im Export).
@@ -463,18 +463,18 @@ public class MainForm:Form {
   try {return saved!=null&&saved.ContainsKey("wert")?ProgramList.ValidRowSize(Convert.ToInt32(saved["wert"])):44;} catch {return 44;}
  }
  // Für Program.Main: Sprache vor dem Anlegen des Hauptfensters lesen.
- public static UiLanguage StartLanguage(){return LanguageFrom(Store.Load());}
+ public static string StartLanguage(){return LanguageFrom(Store.Load());}
  // Neue Sprache gespeichert: weicht die Sprache der Oberfläche dadurch ab, Neustart anbieten (sonst gilt sie beim
  // nächsten Start). Größe und Bildschirm vorher sichern, damit die neue Instanz sie schon liest.
  void OfferLanguageRestart() {
-  if(MessageBox.Show(this,Texte.Get(TextId.LanguageRestartNow,AppInfo.Product),AppInfo.Product,MessageBoxButtons.YesNo,MessageBoxIcon.Question)!=DialogResult.Yes) {
-   MessageBox.Show(this,Texte.Get(TextId.LanguageAfterRestart),AppInfo.Product,MessageBoxButtons.OK,MessageBoxIcon.Information);
+  if(MessageBox.Show(this,L.F("Die neue Sprache gilt nach einem Neustart von {0}. Jetzt neu starten?",AppInfo.Product),AppInfo.Product,MessageBoxButtons.YesNo,MessageBoxIcon.Question)!=DialogResult.Yes) {
+   MessageBox.Show(this,L.T("Die neue Sprache gilt nach dem nächsten Start."),AppInfo.Product,MessageBoxButtons.OK,MessageBoxIcon.Information);
    return;
   }
   if(busy||!ConfirmLeaveView())return;
   SaveWindowState();
   try {Process.Start(new ProcessStartInfo(Application.ExecutablePath){UseShellExecute=false,WorkingDirectory=AppDomain.CurrentDomain.BaseDirectory});}
-  catch(Exception ex) {MessageBox.Show(this,Texte.Get(TextId.RestartFailed,AppInfo.Product)+"\r\n\r\n"+ex.Message,AppInfo.Product,MessageBoxButtons.OK,MessageBoxIcon.Warning);return;}
+  catch(Exception ex) {MessageBox.Show(this,L.F("{0} konnte nicht neu gestartet werden.",AppInfo.Product)+"\r\n\r\n"+ex.Message,AppInfo.Product,MessageBoxButtons.OK,MessageBoxIcon.Warning);return;}
   Close();
  }
  // Angepinnt (Standard) oder einklappbar; gespeichert in Positionen.json ("_nav": pinned).
@@ -491,7 +491,7 @@ public class MainForm:Form {
     copy["_nav"]=new Dictionary<string,object>{{"pinned",pinned}};
     Store.SaveProfiles(copy);
     profiles=copy;
-   } catch(Exception ex) {Log(TextId.LogNavNotSaved,ex);}
+   } catch(Exception ex) {Log("Navigation: Einstellung konnte nicht gespeichert werden – {0}",ex);}
   }
   navOpen=pinned;
   ApplyNav();
@@ -517,7 +517,7 @@ public class MainForm:Form {
   nav.BringToFront();
   navPin.Visible=open;
   navPin.Glyph=pinned?'\uE77A':'\uE718';
-  string pinText=Texte.Get(pinned?TextId.NavUnpin:TextId.NavPin);
+  string pinText=(pinned?L.T("Navigation lösen (einklappbar)"):L.T("Navigation anpinnen"));
   navPin.AccessibleName=pinText;
   alignTips.SetToolTip(navPin,pinText);
   nav.Invalidate();
@@ -545,7 +545,7 @@ public class MainForm:Form {
  void ShowSettings() {
   if(DemoMode)return;
   var page=new SettingsPage(Icon,new SettingsValues{Language=LanguageSetting(),RowSize=ProgramList.RowSize,RememberPosition=WindowRememberPosition(),UpdateCheck=UpdateAuto(),UpdateAutoInstall=UpdateAutoInstall()});
-  page.OpenManual=()=>{try{Process.Start(Texte.ManualPath);}catch(Exception ex){MessageBox.Show(this,ex.Message,AppInfo.Product,MessageBoxButtons.OK,MessageBoxIcon.Warning);}};
+  page.OpenManual=()=>{try{Process.Start(L.ManualPath);}catch(Exception ex){MessageBox.Show(this,ex.Message,AppInfo.Product,MessageBoxButtons.OK,MessageBoxIcon.Warning);}};
   page.OpenLogs=()=>OpenFolder(TraceLog.Folder);
   page.OpenBackups=()=>OpenFolder(Path.Combine(Store.Root,"Sicherungen"));
   page.ResetSize=ResetWindowSize;
@@ -559,12 +559,12 @@ public class MainForm:Form {
  // ("_sprache", "_update"; bleiben lokal), "Fensterposition merken" in der Registry (wie Größe und Bildschirm).
  string ApplySettings(SettingsValues v) {
   // Während eines Ablaufs schreibt dieser Positionen.json am Ende selbst: dann nicht dazwischen speichern.
-  if(busy)return Texte.Get(TextId.SettingsBusy);
-  UiLanguage oldLanguage=LanguageSetting();
+  if(busy)return L.T("Bitte warten, bis der laufende Vorgang beendet ist, und dann erneut speichern.");
+  string oldLanguage=LanguageSetting();
   bool oldAutoInstall=UpdateAutoInstall();
   try {
    var copy=Store.Json().Deserialize<Dictionary<string,object>>(Store.Json().Serialize(profiles));
-   copy["_sprache"]=new Dictionary<string,object>{{"wert",Texte.LanguageValue(v.Language)}};
+   copy["_sprache"]=new Dictionary<string,object>{{"wert",v.Language}};
    copy[RowSizeKey]=new Dictionary<string,object>{{"wert",ProgramList.ValidRowSize(v.RowSize)}};
    var settings=copy.ContainsKey("_update")?copy["_update"] as Dictionary<string,object>:null;
    if(settings==null){settings=new Dictionary<string,object>();copy["_update"]=settings;}
@@ -572,9 +572,9 @@ public class MainForm:Form {
    settings["autoinstall"]=v.UpdateAutoInstall;
    Store.SaveProfiles(copy);
    profiles=copy;
-  } catch(Exception ex) {return Texte.Get(TextId.SettingsNotSaved)+" "+ex.Message;}
+  } catch(Exception ex) {return L.T("Einstellungen konnten nicht gespeichert werden:")+" "+ex.Message;}
   try {SetWindowRememberPosition(v.RememberPosition);}
-  catch(Exception ex) {return Texte.Get(TextId.SettingsNotSaved)+" "+ex.Message;}
+  catch(Exception ex) {return L.T("Einstellungen konnten nicht gespeichert werden:")+" "+ex.Message;}
   // Zeilenhöhe gilt gleich: Liste neu aufbauen, Programmbereich (und Fenster) passt sich an.
   if(ProgramList.ValidRowSize(v.RowSize)!=ProgramList.RowSize) {
    ProgramList.RowSize=ProgramList.ValidRowSize(v.RowSize);
@@ -582,11 +582,11 @@ public class MainForm:Form {
    // Die Einstellungsseite ist offen: die Fensterhöhe passt EndView beim Zurückkehren an.
    if(view==null)UpdateProgramsHeight();
   }
-  if(v.Language!=oldLanguage)Log(TextId.LogLanguage,v.Language==UiLanguage.Auto?Texte.Both(TextId.Automatic):Msg.Plain(Texte.LanguageName(v.Language)));
+  if(v.Language!=oldLanguage)Log("Sprache: {0}",v.Language==L.AutoSetting?L.Both("Automatisch"):Msg.Plain(L.Resolve(v.Language).Name));
   // "Automatisch aktualisieren" eingeschaltet und eine neue Version ist schon bekannt: gleich versuchen.
   if(v.UpdateAutoInstall&&!oldAutoInstall&&available!=null)BeginInvoke((Action)TryAutoUpdate);
   // Andere Sprache: Neustart anbieten, erst nachdem die Seite den gespeicherten Stand übernommen hat.
-  if(v.Language!=oldLanguage&&Texte.ResolveLanguage(v.Language)!=Texte.Language)BeginInvoke((Action)OfferLanguageRestart);
+  if(v.Language!=oldLanguage&&L.Resolve(v.Language)!=L.Current)BeginInvoke((Action)OfferLanguageRestart);
   return null;
  }
  void OpenFolder(string path) {
@@ -636,7 +636,7 @@ public class MainForm:Form {
  // nachfragen. Vorauswahl "Nein" = auf der Seite bleiben. "Abbrechen" auf der Seite verwirft ohne Rückfrage.
  bool ConfirmLeaveView() {
   if(!ViewHasChanges())return true;
-  return MessageBox.Show(this,Texte.Get(TextId.DiscardChanges,viewTitle.Text),Texte.Get(TextId.NotSavedTitle),MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)==DialogResult.Yes;
+  return MessageBox.Show(this,L.F("Die Änderungen auf der Seite „{0}“ sind noch nicht gespeichert.\r\n\r\nÄnderungen verwerfen?",viewTitle.Text),L.T("Nicht gespeichert"),MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)==DialogResult.Yes;
  }
  // Ungespeicherte Änderungen auf der offenen Seite ("Kanten je Programm" oder "Einstellungen").
  bool ViewHasChanges() {
@@ -692,7 +692,7 @@ public class MainForm:Form {
    Process.Start(new ProcessStartInfo(Application.ExecutablePath){UseShellExecute=true,Verb="runas",WorkingDirectory=AppDomain.CurrentDomain.BaseDirectory});
    Close();
   } catch(System.ComponentModel.Win32Exception) {
-   Log(TextId.LogAdminCancelled);
+   Log("Start als Administrator abgebrochen.");
   }
  }
  void ShowInfo() {
@@ -740,19 +740,19 @@ public class MainForm:Form {
    if(autoInstall.HasValue)settings["autoinstall"]=autoInstall.Value;
    Store.SaveProfiles(copy);
    profiles=copy;
-  } catch(Exception ex) {Log(TextId.LogUpdateSettingNotSaved,ex);}
+  } catch(Exception ex) {Log("Update-Einstellung konnte nicht gespeichert werden: {0}",ex);}
  }
  UpdateStatus CurrentUpdateStatus() {
   DateTime last=UpdateLast();
-  string checkedText=last==DateTime.MinValue?"":Texte.Get(TextId.LastChecked,Texte.Date(last.ToLocalTime()));
+  string checkedText=last==DateTime.MinValue?"":L.F("Zuletzt geprüft {0}",L.Date(last.ToLocalTime()));
   // Fehler (auch beim automatischen Installieren) vor "Version x verfügbar": Kurzmeldung mit "Details".
   if(updateError!=null&&updateError.State==UpdateState.Error)return updateError;
   // Ohne gültige Signatur: "Version x verfügbar" mit Kurzmeldung ("Nicht signiert." usw.) und "Details".
-  if(available!=null&&available.Problem!=null)return new UpdateStatus{State=UpdateState.Available,Text=Texte.Get(TextId.VersionAvailable,available.Version),Detail=available.Problem,More=available.ProblemDetail??""};
-  if(available!=null)return new UpdateStatus{State=UpdateState.Available,Text=Texte.Get(TextId.VersionAvailable,available.Version),Detail=checkedText};
+  if(available!=null&&available.Problem!=null)return new UpdateStatus{State=UpdateState.Available,Text=L.F("Version {0} verfügbar",available.Version),Detail=available.Problem,More=available.ProblemDetail??""};
+  if(available!=null)return new UpdateStatus{State=UpdateState.Available,Text=L.F("Version {0} verfügbar",available.Version),Detail=checkedText};
   if(updateError!=null)return updateError;
-  if(last==DateTime.MinValue)return new UpdateStatus{State=UpdateState.Unknown,Text=Texte.Get(TextId.NotCheckedYet),Detail=""};
-  return new UpdateStatus{State=UpdateState.Current,Text=Texte.Get(TextId.UpToDate),Detail=checkedText};
+  if(last==DateTime.MinValue)return new UpdateStatus{State=UpdateState.Unknown,Text=L.T("Noch nicht geprüft"),Detail=""};
+  return new UpdateStatus{State=UpdateState.Current,Text=L.T("Aktuell"),Detail=checkedText};
  }
  // Neueste Version auf GitHub abfragen. Automatisch (manual=false) still ca. 15 s nach jedem Start, ohne
  // 20-Stunden-Sperre. Das Ergebnis einer Prüfung von Hand zeigt nur das Info-Fenster; im Hauptfenster erscheint
@@ -769,7 +769,7 @@ public class MainForm:Form {
    if(Updater.IsNewer(release.Version)) {
     bool fresh=available==null||available.Version!=release.Version;
     available=release;
-    if(fresh)Log(TextId.LogNewVersion,release.Version,Ui.DisplayVersion);
+    if(fresh)Log("Neue Version {0} auf GitHub verfügbar (installiert: {1}).",release.Version,Ui.DisplayVersion);
     ShowUpdateBar(true);
     // "Automatisch aktualisieren": ohne Rückfrage installieren, sobald nichts mehr läuft (nicht bei "Jetzt prüfen").
     if(!manual&&UpdateAutoInstall()&&Updater.CanInstall(release))BeginInvoke((Action)TryAutoUpdate);
@@ -782,7 +782,7 @@ public class MainForm:Form {
    updateError=st;
    // "Nur Vorabversionen" ist kein Fehler: gilt als geprüft.
    if(st.State!=UpdateState.Error){available=null;SaveUpdateSettings(null,DateTime.UtcNow,null);}
-   else TraceLog.Write("Update-Prüfung nicht möglich: "+Texte.De(ex)+(st.More.Length>0?" – "+st.More.Replace("\r\n"," "):""));
+   else TraceLog.Write("Update-Prüfung nicht möglich: "+L.De(ex)+(st.More.Length>0?" – "+st.More.Replace("\r\n"," "):""));
   } finally {updateRunning=false;}
   return CurrentUpdateStatus();
  }
@@ -819,8 +819,8 @@ public class MainForm:Form {
  // others = auch weitere Instanzen derselben EXE prüfen (nicht vor dem Neustart mit normalen Rechten, dort prüft die neue Instanz).
  Msg RunningWork(bool others) {
   var once=oneTime;
-  if(once!=null&&once.Working)return Texte.Both(TextId.BusyOneTime);
-  if(others&&Updater.OtherInstanceRunning())return Texte.Both(TextId.BusyOtherInstance,AppInfo.Product);
+  if(once!=null&&once.Working)return L.Both("Es läuft noch ein einmaliges Ausrichten.");
+  if(others&&Updater.OtherInstanceRunning())return L.Both("{0} ist noch in einem weiteren Fenster geöffnet oder stellt gerade per Verknüpfung wieder her.",AppInfo.Product);
   return null;
  }
  // Wartet, bis nichts mehr läuft (höchstens timeout ms). null = frei, sonst der Grund.
@@ -842,7 +842,7 @@ public class MainForm:Form {
   SetBusy(true); // auch in der Hauptliste kein neues Ausrichten, solange gewartet und neu gestartet wird
   Msg still=await DrainForUpdate(false,DrainTimeout);
   if(still==null&&Updater.RestartUnelevated(release)) {
-   Log(TextId.LogRestartForUpdate);
+   Log("Fensterpositionen startet für das Update mit normalen Rechten neu.");
    closingForUpdate=true;
    busy=false;
    Close();
@@ -851,9 +851,9 @@ public class MainForm:Form {
   SetBusy(false);
   updateGate=false;
   if(still==null)return false;
-  Log(TextId.LogUpdatePostponed,still);
+  Log("Update verschoben: {0}",still);
   if(automatic){autoUpdateRetry.Stop();autoUpdateRetry.Start();}
-  else MessageBox.Show(this,Texte.Get(TextId.UpdatePostponed,still.Ui),"Update",MessageBoxButtons.OK,MessageBoxIcon.Information);
+  else MessageBox.Show(this,L.F("Das Update wurde verschoben: {0}\r\n\r\nBitte später erneut versuchen.",still.Ui),"Update",MessageBoxButtons.OK,MessageBoxIcon.Information);
   return null;
  }
  // Nach „--aktualisieren“: auf das Ende der alten Instanz warten (höchstens 10 s), dann prüfen und ohne weitere
@@ -884,18 +884,18 @@ public class MainForm:Form {
   // Nur fortfahren, wenn das Ende der alten Instanz feststeht (Befund P3 aus 2.73); sonst melden und abbrechen.
   Msg waitProblem=await Task.Run(()=>WaitForOldInstance(old,10000));
   if(waitProblem!=null) {
-   Log(TextId.LogUpdateNotInstalledColon,waitProblem);
-   MessageBox.Show(this,Texte.Get(TextId.UpdateNotInstalledWait,waitProblem.Ui,AppInfo.Product),"Update",MessageBoxButtons.OK,MessageBoxIcon.Warning);
+   Log("Update nicht installiert: {0}",waitProblem);
+   MessageBox.Show(this,L.F("Update nicht installiert – {0}\r\n\r\nBitte {1} vollständig beenden, neu starten und dann aktualisieren.",waitProblem.Ui,AppInfo.Product),"Update",MessageBoxButtons.OK,MessageBoxIcon.Warning);
    return;
   }
   await CheckForUpdates(true,true);
   if(available==null) {
-   Log(TextId.LogUpdateNoNewer);
+   Log("Update nicht installiert – keine neuere Version gefunden.");
    return;
   }
   if(!Updater.CanInstall(available)) {
-   string why=Updater.InstallBlocker()??(available.Problem??Texte.Get(TextId.NoZipInRelease));
-   MessageBox.Show(this,Texte.Get(TextId.UpdateNotInstalledKeep)+"\r\n\r\n"+why,"Update",MessageBoxButtons.OK,MessageBoxIcon.Warning);
+   string why=Updater.InstallBlocker()??(available.Problem??L.T("Im Release ist keine passende ZIP-Datei."));
+   MessageBox.Show(this,L.T("Update nicht installiert – Fensterpositionen läuft in der bisherigen Version weiter.")+"\r\n\r\n"+why,"Update",MessageBoxButtons.OK,MessageBoxIcon.Warning);
    return;
   }
   // Ab 2.81 (Befund P3 vom 07.12.2026): ohne Rückfrage nur genau das Release, dem in der alten Instanz zugestimmt wurde
@@ -914,21 +914,21 @@ public class MainForm:Form {
  // Über PROCESS_QUERY_LIMITED_INFORMATION und GetExitCodeProcess, weil ein normaler Prozess auf einen erhöhten nicht mit
  // SYNCHRONIZE warten darf. Wird die Prozess-ID inzwischen neu vergeben, endet das Warten mit der Zeitüberschreitung.
  static Msg WaitForOldInstance(int pid,int timeout) {
-  if(pid<=0)return Texte.Both(TextId.OldInstanceUnknown);
-  if(pid==Process.GetCurrentProcess().Id)return Texte.Both(TextId.OldInstanceInvalid);
+  if(pid<=0)return L.Both("Die vorherige Instanz ist unbekannt (Start ohne Prozess-ID).");
+  if(pid==Process.GetCurrentProcess().Id)return L.Both("Ungültige Prozess-ID der vorherigen Instanz.");
   IntPtr h=OpenProcess(0x1000,false,pid);
   if(h==IntPtr.Zero) {
    int error=Marshal.GetLastWin32Error();
    if(error==87)return null; // ERROR_INVALID_PARAMETER: kein Prozess mit dieser ID mehr
-   return Texte.Both(TextId.OldInstanceNoAccess,error);
+   return L.Both("Kein Zugriff auf die vorherige Instanz (Windows-Fehler {0}).",error);
   }
   try {
    var timer=Stopwatch.StartNew();
    while(true) {
     uint code;
-    if(!GetExitCodeProcess(h,out code))return Texte.Both(TextId.OldInstanceUnreadable,Marshal.GetLastWin32Error());
+    if(!GetExitCodeProcess(h,out code))return L.Both("Zustand der vorherigen Instanz nicht lesbar (Windows-Fehler {0}).",Marshal.GetLastWin32Error());
     if(code!=259)return null; // nicht mehr STILL_ACTIVE
-    if(timer.ElapsedMilliseconds>=timeout)return Texte.Both(TextId.OldInstanceStillRunning,timeout/1000);
+    if(timer.ElapsedMilliseconds>=timeout)return L.Both("Die vorherige Instanz läuft nach {0} Sekunden noch.",timeout/1000);
     Thread.Sleep(200);
    }
   } finally {CloseHandle(h);}
@@ -1037,19 +1037,19 @@ public class MainForm:Form {
   if(show==updateBar.Visible)return;
   int height=Ui.Px(64);
   if(show) {
-   updateBar.Text=Texte.Get(TextId.UpdateBarText,available.Version,Ui.DisplayVersion);
+   updateBar.Text=L.F("Neue Version {0} verfügbar – installiert ist {1}.",available.Version,Ui.DisplayVersion);
    // Im Projektordner, ohne gültige Signatur oder mit Adminrechten öffnet "Jetzt aktualisieren" die Release-Seite;
    // bei einem nicht abgeschlossenen Update bietet es die Wiederherstellung an.
    string blocker=Updater.InstallBlocker();
-   if(blocker==null&&available.Problem!=null)blocker=Texte.Get(TextId.WillNotInstall,AppInfo.Product,available.Problem)+" "+available.ProblemDetail;
+   if(blocker==null&&available.Problem!=null)blocker=L.F("{0} installiert dieses Update nicht: {1}",AppInfo.Product,available.Problem)+" "+available.ProblemDetail;
    bool repair=blocker==Updater.PendingText;
-   string tip=repair?blocker+"\r\n"+Texte.Get(TextId.TipRepair):
-    Updater.OnlyElevationBlocks(available)?Texte.Get(TextId.TipElevatedRestart,AppInfo.Product):
-    blocker!=null?blocker+"\r\n"+Texte.Get(TextId.TipOpensReleasePage):
-    String.IsNullOrEmpty(available.ZipUrl)?Texte.Get(TextId.NoZipInRelease)+"\r\n"+Texte.Get(TextId.TipOpensReleasePageShort):
-    Texte.Get(TextId.TipInstall);
+   string tip=repair?blocker+"\r\n"+L.T("Ein Klick stellt die vorherige Version wieder her."):
+    Updater.OnlyElevationBlocks(available)?L.F("{0} läuft mit Administratorrechten.\r\nEin Klick startet es mit normalen Rechten neu und installiert dann das Update.",AppInfo.Product):
+    blocker!=null?blocker+"\r\n"+L.T("Klick öffnet stattdessen die Release-Seite."):
+    String.IsNullOrEmpty(available.ZipUrl)?L.T("Im Release ist keine passende ZIP-Datei.")+"\r\n"+L.T("Klick öffnet die Release-Seite."):
+    L.T("Signiertes Update laden, Programm beenden, EXE und Anleitung ersetzen und neu starten.\r\nGespeicherte Positionen und Einstellungen bleiben erhalten.");
    alignTips.SetToolTip(updateBar.Install,tip);
-   alignTips.SetToolTip(updateBar,String.IsNullOrEmpty(available.Notes)?Texte.Get(TextId.ChangesOnReleasePage):Texte.Get(TextId.ChangesColon)+"\r\n"+available.Notes);
+   alignTips.SetToolTip(updateBar,String.IsNullOrEmpty(available.Notes)?L.T("Die Änderungen stehen auf der Release-Seite."):L.T("Änderungen:")+"\r\n"+available.Notes);
   }
   // Fenster um die Hinweiszeile vergrößern bzw. verkleinern, soweit der Bildschirm reicht.
   Rectangle work=Screen.FromControl(this).WorkingArea;
@@ -1074,7 +1074,7 @@ public class MainForm:Form {
   if(busy||installing||available==null)return;
   var info=available;
   if(!automatic&&Updater.Busy) {
-   MessageBox.Show(this,Texte.Get(TextId.UpdateRunning),"Update",MessageBoxButtons.OK,MessageBoxIcon.Information);
+   MessageBox.Show(this,L.T("Ein Update läuft bereits."),"Update",MessageBoxButtons.OK,MessageBoxIcon.Information);
    return;
   }
   Updater.QuietCleanup();
@@ -1087,7 +1087,7 @@ public class MainForm:Form {
    try {repairing=Updater.OfferRepair(this,false);}
    finally {Updater.BeforeStart=null;if(!repairing)updateGate=false;}
    if(repairing) {
-    Log(TextId.LogRestoringPrevious);
+    Log("Vorherige Version wird wiederhergestellt – Fensterpositionen startet gleich neu.");
     busy=false;
     Close();
    }
@@ -1095,7 +1095,7 @@ public class MainForm:Form {
   }
   if(!automatic&&!InstallNow&&Updater.OnlyElevationBlocks(info)) {
    // Nicht mit Administratorrechten aktualisieren, sondern mit normalen Rechten neu starten und dort installieren.
-   if(MessageBox.Show(this,Texte.Get(TextId.ConfirmElevatedUpdate,AppInfo.Product,info.Version),
+   if(MessageBox.Show(this,L.F("{0} läuft gerade mit Administratorrechten. Für das Update startet {0} mit normalen Rechten neu und installiert dann Version {1}.\r\nEinstellungen bleiben erhalten.\r\n\r\nJetzt aktualisieren?",AppInfo.Product,info.Version),
     "Update",MessageBoxButtons.YesNo,MessageBoxIcon.Question)!=DialogResult.Yes)return;
    if(!ConfirmLeaveView())return;
    bool? restarted=await RestartForUpdate(false,info);
@@ -1104,12 +1104,12 @@ public class MainForm:Form {
   }
   if(!Updater.CanInstall(info)) {
    if(automatic)return;
-   string why=Updater.InstallBlocker()??(info.Problem!=null?Texte.Get(TextId.WillNotInstall,AppInfo.Product,info.Problem)+
-    (String.IsNullOrEmpty(info.ProblemDetail)?"":"\r\n\r\n"+info.ProblemDetail):Texte.Get(TextId.NoZipInRelease));
-   if(MessageBox.Show(this,why+"\r\n\r\n"+Texte.Get(TextId.OpenReleasePageQuestion),"Update",MessageBoxButtons.YesNo,MessageBoxIcon.Information)==DialogResult.Yes)OpenReleasePage();
+   string why=Updater.InstallBlocker()??(info.Problem!=null?L.F("{0} installiert dieses Update nicht: {1}",AppInfo.Product,info.Problem)+
+    (String.IsNullOrEmpty(info.ProblemDetail)?"":"\r\n\r\n"+info.ProblemDetail):L.T("Im Release ist keine passende ZIP-Datei."));
+   if(MessageBox.Show(this,why+"\r\n\r\n"+L.T("Release-Seite auf GitHub öffnen?"),"Update",MessageBoxButtons.YesNo,MessageBoxIcon.Information)==DialogResult.Yes)OpenReleasePage();
    return;
   }
-  if(!automatic&&MessageBox.Show(this,Texte.Get(TextId.ConfirmUpdate,AppInfo.Product,info.Version),
+  if(!automatic&&MessageBox.Show(this,L.F("{0} wird beendet, auf Version {1} aktualisiert und neu gestartet. Einstellungen bleiben erhalten.\r\n\r\nJetzt aktualisieren?",AppInfo.Product,info.Version),
    "Update",MessageBoxButtons.YesNo,MessageBoxIcon.Question)!=DialogResult.Yes)return;
   if(busy||installing||updateGate)return;
   installing=true;
@@ -1119,19 +1119,19 @@ public class MainForm:Form {
   string text=updateBar.Text;
   try {
    if(RunningWork(true)!=null) {
-    updateBar.Text=Texte.Get(TextId.WaitingForWork);
+    updateBar.Text=L.T("Warte auf laufende Vorgänge …");
     Msg still=await DrainForUpdate(true,DrainTimeout);
     if(still!=null) {
-     var later=Texte.Fail(TextId.UpdatePostponedShort,still);
+     var later=L.Fail("Update verschoben: {0}",still);
      later.Data["Verschoben"]=true;
      throw later;
     }
    }
-   Log(TextId.LogDownloading,info.Version);
+   Log("Lade Version {0} …",info.Version);
    Updater.BeforeStart=()=>RunningWork(true); // letzte Prüfung direkt vor dem Start des Update-Skripts
-   try {await Updater.Install(info,percent=>BeginInvoke((Action)(()=>updateBar.Text=Texte.Get(TextId.Downloading,info.Version,percent))),false);}
+   try {await Updater.Install(info,percent=>BeginInvoke((Action)(()=>updateBar.Text=L.F("Lade Version {0} … {1} %",info.Version,percent))),false);}
    finally {Updater.BeforeStart=null;}
-   Log(automatic?TextId.LogInstallingAuto:TextId.LogInstalling);
+   Log(automatic?"Update wird automatisch installiert – Fensterpositionen startet gleich neu.":"Update wird installiert – Fensterpositionen startet gleich neu.");
    busy=false;
    Close();
   } catch(Exception ex) {
@@ -1139,16 +1139,16 @@ public class MainForm:Form {
    updateGate=false; // nicht beendet: Ausrichten wieder erlauben
    if(automatic&&!report&&ex.Data["Verschoben"] is bool) {
     // etwas lief noch: kein Fehler, in 5 Minuten erneut versuchen
-    Log(TextId.LogAutoUpdatePostponed,ex);
+    Log("Automatisches Update verschoben: {0}",ex);
     updateBar.Text=text;
     SetBusy(false);
     foreach(var b in new[]{updateBar.Install,updateBar.Page,updateBar.Later})b.Enabled=true;
     autoUpdateRetry.Stop();autoUpdateRetry.Start();
     return;
    }
-   Log(automatic?TextId.LogAutoUpdateFailed:TextId.LogUpdateFailed,ex);
+   Log(automatic?"Automatisches Update fehlgeschlagen: {0}":"Update fehlgeschlagen: {0}",ex);
    if(automatic)updateError=UpdateStatus.FromError(ex);
-   if(!automatic||report)MessageBox.Show(this,(report?Texte.Get(TextId.UpdateNotInstalledKeep)+"\r\n\r\n":"")+ex.Message,"Update",MessageBoxButtons.OK,MessageBoxIcon.Warning);
+   if(!automatic||report)MessageBox.Show(this,(report?L.T("Update nicht installiert – Fensterpositionen läuft in der bisherigen Version weiter.")+"\r\n\r\n":"")+ex.Message,"Update",MessageBoxButtons.OK,MessageBoxIcon.Warning);
    updateBar.Text=text;
    SetBusy(false);
    foreach(var b in new[]{updateBar.Page,updateBar.Later})b.Enabled=true;
@@ -1252,8 +1252,8 @@ public class MainForm:Form {
  }
  void UpdateSelection() {
   int count=list.Rows.Count(x=>x.Checked);
-  selectionInfo.Text=Texte.Get(TextId.SelectionInfo,count,list.Rows.Count);
-  all.Text=Texte.Get(list.Rows.Any(x=>!x.Checked)?TextId.SelectAll:TextId.SelectNone);
+  selectionInfo.Text=L.F("{0} von {1} ausgewählt",count,list.Rows.Count);
+  all.Text=(list.Rows.Any(x=>!x.Checked)?L.T("Alle auswählen"):L.T("Auswahl aufheben"));
  }
  void SetBusy(bool on) {
   busy=on;list.Enabled=!on;
@@ -1319,7 +1319,7 @@ public class MainForm:Form {
    copy["_gap"]=gap;
    Store.SaveProfiles(copy);
    profiles=copy;
-  } catch(Exception ex) {Log(TextId.LogGapNotSaved,ex);}
+  } catch(Exception ex) {Log("Abstand konnte nicht gespeichert werden: {0}",ex);}
  }
  // Kanten je Programm (Fenster "Kanten je Programm"): angehakte Kanten werden bei "Automatisch" zusammen
  // ausgerichtet; die Schaltflächen Oben/Unten/Links/Rechts richten nur Programme aus, bei denen die Kante angehakt ist.
@@ -1381,12 +1381,12 @@ public class MainForm:Form {
    if(neighbor==null){result.Add(token);continue;}
    Rectangle r;
    if(!VisibleAlignment.TryVisibleRect(neighbor,out r)) {
-    if(notes!=null)notes.Add(Texte.Both(TextId.NeighborUnchanged,DirectionMsg(name),neighbor.Name));
+    if(notes!=null)notes.Add(L.Both("{0} unverändert ({1} ist nicht offen)",DirectionMsg(name),neighbor.Name));
     continue;
    }
    int line=name=="left"?r.Right:name=="right"?r.Left:name=="top"?r.Bottom:r.Top;
    result.Add(token+">"+line);
-   if(notes!=null)notes.Add(Texte.Both(TextId.NoteAtNeighbor,DirectionMsg(name),neighbor.Name));
+   if(notes!=null)notes.Add(L.Both("{0} an {1}",DirectionMsg(name),neighbor.Name));
   }
   return String.Join(" ",result.ToArray());
  }
@@ -1462,7 +1462,7 @@ public class MainForm:Form {
   }
   copy.Remove("_skip");
   try {Store.SaveProfiles(copy);}
-  catch(Exception ex) {return Texte.Get(TextId.NotSavedColon)+" "+ex.Message;}
+  catch(Exception ex) {return L.T("Nicht gespeichert:")+" "+ex.Message;}
   profiles=copy;
   var lines=new List<Msg>();
   foreach(var e in entries) {
@@ -1476,43 +1476,43 @@ public class MainForm:Form {
    foreach(string x in AllEdges.Where(edge=>set.Contains(edge))) {
     Msg part=DirectionMsg(x);
     if(gaps.ContainsKey(x))part=part+(" "+gaps[x]+" px");
-    if(refs.ContainsKey(x)&&EntryById(refs[x])!=null)part=part+" "+Texte.Both(TextId.LogAtNeighbor,EntryById(refs[x]).Name);
+    if(refs.ContainsKey(x)&&EntryById(refs[x])!=null)part=part+" "+L.Both("an {0}",EntryById(refs[x]).Name);
     parts.Add(part);
    }
-   lines.Add(e.Name+": "+(parts.Count>0?Msg.Join(", ",parts):Texte.Both(TextId.LogNone)));
+   lines.Add(e.Name+": "+(parts.Count>0?Msg.Join(", ",parts):L.Both("keine")));
   }
-  Log(TextId.LogEdgesSaved,Msg.Join("; ",lines));
+  Log("Kanten je Programm gespeichert – {0}",Msg.Join("; ",lines));
   return null;
  }
  // Richtung in der Sprache der Oberfläche (Statuszeilen); DirectionMsg liefert beide Fassungen.
  static string DirectionText(string mode) {
-  switch(mode){case "top":return Texte.Get(TextId.EdgeTop);case "bottom":return Texte.Get(TextId.EdgeBottom);case "left":return Texte.Get(TextId.EdgeLeft);case "right":return Texte.Get(TextId.EdgeRight);case "hcenter":return Texte.Get(TextId.HCenterButton);case "vcenter":return Texte.Get(TextId.VCenterButton);default:return Texte.Get(TextId.Automatic);}
+  switch(mode){case "top":return L.T("Oben");case "bottom":return L.T("Unten");case "left":return L.T("Links");case "right":return L.T("Rechts");case "hcenter":return L.T("↔ Mitte");case "vcenter":return L.T("↕ Mitte");default:return L.T("Automatisch");}
  }
  // Richtung in beiden Fassungen (Protokoll und Hinweise).
  static Msg DirectionMsg(string mode) {
-  switch(mode){case "top":return Texte.Both(TextId.EdgeTop);case "bottom":return Texte.Both(TextId.EdgeBottom);case "left":return Texte.Both(TextId.EdgeLeft);case "right":return Texte.Both(TextId.EdgeRight);case "hcenter":return Texte.Both(TextId.HCenterButton);case "vcenter":return Texte.Both(TextId.VCenterButton);default:return Texte.Both(TextId.Automatic);}
+  switch(mode){case "top":return L.Both("Oben");case "bottom":return L.Both("Unten");case "left":return L.Both("Links");case "right":return L.Both("Rechts");case "hcenter":return L.Both("↔ Mitte");case "vcenter":return L.Both("↕ Mitte");default:return L.Both("Automatisch");}
  }
  async Task AlignWindows(string mode) {
   // Nachbarprogramme zuerst bearbeiten, damit sich andere an ihrer neuen Lage ausrichten.
   var selected=OrderByNeighbors(list.Rows.Where(x=>x.Checked).ToList());
-  if(selected.Count==0){MessageBox.Show(this,Texte.Get(TextId.SelectAtLeastOne));return;}
+  if(selected.Count==0){MessageBox.Show(this,L.T("Bitte mindestens ein Programm auswählen."));return;}
   int gap=CurrentGap();
   SaveGap();
   SetBusy(true);
   try {
    // Nur die angehakten Programme werden ausgerichtet; alle anderen bleiben unverändert.
-   Log(TextId.LogAlignFor,DirectionMsg(mode),gap,String.Join(", ",selected.Select(x=>x.Name).ToArray()));
+   Log("{0} ausrichten ({1} px) für: {2}",DirectionMsg(mode),gap,String.Join(", ",selected.Select(x=>x.Name).ToArray()));
    foreach(var item in selected) {
     var entry=item.Entry;
     string targetEdges=mode;
-    if(EdgesFor(entry.Id).Count==0){item.Status=Texte.Get(TextId.StatusNoEdges);continue;}
-    if(Skipped(mode,entry.Id)){item.Status=Texte.Get(TextId.StatusSkipped);continue;}
+    if(EdgesFor(entry.Id).Count==0){item.Status=L.T("Keine Kanten festgelegt");continue;}
+    if(Skipped(mode,entry.Id)){item.Status=L.T("Ausrichten übersprungen");continue;}
     if(mode=="auto") {
      // Alle angehakten Kanten aus "Kanten je Programm" auf einmal.
      targetEdges=AutoEdges(entry.Id);
-     if(targetEdges.Length==0){item.Status=Texte.Get(TextId.StatusSkipped);continue;}
+     if(targetEdges.Length==0){item.Status=L.T("Ausrichten übersprungen");continue;}
     }
-    item.Status=Texte.Get(TextId.StatusMeasuring);
+    item.Status=L.T("Fensterkante wird gemessen …");
     try {
      string edges=targetEdges;
      // Eigene Abstände je Kante (Kanten je Programm) als "left=1200" anhängen.
@@ -1525,20 +1525,20 @@ public class MainForm:Form {
       // ihre Größe und senkrechte Lage bleiben.
       var extra=await Task.Run(()=>VisibleAlignment.CenterOthersOnMain(entry));
       foreach(Msg line in extra)Log(entry.Name+" – "+line);
-      if(extra.Count>0)status=status+"; "+Texte.Both(TextId.StatusMoreWindows,extra.Count);
+      if(extra.Count>0)status=status+"; "+L.Both("{0} weitere(s) Fenster",extra.Count);
      }
      // Ab 2.33 wird keine eigene Regel mehr gespeichert: Wiederherstellen und die Nachkorrektur beim Start
      // verwenden immer die Tabelle "Kanten je Programm".
      if(entry.RestartService!=null) {
-      Log(TextId.LogServiceRestarting,entry.Name,entry.RestartService);
-      try {await Task.Run(()=>RestartService(entry.RestartService));status=status+"; "+Texte.Both(TextId.StatusServiceRestarted);}
-      catch(Exception serviceError){var failure=Texte.Fail(TextId.ErrAlignedServiceFailed,serviceError);failure.Data["Dienst"]=true;throw failure;}
+      Log("{0} ist ausgerichtet. Dienst {1} wird neu gestartet …",entry.Name,entry.RestartService);
+      try {await Task.Run(()=>RestartService(entry.RestartService));status=status+"; "+L.Both("Dienst neu gestartet");}
+      catch(Exception serviceError){var failure=L.Fail("Fenster ausgerichtet; Dienst-Neustart fehlgeschlagen: {0}",serviceError);failure.Data["Dienst"]=true;throw failure;}
      }
      item.Status=status.Ui;
      Log(entry.Name+": "+status);
-    }catch(Exception ex){item.Status=Texte.Get(ex.Data.Contains("Dienst")?TextId.StatusServiceError:TextId.StatusNotAligned);Log(entry.Name+": "+Texte.Of(ex));}
+    }catch(Exception ex){item.Status=(ex.Data.Contains("Dienst")?L.T("Ausgerichtet; Dienstfehler – siehe Protokoll"):L.T("Nicht ausgerichtet – siehe Protokoll"));Log(entry.Name+": "+L.Of(ex));}
    }
-   Log(TextId.LogSaveHint);
+   Log("Zum dauerhaften Übernehmen der ausgerichteten Fenster jetzt Positionen speichern.");
   } finally {SetBusy(false);}
  }
  // Zeilen der Startseite: 0 Update-Hinweis, 1 Aktivität, 2 Programme, 3 Aktionen, 4 Ausrichten, 5 Hinweis, 6 Protokoll
@@ -1565,21 +1565,21 @@ public class MainForm:Form {
   if(busy)return;
   var page=new AddProgramForm(Icon,allPrograms);
   // Unterseite von "Programme": "Hinzufügen" übernimmt, "Abbrechen" bzw. ein Wechsel über die Navigation verwirft.
-  ShowView(navPrograms,page,result=>{if(result==DialogResult.OK&&page.Result!=null)AddEntry(page.Result);},Texte.Get(TextId.AddProgram));
+  ShowView(navPrograms,page,result=>{if(result==DialogResult.OK&&page.Result!=null)AddEntry(page.Result);},L.T("Programm hinzufügen"));
  }
  void AddEntry(Entry entry) {
   var copy=Store.Json().Deserialize<Dictionary<string,object>>(Store.Json().Serialize(profiles));
-  Msg status=Texte.Both(TextId.StatusAdded);
+  Msg status=L.Both("Hinzugefügt – Position noch nicht gespeichert");
   Msg note=null;
   try {
    // Aktuelle Fensterposition gleich mitspeichern.
    copy[entry.Id]=new Dictionary<string,object>{{"Window",VisibleAlignment.CaptureWindow(entry)}};
-   status=Texte.Both(TextId.StatusPositionSaved);
-  } catch(Exception ex) {note=Texte.Of(ex);}
+   status=L.Both("Position gespeichert");
+  } catch(Exception ex) {note=L.Of(ex);}
   var updated=new List<Entry>(allPrograms);updated.Add(entry);
   Store.SetPrograms(copy,updated);
   try {Store.SaveProfiles(copy);}
-  catch(Exception ex) {Log(TextId.LogNotSavedEntry,entry.Name,ex);return;}
+  catch(Exception ex) {Log("{0}: konnte nicht gespeichert werden – {1}",entry.Name,ex);return;}
   profiles=copy;
   allPrograms.Add(entry);
   var added=new ProgramRow{Entry=entry,Name=entry.Name,Checked=false};
@@ -1589,10 +1589,10 @@ public class MainForm:Form {
   UpdateSelection();
   added.Status=status.Ui;
   Msg details=Msg.Plain(entry.ProcessName+".exe");
-  if(entry.WindowTitle!=null)details=details+", "+Texte.Both(TextId.LogAddedWindow,entry.WindowTitle);
-  if(String.IsNullOrEmpty(entry.Exe))details=details+", "+Texte.Both(TextId.LogAddedNoPath);
-  Log(TextId.LogAdded,entry.Name,details);
-  if(note!=null)Log(TextId.LogAddedNote,entry.Name,note);
+  if(entry.WindowTitle!=null)details=details+", "+L.Both("Fenster „{0}“",entry.WindowTitle);
+  if(String.IsNullOrEmpty(entry.Exe))details=details+", "+L.Both("Programmpfad unbekannt – wird nicht automatisch gestartet");
+  Log("Programm hinzugefügt: {0} ({1})",entry.Name,details);
+  if(note!=null)Log("{0}: {1} Danach „Positionen speichern“ verwenden.",entry.Name,note);
   else Log(entry.Name+": "+status);
  }
  // Programm gilt als installiert, wenn die Programmdatei existiert oder es gerade läuft (ohne Programmpfad immer).
@@ -1627,33 +1627,33 @@ public class MainForm:Form {
   MenuStyle.Prepare(rowMenu);
   rowMenu.Items.Add(MenuStyle.TopSpacer());
   if(row!=null&&row.Entry!=null) {
-   rowMenu.Items.Add(MenuStyle.Item(Texte.Get(TextId.RenameProgramMenu,row.Name),'\uE8AC',(s,a)=>BeginInvoke((Action)(()=>RenameProgram(row)))));
-   rowMenu.Items.Add(MenuStyle.Item(Texte.Get(TextId.ChangePathMenu,row.Name),'\uE8B7',(s,a)=>BeginInvoke((Action)(()=>ChangeProgramPath(row)))));
-   rowMenu.Items.Add(MenuStyle.Item(Texte.Get(TextId.GroupMenu),'\uE8FD',(s,a)=>BeginInvoke((Action)(()=>ShowGroupChoice(row,e.Location)))));
-   rowMenu.Items.Add(MenuStyle.Item(Texte.Get(TextId.HideProgramMenu,row.Name),'\uED1A',(s,a)=>HideProgram(row)));
-   rowMenu.Items.Add(MenuStyle.Item(Texte.Get(TextId.RemoveProgramMenu,row.Name),'\uE74D',(s,a)=>RemoveProgram(row)));
+   rowMenu.Items.Add(MenuStyle.Item(L.F("„{0}“ umbenennen …",row.Name),'\uE8AC',(s,a)=>BeginInvoke((Action)(()=>RenameProgram(row)))));
+   rowMenu.Items.Add(MenuStyle.Item(L.F("Pfad von „{0}“ ändern …",row.Name),'\uE8B7',(s,a)=>BeginInvoke((Action)(()=>ChangeProgramPath(row)))));
+   rowMenu.Items.Add(MenuStyle.Item(L.T("Gruppe …"),'\uE8FD',(s,a)=>BeginInvoke((Action)(()=>ShowGroupChoice(row,e.Location)))));
+   rowMenu.Items.Add(MenuStyle.Item(L.F("„{0}“ ausblenden",row.Name),'\uED1A',(s,a)=>HideProgram(row)));
+   rowMenu.Items.Add(MenuStyle.Item(L.F("„{0}“ entfernen …",row.Name),'\uE74D',(s,a)=>RemoveProgram(row)));
   }
   if(e.Group!=null) {
    string group=e.Group;
-   rowMenu.Items.Add(MenuStyle.Item(Texte.Get(TextId.RenameGroupMenu,group),'\uE8AC',(s,a)=>BeginInvoke((Action)(()=>RenameGroup(group)))));
-   rowMenu.Items.Add(MenuStyle.Item(Texte.Get(TextId.DissolveGroupMenu,group),'\uE711',(s,a)=>DissolveGroup(group)));
+   rowMenu.Items.Add(MenuStyle.Item(L.F("Gruppe „{0}“ umbenennen …",group),'\uE8AC',(s,a)=>BeginInvoke((Action)(()=>RenameGroup(group)))));
+   rowMenu.Items.Add(MenuStyle.Item(L.F("Gruppe „{0}“ auflösen",group),'\uE711',(s,a)=>DissolveGroup(group)));
   }
   if(groups.Count>1) {
    rowMenu.Items.Add(new ToolStripSeparator());
-   rowMenu.Items.Add(MenuStyle.Item(Texte.Get(TextId.CollapseAll),'\uE70E',(s,a)=>SetAllCollapsed(true)));
-   rowMenu.Items.Add(MenuStyle.Item(Texte.Get(TextId.ExpandAll),'\uE70D',(s,a)=>SetAllCollapsed(false)));
+   rowMenu.Items.Add(MenuStyle.Item(L.T("Alle Gruppen einklappen"),'\uE70E',(s,a)=>SetAllCollapsed(true)));
+   rowMenu.Items.Add(MenuStyle.Item(L.T("Alle Gruppen ausklappen"),'\uE70D',(s,a)=>SetAllCollapsed(false)));
   }
   if(hidden.Count>0) {
    rowMenu.Items.Add(new ToolStripSeparator());
-   rowMenu.Items.Add(MenuStyle.Item(Texte.Get(TextId.ShowHidden,hidden.Count),'\uE890',(s,a)=>ShowHiddenPrograms()));
+   rowMenu.Items.Add(MenuStyle.Item(L.F("Ausgeblendete wieder anzeigen ({0})",hidden.Count),'\uE890',(s,a)=>ShowHiddenPrograms()));
   }
   if(rowMenu.Items.Count>1)rowMenu.Items.Add(new ToolStripSeparator());
   // Sortieren: nur innerhalb der Gruppe der Zeile bzw. innerhalb jeder Gruppe; die Reihenfolge der Gruppen bleibt.
   string block=e.Group??(row!=null&&row.Entry!=null?row.Entry.Group??"":null);
   if(block!=null&&list.Rows.Count(x=>String.Equals(x.Entry.Group??"",block,StringComparison.CurrentCultureIgnoreCase))>1)
-   rowMenu.Items.Add(MenuStyle.Item(block.Length==0?Texte.Get(TextId.SortUngrouped):Texte.Get(TextId.SortGroup,block),'\uE8CB',(s,a)=>SortByName(block)));
-  if(list.Rows.Count>1)rowMenu.Items.Add(MenuStyle.Item(Texte.Get(groups.Count>0?TextId.SortAllGroups:TextId.SortByName),'\uE8CB',(s,a)=>SortByName(null)));
-  rowMenu.Items.Add(MenuStyle.Item(Texte.Get(TextId.EdgesMenu),'\uE9A6',(s,a)=>EditEdges()));
+   rowMenu.Items.Add(MenuStyle.Item(block.Length==0?L.T("Programme ohne Gruppe nach Name sortieren"):L.F("Gruppe „{0}“ nach Name sortieren",block),'\uE8CB',(s,a)=>SortByName(block)));
+  if(list.Rows.Count>1)rowMenu.Items.Add(MenuStyle.Item((groups.Count>0?L.T("Alle Gruppen einzeln nach Name sortieren"):L.T("Nach Name sortieren")),'\uE8CB',(s,a)=>SortByName(null)));
+  rowMenu.Items.Add(MenuStyle.Item(L.T("Kanten je Programm …"),'\uE9A6',(s,a)=>EditEdges()));
   rowMenu.Items.Add(MenuStyle.BottomSpacer());
   MenuStyle.ShowOnScreen(rowMenu,list,e.Location,ToolStripDropDownDirection.BelowRight);
  }
@@ -1672,7 +1672,7 @@ public class MainForm:Form {
   var names=list.Collapsed.Where(x=>allPrograms.Any(p=>String.Equals(p.Group,x,StringComparison.CurrentCultureIgnoreCase))).OrderBy(x=>x).ToList<object>();
   if(names.Count==0)copy.Remove(Store.CollapsedKey);else copy[Store.CollapsedKey]=names;
   try {Store.SaveProfiles(copy);profiles=copy;}
-  catch(Exception ex) {Log(TextId.LogGroupsNotSaved,ex);}
+  catch(Exception ex) {Log("Gruppen konnten nicht gespeichert werden – {0}",ex);}
  }
  // entries in Anzeigereihenfolge der Liste halten (Gruppen ordnen die Zeilen um).
  void SyncEntries(){entries.Clear();entries.AddRange(list.Rows.Select(x=>x.Entry));}
@@ -1689,10 +1689,10 @@ public class MainForm:Form {
   if(busy)return;
   var entry=row.Entry;
   string old=entry.Name;
-  string name=InputDialog.Ask(this,Texte.Get(TextId.RenameProgramTitle),Texte.Get(TextId.RenameProgramText),old,Texte.Get(TextId.Rename),text=>{
-   if(text.Length==0)return Texte.Get(TextId.EnterName);
-   if(text.Length>60)return Texte.Get(TextId.MaxChars,60);
-   if(allPrograms.Any(x=>x!=entry&&String.Equals(x.Name,text,StringComparison.CurrentCultureIgnoreCase)))return Texte.Get(TextId.NameTaken);
+  string name=InputDialog.Ask(this,L.T("Programm umbenennen"),L.T("Nur der Name in der Liste ändert sich; Positionen, Kanten und Gruppe bleiben."),old,L.T("Umbenennen"),text=>{
+   if(text.Length==0)return L.T("Bitte einen Namen eingeben.");
+   if(text.Length>60)return L.F("Höchstens {0} Zeichen.",60);
+   if(allPrograms.Any(x=>x!=entry&&String.Equals(x.Name,text,StringComparison.CurrentCultureIgnoreCase)))return L.T("Diesen Namen hat schon ein anderes Programm.");
    return null;
   });
   if(name==null)return;
@@ -1700,7 +1700,7 @@ public class MainForm:Form {
   if(name==old)return;
   entry.Name=name;row.Name=name;
   list.Invalidate();
-  SaveOrder(list.Rows.Select(x=>x.Entry).ToList(),Texte.Both(TextId.LogRenamed,old,name));
+  SaveOrder(list.Rows.Select(x=>x.Entry).ToList(),L.Both("„{0}“ heißt jetzt „{1}“.",old,name));
  }
  // Programmdatei ändern (ab 2.82), z.B. wenn ein Programm in einen anderen Ordner gewandert ist. Id, Name, Prozess,
  // gespeicherte Positionen, Kanten und Gruppe bleiben. Nur .exe (keine Verknüpfung); passt der Dateiname nicht zum
@@ -1712,7 +1712,7 @@ public class MainForm:Form {
   if(busy)return;
   var entry=row.Entry;
   string file;
-  using(var dialog=new OpenFileDialog{Title=Texte.Get(TextId.ChangePathTitle,entry.Name),Filter=Texte.Get(TextId.ExeFilter),CheckFileExists=true,DereferenceLinks=false}) {
+  using(var dialog=new OpenFileDialog{Title=L.F("Programmdatei für „{0}“ wählen",entry.Name),Filter=L.T("Programme (*.exe)|*.exe"),CheckFileExists=true,DereferenceLinks=false}) {
    try {
     // Startordner: der bisherige Ordner, aber nur ohne Zugriff ins Netzwerk. Ab 2.86 (Befund P3) wird er vor
     // Directory.Exists auch Teil für Teil auf Reparse Points geprüft (ohne ihnen zu folgen); bei einem indirekten oder
@@ -1730,19 +1730,19 @@ public class MainForm:Form {
   }
   string full;
   try {full=Path.GetFullPath(file);}
-  catch {MessageBox.Show(this,Texte.Get(TextId.ExeInvalidPath),AppInfo.Product,MessageBoxButtons.OK,MessageBoxIcon.Warning);return;}
+  catch {MessageBox.Show(this,L.T("Ungültiger Pfad der Programmdatei"),AppInfo.Product,MessageBoxButtons.OK,MessageBoxIcon.Warning);return;}
   if(!full.EndsWith(".exe",StringComparison.OrdinalIgnoreCase)) {
-   MessageBox.Show(this,Texte.Get(TextId.ExeNotExe),AppInfo.Product,MessageBoxButtons.OK,MessageBoxIcon.Warning);
+   MessageBox.Show(this,L.T("Programmdatei ist keine .exe-Datei"),AppInfo.Product,MessageBoxButtons.OK,MessageBoxIcon.Warning);
    return;
   }
   string process=Path.GetFileNameWithoutExtension(full);
   bool matches=String.Equals(process,entry.ProcessName,StringComparison.OrdinalIgnoreCase)||
    (!String.IsNullOrEmpty(entry.AltProcessName)&&String.Equals(process,entry.AltProcessName,StringComparison.OrdinalIgnoreCase));
-  if(!matches&&MessageBox.Show(this,Texte.Get(TextId.ChangePathOtherProcess,Path.GetFileName(full),entry.ProcessName),AppInfo.Product,
+  if(!matches&&MessageBox.Show(this,L.F("Die gewählte Datei „{0}“ passt nicht zum Prozess „{1}“, an dem Fensterpositionen das Programm erkennt. Ein so gestartetes Programm würde nicht gefunden.\r\n\r\nTrotzdem übernehmen?",Path.GetFileName(full),entry.ProcessName),AppInfo.Product,
    MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
   // Freigabe immer für das neue Ziel neu ermitteln, nie von der bisherigen Datei übernehmen (ab 2.86, Befund P2).
   bool indirect=Store.IsNetworkPath(full)||Store.HasReparsePoint(full,Path.GetPathRoot(full));
-  if(indirect&&MessageBox.Show(this,Texte.Get(TextId.ChangePathNetwork),AppInfo.Product,MessageBoxButtons.YesNo,MessageBoxIcon.Warning,
+  if(indirect&&MessageBox.Show(this,L.T("Die gewählte Datei liegt im Netzwerk, auf einem Laufwerk unbekannter Art oder hinter einer Verknüpfung (z. B. Junction). Fensterpositionen startet sie nur, wenn du das ausdrücklich erlaubst.\r\n\r\nStart von dort erlauben?"),AppInfo.Product,MessageBoxButtons.YesNo,MessageBoxIcon.Warning,
    MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
   bool allow=indirect;
   if(busy)return;
@@ -1750,20 +1750,20 @@ public class MainForm:Form {
   entry.Exe=full;
   entry.AllowNetwork=allow;
   list.Invalidate();
-  SaveOrder(list.Rows.Select(x=>x.Entry).ToList(),Texte.Both(TextId.LogPathChanged,entry.Name,Store.Display(full)));
+  SaveOrder(list.Rows.Select(x=>x.Entry).ToList(),L.Both("Programmdatei von „{0}“: {1}",entry.Name,Store.Display(full)));
  }
  void ShowGroupChoice(ProgramRow row,Point location) {
   if(busy)return;
   string current=row.Entry.Group??"";
   MenuStyle.Prepare(groupMenu);
   groupMenu.Items.Add(MenuStyle.TopSpacer());
-  groupMenu.Items.Add(MenuStyle.Choice(Texte.Get(TextId.NoGroup),current.Length==0,(s,a)=>SetGroup(row,null)));
+  groupMenu.Items.Add(MenuStyle.Choice(L.T("Ohne Gruppe"),current.Length==0,(s,a)=>SetGroup(row,null)));
   foreach(string group in list.Groups()) {
    string name=group;
    groupMenu.Items.Add(MenuStyle.Choice(name,String.Equals(current,name,StringComparison.CurrentCultureIgnoreCase),(s,a)=>SetGroup(row,name)));
   }
   groupMenu.Items.Add(new ToolStripSeparator());
-  groupMenu.Items.Add(MenuStyle.Choice(Texte.Get(TextId.NewGroupMenu),false,(s,a)=>BeginInvoke((Action)(()=>NewGroup(row)))));
+  groupMenu.Items.Add(MenuStyle.Choice(L.T("Neue Gruppe …"),false,(s,a)=>BeginInvoke((Action)(()=>NewGroup(row)))));
   groupMenu.Items.Add(MenuStyle.BottomSpacer());
   groupMenu.Opened-=GroupMenuOpened;groupMenu.Opened+=GroupMenuOpened;
   MenuStyle.ShowOnScreen(groupMenu,list,location,ToolStripDropDownDirection.BelowRight);
@@ -1779,38 +1779,38 @@ public class MainForm:Form {
   // Neue Mitglieder ans Ende ihrer Gruppe.
   list.Rows.Remove(row);list.Rows.Add(row);
   if(group!=null)list.Collapsed.Remove(group);
-  SaveGroups(group==null?Texte.Both(TextId.LogNoGroup,row.Name):Texte.Both(TextId.LogToGroup,row.Name,group));
+  SaveGroups(group==null?L.Both("{0}: ohne Gruppe.",row.Name):L.Both("{0} → Gruppe „{1}“.",row.Name,group));
  }
  Func<string,string> GroupNameCheck(string old) {
   return name=>{
-   if(name.Length==0)return Texte.Get(TextId.EnterName);
-   if(name.Length>40)return Texte.Get(TextId.MaxChars,40);
+   if(name.Length==0)return L.T("Bitte einen Namen eingeben.");
+   if(name.Length>40)return L.F("Höchstens {0} Zeichen.",40);
    if(old==null||!String.Equals(old,name,StringComparison.CurrentCultureIgnoreCase))
-    if(allPrograms.Any(x=>String.Equals(x.Group,name,StringComparison.CurrentCultureIgnoreCase)))return Texte.Get(TextId.GroupExists);
+    if(allPrograms.Any(x=>String.Equals(x.Group,name,StringComparison.CurrentCultureIgnoreCase)))return L.T("Diese Gruppe gibt es schon.");
    return null;
   };
  }
  void NewGroup(ProgramRow row) {
   if(busy)return;
-  string name=InputDialog.Ask(this,Texte.Get(TextId.NewGroupTitle),Texte.Get(TextId.NewGroupText,row.Name),"",Texte.Get(TextId.Create),GroupNameCheck(null));
+  string name=InputDialog.Ask(this,L.T("Neue Gruppe"),L.F("„{0}“ kommt in die neue Gruppe. Weitere Programme per Rechtsklick › „Gruppe …“ oder durch Ziehen hinzufügen.",row.Name),"",L.T("Anlegen"),GroupNameCheck(null));
   if(name==null)return;
   SetGroup(row,name.Trim());
  }
  void RenameGroup(string old) {
   if(busy)return;
-  string name=InputDialog.Ask(this,Texte.Get(TextId.RenameGroupTitle),null,old,Texte.Get(TextId.Rename),GroupNameCheck(old));
+  string name=InputDialog.Ask(this,L.T("Gruppe umbenennen"),null,old,L.T("Umbenennen"),GroupNameCheck(old));
   if(name==null)return;
   name=name.Trim();
   if(name==old)return;
   foreach(var e in allPrograms)if(String.Equals(e.Group,old,StringComparison.CurrentCultureIgnoreCase))e.Group=name;
   if(list.Collapsed.Remove(old))list.Collapsed.Add(name);
-  SaveGroups(Texte.Both(TextId.LogGroupRenamed,old,name));
+  SaveGroups(L.Both("Gruppe „{0}“ heißt jetzt „{1}“.",old,name));
  }
  void DissolveGroup(string group) {
   if(busy)return;
   foreach(var e in allPrograms)if(String.Equals(e.Group,group,StringComparison.CurrentCultureIgnoreCase))e.Group=null;
   list.Collapsed.Remove(group);
-  SaveGroups(Texte.Both(TextId.LogGroupDissolved,group));
+  SaveGroups(L.Both("Gruppe „{0}“ aufgelöst; ihre Programme stehen jetzt ohne Gruppe.",group));
  }
  void SetAllCollapsed(bool collapsed) {
   if(busy)return;
@@ -1828,13 +1828,13 @@ public class MainForm:Form {
   var ids=Store.HiddenIds(copy);ids.Add(entry.Id);
   Store.SetHiddenIds(copy,ids);
   try {Store.SaveProfiles(copy);}
-  catch(Exception ex) {Log(TextId.LogNotHidden,entry.Name,ex);return;}
+  catch(Exception ex) {Log("{0}: konnte nicht ausgeblendet werden – {1}",entry.Name,ex);return;}
   profiles=copy;
   entries.Remove(entry);
   list.Remove(row);
   UpdateProgramsHeight();
   UpdateSelection();
-  Log(TextId.LogHidden,entry.Name);
+  Log("Ausgeblendet: {0} (Rechtsklick in die Liste zeigt es wieder an; gespeicherte Positionen bleiben erhalten)",entry.Name);
  }
  void ShowHiddenPrograms() {
   if(busy)return;
@@ -1845,7 +1845,7 @@ public class MainForm:Form {
   foreach(var e in back)ids.Remove(e.Id);
   Store.SetHiddenIds(copy,ids);
   try {Store.SaveProfiles(copy);}
-  catch(Exception ex) {Log(TextId.LogShowHiddenFailed,ex);return;}
+  catch(Exception ex) {Log("Ausgeblendete Programme konnten nicht angezeigt werden – {0}",ex);return;}
   profiles=copy;
   foreach(var e in back) {
    // An der ursprünglichen Stelle einfügen (Reihenfolge der Programmliste).
@@ -1856,7 +1856,7 @@ public class MainForm:Form {
   SyncEntries();
   UpdateProgramsHeight();
   UpdateSelection();
-  Log(TextId.LogShownAgain,String.Join(", ",back.Select(x=>x.Name).ToArray()));
+  Log("Wieder angezeigt: {0}",String.Join(", ",back.Select(x=>x.Name).ToArray()));
  }
  // Reihenfolge (ab 2.52): Ziehen in der Liste, Strg+Pfeil oder "Nach Name sortieren"; gespeichert als
  // Reihenfolge von "_programme". Ausgeblendete und nicht installierte Programme behalten ihre Plätze,
@@ -1868,7 +1868,7 @@ public class MainForm:Form {
    var copy=Store.Json().Deserialize<Dictionary<string,object>>(Store.Json().Serialize(profiles));
    Store.SetPrograms(copy,updated);
    try {Store.SaveProfiles(copy);}
-   catch(Exception ex) {Log(TextId.LogOrderNotSaved,ex);return;}
+   catch(Exception ex) {Log("Reihenfolge konnte nicht gespeichert werden – {0}",ex);return;}
    profiles=copy;
   }
   allPrograms.Clear();allPrograms.AddRange(updated);
@@ -1894,28 +1894,28 @@ public class MainForm:Form {
   list.Rows.Clear();list.Rows.AddRange(rows);
   list.Rebuild();
   UpdateSelection();
-  SaveOrder(sorted,group==null?Texte.Both(TextId.LogSortedEachGroup):group.Length==0?Texte.Both(TextId.LogSortedNoGroup):Texte.Both(TextId.LogSortedGroup,group));
+  SaveOrder(sorted,group==null?L.Both("Programme innerhalb jeder Gruppe nach Name sortiert."):group.Length==0?L.Both("Programme ohne Gruppe nach Name sortiert."):L.Both("Gruppe „{0}“ nach Name sortiert.",group));
  }
  // Einstellungen exportieren/importieren (ab 2.52): die ganze Positionen.json mit Programmliste, Positionen,
  // Kanten und Anordnungen. Der Import ersetzt alles (vorher Sicherung) und startet das Programm neu.
  void ExportSettings() {
-  using(var dialog=new SaveFileDialog{Title=Texte.Get(TextId.ExportSettingsTitle),Filter=Texte.Get(TextId.SettingsFilter),FileName="Fensterpositionen-Einstellungen.json",OverwritePrompt=true}) {
+  using(var dialog=new SaveFileDialog{Title=L.T("Einstellungen exportieren"),Filter=L.T("Einstellungen (*.json)|*.json"),FileName="Fensterpositionen-Einstellungen.json",OverwritePrompt=true}) {
    if(dialog.ShowDialog(this)!=DialogResult.OK)return;
    try {
     Store.ExportSettings(dialog.FileName);
-    Log(TextId.LogExported,allPrograms.Count,Store.Display(dialog.FileName));
-   } catch(Exception ex) {MessageBox.Show(this,Texte.Get(TextId.ExportFailed)+"\r\n\r\n"+ex.Message,AppInfo.Product,MessageBoxButtons.OK,MessageBoxIcon.Warning);}
+    Log("Einstellungen exportiert ({0} Programme, Anordnungen und Positionen): {1}",allPrograms.Count,Store.Display(dialog.FileName));
+   } catch(Exception ex) {MessageBox.Show(this,L.T("Die Einstellungen konnten nicht exportiert werden.")+"\r\n\r\n"+ex.Message,AppInfo.Product,MessageBoxButtons.OK,MessageBoxIcon.Warning);}
   }
  }
  void ImportSettings() {
   if(busy)return;
   Dictionary<string,object> data;
   string file;
-  using(var dialog=new OpenFileDialog{Title=Texte.Get(TextId.ImportSettingsTitle),Filter=Texte.Get(TextId.SettingsFilter)}) {
+  using(var dialog=new OpenFileDialog{Title=L.T("Einstellungen importieren"),Filter=L.T("Einstellungen (*.json)|*.json")}) {
    if(dialog.ShowDialog(this)!=DialogResult.OK)return;
    file=dialog.FileName;
    try {data=Store.ReadSettings(file);}
-   catch(Exception ex) {MessageBox.Show(this,Texte.Get(TextId.FileCannotImport)+"\r\n\r\n"+ex.Message,AppInfo.Product,MessageBoxButtons.OK,MessageBoxIcon.Warning);return;}
+   catch(Exception ex) {MessageBox.Show(this,L.T("Die Datei kann nicht importiert werden.")+"\r\n\r\n"+ex.Message,AppInfo.Product,MessageBoxButtons.OK,MessageBoxIcon.Warning);return;}
   }
   // Vorschau (ab 2.67): Netzwerkpfade und Sonderfälle nur mit eigenem Schalter, Vorauswahl „Abbrechen“.
   // Ab 2.68: Startbefehle und Schreibziele nur „wie auf diesem PC“ oder je Eintrag freigegeben.
@@ -1929,17 +1929,17 @@ public class MainForm:Form {
   CloseView();
   string backup;
   try {data=Store.PrepareImport(data,network,special,approved);backup=Store.ReplaceSettings(data);}
-  catch(Exception ex) {Log(TextId.LogImportFailed,ex);MessageBox.Show(this,Texte.Get(TextId.ImportFailed)+"\r\n\r\n"+ex.Message,AppInfo.Product,MessageBoxButtons.OK,MessageBoxIcon.Warning);return;}
-  if(backup!=null)Log(TextId.LogImportedBackup,Store.Display(file),Store.Display(backup));
-  else Log(TextId.LogImported,Store.Display(file));
+  catch(Exception ex) {Log("Einstellungen konnten nicht importiert werden – {0}",ex);MessageBox.Show(this,L.T("Die Einstellungen konnten nicht importiert werden.")+"\r\n\r\n"+ex.Message,AppInfo.Product,MessageBoxButtons.OK,MessageBoxIcon.Warning);return;}
+  if(backup!=null)Log("Einstellungen importiert aus {0} – Sicherung der bisherigen: {1}. Programm wird neu gestartet …",Store.Display(file),Store.Display(backup));
+  else Log("Einstellungen importiert aus {0}. Programm wird neu gestartet …",Store.Display(file));
   try {Process.Start(new ProcessStartInfo(Application.ExecutablePath){UseShellExecute=true,WorkingDirectory=AppDomain.CurrentDomain.BaseDirectory});}
-  catch(Exception ex) {MessageBox.Show(this,Texte.Get(TextId.ImportedNoRestart,AppInfo.Product)+"\r\n\r\n"+ex.Message,AppInfo.Product,MessageBoxButtons.OK,MessageBoxIcon.Warning);}
+  catch(Exception ex) {MessageBox.Show(this,L.F("Die Einstellungen sind importiert, aber {0} konnte nicht neu gestartet werden. Bitte von Hand starten.",AppInfo.Product)+"\r\n\r\n"+ex.Message,AppInfo.Product,MessageBoxButtons.OK,MessageBoxIcon.Warning);}
   Close();
  }
  void RemoveProgram(ProgramRow row) {
   if(busy)return;
   var entry=row.Entry;
-  if(MessageBox.Show(this,Texte.Get(TextId.RemoveProgramText,entry.Name),Texte.Get(TextId.RemoveProgramTitle),MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
+  if(MessageBox.Show(this,L.F("„{0}“ wird aus der Programmliste in Positionen.json gelöscht, ebenso die gespeicherte Position und die Kanten-Einstellungen dieser Anordnung. Das Programm selbst bleibt unverändert.\r\n\r\nNur vorübergehend aus der Liste nehmen: „Ausblenden“ verwenden.\r\n\r\n„{0}“ entfernen?",entry.Name),L.T("Programm entfernen"),MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
   var copy=Store.Json().Deserialize<Dictionary<string,object>>(Store.Json().Serialize(profiles));
   copy.Remove(entry.Id);
   // Auch Ausrichtungsregel, Kanten und eigene Abstände des Programms entfernen.
@@ -1949,20 +1949,20 @@ public class MainForm:Form {
   }
   Store.SetPrograms(copy,allPrograms.Where(x=>x!=entry));
   try {Store.SaveProfiles(copy);}
-  catch(Exception ex) {Log(TextId.LogNotRemoved,entry.Name,ex);return;}
+  catch(Exception ex) {Log("{0}: konnte nicht entfernt werden – {1}",entry.Name,ex);return;}
   profiles=copy;
   allPrograms.Remove(entry);
   entries.Remove(entry);
   list.Remove(row);
   UpdateProgramsHeight();
   UpdateSelection();
-  Log(TextId.LogRemoved,entry.Name);
+  Log("Programm entfernt: {0}",entry.Name);
  }
  // Protokoll im Fenster und zusätzlich als Tagesdatei in TraceLogs.
  // Eine Zeile je Eintrag: Zeilenumbrüche und Steuerzeichen (z.B. aus Fenstertiteln) werden maskiert (ab 2.68).
  // Ab 2.77 (Regel vom 02.12.2026): im Fenster in der Sprache der Oberfläche, in der Tagesdatei deutsch (Msg.De).
  void Log(Msg text){log.AppendText(DateTime.Now.ToString("HH:mm:ss")+"  "+TraceLog.OneLine(text.Ui)+Environment.NewLine);TraceLog.Write(text.De);}
- void Log(TextId id,params object[] args){Log(Texte.Both(id,args));}
+ void Log(string id,params object[] args){Log(L.Both(id,args));}
  bool Stop(Entry e) {
   // Geplante Aufgabe, die das Programm wieder startet, vorher beenden (EndTask, z.B. beim Task-Manager).
   // Ab 2.68 über die Aufgabenplanung (Schedule.Service) mit Prüfung: Scheitert das Beenden oder läuft die Aufgabe
@@ -1978,12 +1978,12 @@ public class MainForm:Form {
    int pid;
    if(Int32.TryParse(id,out pid)&&InExeFolder(pid,e)) {
     foreach(var p in first)p.Dispose();
-    throw Texte.Fail(TextId.ErrOtherRights,id);
+    throw L.Fail("Läuft mit anderen Rechten oder unter einem anderen Konto (PID: {0}) – wird nicht beendet. Bitte selbst beenden und erneut versuchen.",id);
    }
   }
   if(skipped.Count>0) {
    string pids=String.Join(", ",skipped.ToArray());
-   BeginInvoke((Action)(()=>Log(TextId.LogForeignProcesses,e.Name,pids)));
+   BeginInvoke((Action)(()=>Log("{0}: gleichnamige Prozesse aus einem anderen Ordner, einer anderen Sitzung oder einem anderen Benutzerkonto bleiben unberührt (PID: {1}).",e.Name,pids)));
   }
   bool running=false;
   foreach(var p in first) using(p) {
@@ -2018,13 +2018,13 @@ public class MainForm:Form {
      }
      if(targets.Count==0) {
       foreach(var p in processes)p.Dispose();
-      throw Texte.Fail(TextId.ErrNotClosedUnsafe);
+      throw L.Fail("Nicht beendet – reagiert nicht auf das normale Schließen und lässt sich nicht sicher erzwungen beenden. Bitte selbst beenden und erneut versuchen.");
      }
      if(!e.ForceKill) {
       string answer=AskForceKill(e,targets.Select(x=>x.Pid).ToList());
       if(answer==null) {
        foreach(var p in processes)p.Dispose();
-       throw Texte.Fail(TextId.ErrNotClosed);
+       throw L.Fail("Nicht beendet – reagiert nicht auf das normale Schließen. Bitte selbst beenden und erneut versuchen.");
       }
      }
      force=true;
@@ -2044,7 +2044,7 @@ public class MainForm:Form {
   string ids=String.Join(", ",remaining.Select(p=>p.Id.ToString()).ToArray());
   foreach(var p in remaining)p.Dispose();
   if(remaining.Count==0)return true;
-  throw Texte.Fail(TextId.ErrStillRunning,ids);
+  throw L.Fail("Programm ist nach 20 Sekunden noch aktiv (PID: {0}). Bitte vollständig beenden und erneut versuchen.",ids);
  }
  // Über ein offenes Handle gebundener Prozess (PID plus Startzeit): Solange das Handle offen ist, kann Windows die
  // Prozess-ID nicht neu vergeben; beendet wird nur über dieses Handle.
@@ -2108,7 +2108,7 @@ public class MainForm:Form {
  // Stop aufrufen und höchstens 5 Sekunden auf das Ende warten. Fehlt die Aufgabe oder scheitert etwas: Ausnahme mit Grund.
  static void EndScheduledTask(string name) {
   Type type=Type.GetTypeFromProgID("Schedule.Service");
-  if(type==null)throw Texte.Fail(TextId.ErrTaskSchedulerMissing,name);
+  if(type==null)throw L.Fail("Die Aufgabenplanung ist nicht verfügbar – geplante Aufgabe „{0}“ nicht beendet.",name);
   object service=null;
   try {
    service=Activator.CreateInstance(type);
@@ -2116,17 +2116,17 @@ public class MainForm:Form {
    object folder=ComCall(service,"GetFolder","\\");
    object task;
    try {task=ComCall(folder,"GetTask",name.StartsWith("\\")?name:"\\"+name);}
-   catch(Exception ex) {throw Texte.Fail(TextId.ErrTaskNotFound,name,ComMessage(ex));}
+   catch(Exception ex) {throw L.Fail("Geplante Aufgabe „{0}“ nicht gefunden – nichts geändert. {1}",name,ComMessage(ex));}
    if(TaskState(task)!=4)return;
    ComCall(task,"Stop",0);
    var timer=Stopwatch.StartNew();
    while(TaskState(task)==4) {
-    if(timer.ElapsedMilliseconds>5000)throw Texte.Fail(TextId.ErrTaskStillRunning,name);
+    if(timer.ElapsedMilliseconds>5000)throw L.Fail("Geplante Aufgabe „{0}“ läuft nach 5 Sekunden noch – nichts geändert.",name);
     Thread.Sleep(200);
    }
   } catch(Exception ex) {
    if(ex is TextException)throw; // eigene Meldungen von oben unverändert weitergeben
-   throw Texte.Fail(TextId.ErrTaskNotEnded,name,ComMessage(ex));
+   throw L.Fail("Geplante Aufgabe „{0}“ konnte nicht beendet werden – nichts geändert. {1}",name,ComMessage(ex));
   } finally {
    if(service!=null)try {Marshal.ReleaseComObject(service);} catch {}
   }
@@ -2153,9 +2153,9 @@ public class MainForm:Form {
     answer=dialog.Answer;
    }
    if(answer=="immer")SetForceKill(e);
-   if(answer==null)Log(TextId.LogForceKillNo,e.Name);
-   else if(answer=="immer")Log(TextId.LogForceKillAlways,e.Name);
-   else Log(TextId.LogForceKillOnce,e.Name,String.Join(", ",ids.ToArray()));
+   if(answer==null)Log("{0}: reagiert nicht auf das normale Schließen – nicht beendet.",e.Name);
+   else if(answer=="immer")Log("{0}: reagiert nicht auf das normale Schließen – wird beendet, künftig ohne Rückfrage („ForceKill“).",e.Name);
+   else Log("{0}: reagiert nicht auf das normale Schließen – wird beendet (PID: {1}).",e.Name,String.Join(", ",ids.ToArray()));
   }));
   return answer;
  }
@@ -2166,7 +2166,7 @@ public class MainForm:Form {
    Store.SetPrograms(copy,allPrograms);
    Store.SaveProfiles(copy);
    profiles=copy;
-  } catch(Exception ex) {Log(TextId.LogForceKillNotSaved,e.Name,ex);}
+  } catch(Exception ex) {Log("{0}: Einstellung „ohne Rückfrage beenden“ konnte nicht gespeichert werden – {1}",e.Name,ex);}
  }
  // Prozesse eines Programms: gleicher Prozessname und IsOwnProcess (Ordner der EXE, eigene Sitzung, eigenes Konto).
  // Ohne eingetragene EXE oder lesbaren Pfad gilt ein Prozess nicht als eigener und wird nie beendet.
@@ -2199,9 +2199,9 @@ public class MainForm:Form {
    if(afterRestore && e.RestartService!=null) {
     try {
      RestartService(e.RestartService);
-     BeginInvoke((Action)(()=>Log(TextId.LogServiceRestartedAfter,e.Name,e.RestartService)));
+     BeginInvoke((Action)(()=>Log("{0}: {1} nach Wiederherstellen neu gestartet.",e.Name,e.RestartService)));
     } catch(Exception ex) {
-     throw new TextException(Texte.Both(TextId.ErrRestoredServiceFailed,e.RestartService,ex),ex);
+     throw new TextException(L.Both("Wiederherstellung bearbeitet; Neustart von {0} fehlgeschlagen: {1}",e.RestartService,ex),ex);
     }
    }
   }
@@ -2212,10 +2212,10 @@ public class MainForm:Form {
   string rule=StartupRule(e);
   int gap=SavedGap();
   if(String.IsNullOrEmpty(rule))return;
-  BeginInvoke((Action)(()=>Log(TextId.LogStartedCorrecting,e.Name)));
+  BeginInvoke((Action)(()=>Log("{0}: gestartet; Fensterkante wird während des Starts nachkorrigiert …",e.Name)));
   // Reapply through the loading phase: Electron can change bounds after its first window appears.
   var timer=Stopwatch.StartNew();
-  Msg lastError=Texte.Both(TextId.ErrNoReadyWindow);
+  Msg lastError=L.Both("Kein fertiges Fenster gefunden.");
   bool success=false;
   Thread.Sleep(2000);
   while(timer.ElapsedMilliseconds<25000) {
@@ -2230,19 +2230,19 @@ public class MainForm:Form {
      Msg result=VisibleAlignment.AlignEntry(e,gap,Resolve(e.Id,rule,notes));
      if(notes.Count>0)result=result+"; "+Msg.Join("; ",notes);
      if(e.RestartService!=null && !afterRestore)RestartService(e.RestartService);
-     BeginInvoke((Action)(()=>Log(TextId.LogCheckedAfterStart,e.Name,result)));
+     BeginInvoke((Action)(()=>Log("{0}: nach Start geprüft – {1}",e.Name,result)));
      return;
     }
-   } catch(Exception ex){lastError=Texte.Of(ex);success=false;}
+   } catch(Exception ex){lastError=L.Of(ex);success=false;}
    Thread.Sleep(1000);
   }
-  throw Texte.Fail(TextId.ErrStartAlignNotConfirmed,lastError??Texte.Both(success?TextId.ErrStartPhaseOpen:TextId.ErrWindowNotReady));
+  throw L.Fail("Programm gestartet; Ausrichtung nach Start nicht bestätigt: {0}",lastError??L.Both(success?"Startphase nicht abgeschlossen.":"Fenster nicht bereit."));
  }
  // Gibt die Zahl der Fehler zurück (-1 = nichts ausgewählt).
  async Task<int> Run(bool capture) {
   // Nachbarprogramme zuerst bearbeiten, damit sich andere an ihrer neuen Lage ausrichten.
   var selected=OrderByNeighbors(list.Rows.Where(x=>x.Checked).ToList());
-  if(selected.Count==0){MessageBox.Show(this,Texte.Get(TextId.SelectAtLeastOne),AppInfo.Product,MessageBoxButtons.OK,MessageBoxIcon.Information);return -1;}
+  if(selected.Count==0){MessageBox.Show(this,L.T("Bitte mindestens ein Programm auswählen."),AppInfo.Product,MessageBoxButtons.OK,MessageBoxIcon.Information);return -1;}
   // Der eingestellte Abstand gilt auch für das Ausrichten nach dem Wiederherstellen.
   int gap=CurrentGap();
   SaveGap();
@@ -2251,7 +2251,7 @@ public class MainForm:Form {
   int failures=0;
   try {
    foreach(var item in selected) {
-    var entry=item.Entry; item.Status=Texte.Get(TextId.StatusWorking);
+    var entry=item.Entry; item.Status=L.T("Wird bearbeitet …");
     try {
      var profileCopy=Store.Json().Deserialize<Dictionary<string,object>>(Store.Json().Serialize(profiles));
      await Task.Run(()=>{
@@ -2260,9 +2260,9 @@ public class MainForm:Form {
        // Pfadprüfung vor jedem Zugriff auf die Programmdatei (ab 2.68)
        Msg pathProblem=Store.ProgramPathProblem(entry);
        if(pathProblem!=null)throw new TextException(pathProblem+".");
-       if(!Store.ProgramFileExists(entry))throw Texte.Fail(TextId.ErrExeMissing,entry.Exe);
+       if(!Store.ProgramFileExists(entry))throw L.Fail("Programmdatei fehlt: {0}",entry.Exe);
       }
-      if(!capture && !profileCopy.ContainsKey(entry.Id))throw Texte.Fail(TextId.ErrNoPosition);
+      if(!capture && !profileCopy.ContainsKey(entry.Id))throw L.Fail("Keine Position gespeichert.");
       if(entry.WindowOnly) {
        // Fenster direkt messen bzw. verschieben; das Programm wird dafür nicht beendet.
        if(capture) {
@@ -2271,7 +2271,7 @@ public class MainForm:Form {
        } else {
         var saved=(Dictionary<string,object>)profileCopy[entry.Id];
         // z.B. TeamSpeak 3 bis 2.30: dort war statt der Fensterposition die ganze Datenbank gesichert.
-        if(!saved.ContainsKey("Window"))throw Texte.Fail(TextId.ErrNoWindowPosition);
+        if(!saved.ContainsKey("Window"))throw L.Fail("Keine Fensterposition gespeichert. Fenster öffnen und einmal „Positionen speichern“ anklicken.");
         Msg placed=VisibleAlignment.RestoreWindow(entry,(Dictionary<string,object>)saved["Window"]);
         BeginInvoke((Action)(()=>Log(entry.Name+": "+placed)));
         // Danach die angehakten Kanten aus "Kanten je Programm" ausrichten (wie "Automatisch").
@@ -2280,9 +2280,9 @@ public class MainForm:Form {
          Msg aligned;
          var notes=new List<Msg>();
          try {aligned=VisibleAlignment.AlignEntry(entry,gap,Resolve(entry.Id,rule,notes));}
-         catch(Exception alignError){throw Texte.Fail(TextId.ErrMovedAlignFailed,alignError);}
+         catch(Exception alignError){throw L.Fail("Fenster verschoben, Ausrichten fehlgeschlagen: {0}",alignError);}
          if(notes.Count>0)aligned=aligned+"; "+Msg.Join("; ",notes);
-         BeginInvoke((Action)(()=>Log(TextId.LogAlignedAfter,entry.Name,aligned)));
+         BeginInvoke((Action)(()=>Log("{0}: ausgerichtet – {1}",entry.Name,aligned)));
         }
         if(entry.CenterOthers) {
          // Weitere Fenster des Programms (z.B. Easy2Sync) waagerecht mittig über dem Hauptfenster (Höhe und senkrechte Lage bleiben).
@@ -2304,12 +2304,12 @@ public class MainForm:Form {
       if(!capture)Start(entry,true);
      });
      if(capture)profiles=profileCopy;
-     Msg done=Texte.Both(capture?TextId.StatusPositionSaved:entry.WindowOnly?(StartupRule(entry)!=null?TextId.StatusMovedAligned:TextId.StatusMoved):TextId.StatusRestoredStarted);
+     Msg done=L.Both(capture?"Position gespeichert":entry.WindowOnly?(StartupRule(entry)!=null?"Fenster verschoben und ausgerichtet":"Fenster verschoben"):"Wiederhergestellt und gestartet");
      item.Status=done.Ui;
      Log(entry.Name+": "+done);
-    } catch(Exception ex){failures++;item.Status=Texte.Get(TextId.StatusError);Log(entry.Name+": "+Texte.Of(ex));}
+    } catch(Exception ex){failures++;item.Status=L.T("Fehler – siehe Protokoll");Log(entry.Name+": "+L.Of(ex));}
    }
-   Log(TextId.LogDone,selected.Count-failures,failures);
+   Log("Fertig. {0} erfolgreich, {1} Fehler.",selected.Count-failures,failures);
   } finally {SetBusy(false);}
   return failures;
  }
@@ -2322,7 +2322,7 @@ public class MainForm:Form {
    copy["_auswahl"]=rows.Select(x=>(object)x.Entry.Id).ToList();
    Store.SaveProfiles(copy);
    profiles=copy;
-  } catch(Exception ex) {Log(TextId.LogSelectionNotSaved,ex);}
+  } catch(Exception ex) {Log("Auswahl konnte nicht gespeichert werden: {0}",ex);}
  }
  HashSet<string> AutoSelection() {
   var ids=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -2339,18 +2339,18 @@ public class MainForm:Form {
   string known=null;
   try {known=Store.Override==null?null:Store.FindArrangement(Store.LoadRaw(),Store.Override);} catch {}
   if(Store.Override!=null&&known==null) {
-   Log(TextId.LogArrangementMissing,Store.Override,activeArrangement);
+   Log("Die Anordnung „{0}“ gibt es nicht – es gilt „{1}“.",Store.Override,activeArrangement);
    problem=true;
   }
   var ids=AutoSelection();
   foreach(var row in list.Rows)row.Checked=ids.Contains(row.Entry.Id);
   UpdateSelection();
   if(ids.Count==0) {
-   Log(TextId.LogNoPositionsInArrangement,activeArrangement);
+   Log("In der Anordnung „{0}“ sind keine Positionen gespeichert – nichts wiederhergestellt.",activeArrangement);
    ShowAfterAutoRestore();
    return;
   }
-  Log(TextId.LogRestoreViaShortcut,activeArrangement);
+  Log("Wiederherstellen per Verknüpfung – Anordnung „{0}“.",activeArrangement);
   int failures=await Run(false);
   if(failures==0&&!problem) {
    await Task.Delay(1500);
@@ -2367,7 +2367,7 @@ public class MainForm:Form {
   if(busy)return;
   List<string> names;
   try {names=DemoMode?new List<string>{Store.StandardName,"Spielen"}:Store.ArrangementNames(Store.LoadRaw());}
-  catch(Exception ex) {Log(TextId.LogArrangementsNotRead,ex);return;}
+  catch(Exception ex) {Log("Anordnungen konnten nicht gelesen werden: {0}",ex);return;}
   MenuStyle.Prepare(arrangementMenu);
   arrangementMenu.Items.Add(MenuStyle.TopSpacer());
   foreach(string n in names) {
@@ -2375,16 +2375,16 @@ public class MainForm:Form {
    arrangementMenu.Items.Add(MenuStyle.Choice(name,name==activeArrangement,(s,a)=>SwitchArrangement(name)));
   }
   arrangementMenu.Items.Add(new ToolStripSeparator());
-  arrangementMenu.Items.Add(MenuStyle.Item(Texte.Get(TextId.NewArrangementMenu),'\uE710',(s,a)=>BeginInvoke((Action)NewArrangement)));
+  arrangementMenu.Items.Add(MenuStyle.Item(L.T("Neue Anordnung …"),'\uE710',(s,a)=>BeginInvoke((Action)NewArrangement)));
   bool own=activeArrangement!=Store.StandardName;
-  var rename=MenuStyle.Item(Texte.Get(TextId.RenameMenu),'\uE8AC',(s,a)=>BeginInvoke((Action)RenameArrangement));
+  var rename=MenuStyle.Item(L.T("Umbenennen …"),'\uE8AC',(s,a)=>BeginInvoke((Action)RenameArrangement));
   rename.Enabled=own;
   arrangementMenu.Items.Add(rename);
-  var delete=MenuStyle.Item(Texte.Get(TextId.DeleteMenu),'\uE74D',(s,a)=>BeginInvoke((Action)DeleteArrangement));
+  var delete=MenuStyle.Item(L.T("Löschen …"),'\uE74D',(s,a)=>BeginInvoke((Action)DeleteArrangement));
   delete.Enabled=own;
   arrangementMenu.Items.Add(delete);
   arrangementMenu.Items.Add(new ToolStripSeparator());
-  arrangementMenu.Items.Add(MenuStyle.Item(Texte.Get(TextId.DesktopShortcut),'\uE71B',(s,a)=>CreateShortcut()));
+  arrangementMenu.Items.Add(MenuStyle.Item(L.T("Verknüpfung auf dem Desktop anlegen"),'\uE71B',(s,a)=>CreateShortcut()));
   arrangementMenu.Items.Add(MenuStyle.BottomSpacer());
   MenuStyle.ShowOnScreen(arrangementMenu,arrangement,new Point(0,arrangement.Height),ToolStripDropDownDirection.BelowRight);
  }
@@ -2394,69 +2394,69 @@ public class MainForm:Form {
    var raw=Store.LoadRaw();
    activeArrangement=Store.ActiveName(raw);
    profiles=Store.Load();
-  } catch(Exception ex) {Log(TextId.LogArrangementNotLoaded,ex);return;}
+  } catch(Exception ex) {Log("Anordnung konnte nicht geladen werden: {0}",ex);return;}
   arrangement.Text=activeArrangement;
   gapBox.Text=SavedGap().ToString();
-  foreach(var row in list.Rows)row.Status=Texte.Get(TextId.StatusReady);
+  foreach(var row in list.Rows)row.Status=L.T("Bereit");
  }
  void SwitchArrangement(string name) {
   if(busy||DemoMode||name==activeArrangement)return;
   SaveGap();
   Store.Override=null;
   try {Store.SetActiveArrangement(name);}
-  catch(Exception ex) {Log(TextId.LogArrangementNotSwitched,ex);return;}
+  catch(Exception ex) {Log("Anordnung konnte nicht gewechselt werden: {0}",ex);return;}
   ReloadArrangement();
-  Log(TextId.LogArrangementActive,activeArrangement);
+  Log("Anordnung „{0}“ aktiv.",activeArrangement);
  }
  // Namen prüfen: nicht leer, keine Zeichen, die in Dateinamen (Verknüpfung) verboten sind, nicht doppelt.
  Func<string,string> ArrangementNameCheck(string current) {
   return text=>{
-   if(text.Length==0)return Texte.Get(TextId.EnterName);
-   if(text.IndexOfAny("\"\\/:*?<>|".ToCharArray())>=0)return Texte.Get(TextId.NoSpecialChars);
-   if(text.StartsWith("_")||text.StartsWith("-"))return Texte.Get(TextId.NoLeadingChars);
+   if(text.Length==0)return L.T("Bitte einen Namen eingeben.");
+   if(text.IndexOfAny("\"\\/:*?<>|".ToCharArray())>=0)return L.T("Bitte ohne die Zeichen \" \\ / : * ? < > |");
+   if(text.StartsWith("_")||text.StartsWith("-"))return L.T("Der Name darf nicht mit _ oder - beginnen.");
    string found;
    try {found=Store.FindArrangement(Store.LoadRaw(),text);} catch(Exception ex) {return ex.Message;}
-   if(found!=null&&found!=current)return Texte.Get(TextId.AlreadyExists,found);
+   if(found!=null&&found!=current)return L.F("„{0}“ gibt es schon.",found);
    return null;
   };
  }
  void NewArrangement() {
   if(busy||DemoMode)return;
   string source=activeArrangement;
-  string name=InputDialog.Ask(this,Texte.Get(TextId.NewArrangementTitle),Texte.Get(TextId.NewArrangementText,source),"",Texte.Get(TextId.Create),ArrangementNameCheck(null));
+  string name=InputDialog.Ask(this,L.T("Neue Anordnung"),L.F("Sie übernimmt Positionen und Kanten von „{0}“. Danach die Fenster anordnen und „Positionen speichern“ anklicken.",source),"",L.T("Anlegen"),ArrangementNameCheck(null));
   if(name==null)return;
   SaveGap();
   Store.Override=null;
   try {Store.CreateArrangement(name,profiles);}
-  catch(Exception ex) {Log(TextId.LogArrangementNotCreated,ex);return;}
+  catch(Exception ex) {Log("Anordnung konnte nicht angelegt werden: {0}",ex);return;}
   ReloadArrangement();
-  Log(TextId.LogArrangementCreated,name,source);
+  Log("Neue Anordnung „{0}“ angelegt (Kopie von „{1}“) und aktiv.",name,source);
  }
  void RenameArrangement() {
   string old=activeArrangement;
   if(busy||DemoMode||old==Store.StandardName)return;
-  string name=InputDialog.Ask(this,Texte.Get(TextId.RenameArrangementTitle),null,old,Texte.Get(TextId.Rename),ArrangementNameCheck(old));
+  string name=InputDialog.Ask(this,L.T("Anordnung umbenennen"),null,old,L.T("Umbenennen"),ArrangementNameCheck(old));
   if(name==null||name==old)return;
   Store.Override=null;
   try {Store.RenameArrangement(old,name);}
-  catch(Exception ex) {Log(TextId.LogArrangementNotRenamed,ex);return;}
+  catch(Exception ex) {Log("Anordnung konnte nicht umbenannt werden: {0}",ex);return;}
   ReloadArrangement();
-  Log(TextId.LogArrangementRenamed,old,name);
+  Log("Anordnung „{0}“ heißt jetzt „{1}“. Verknüpfungen mit dem alten Namen bitte neu anlegen.",old,name);
  }
  void DeleteArrangement() {
   string name=activeArrangement;
   if(busy||DemoMode||name==Store.StandardName)return;
-  if(MessageBox.Show(this,Texte.Get(TextId.DeleteArrangementText,Store.StandardName,name),Texte.Get(TextId.DeleteArrangementTitle),MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
+  if(MessageBox.Show(this,L.F("Die gespeicherten Positionen und Kanten dieser Anordnung werden gelöscht; die Fenster selbst bleiben, wie sie sind. Danach ist „{0}“ aktiv.\r\n\r\nAnordnung „{1}“ löschen?",Store.StandardName,name),L.T("Anordnung löschen"),MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
   Store.Override=null;
   try {Store.DeleteArrangement(name);}
-  catch(Exception ex) {Log(TextId.LogArrangementNotDeleted,ex);return;}
+  catch(Exception ex) {Log("Anordnung konnte nicht gelöscht werden: {0}",ex);return;}
   ReloadArrangement();
-  Log(TextId.LogArrangementDeleted,name,activeArrangement);
+  Log("Anordnung „{0}“ gelöscht – „{1}“ ist aktiv.",name,activeArrangement);
  }
  // Verknüpfung, die die aktive Anordnung ohne Programmfenster wiederherstellt (z.B. für den Autostart-Ordner).
  void CreateShortcut() {
   string name=activeArrangement;
-  string title=Texte.Get(TextId.ShortcutName)+(name==Store.StandardName?"":" ("+name+")");
+  string title=L.T("Fenster wiederherstellen")+(name==Store.StandardName?"":" ("+name+")");
   string path=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),title+".lnk");
   object shell=null,link=null;
   try {
@@ -2468,11 +2468,11 @@ public class MainForm:Form {
    linkType.InvokeMember("Arguments",BindingFlags.SetProperty,null,link,new object[]{"--wiederherstellen"+(name==Store.StandardName?"":" "+Quote(name))});
    linkType.InvokeMember("WorkingDirectory",BindingFlags.SetProperty,null,link,new object[]{Path.GetDirectoryName(Application.ExecutablePath)});
    linkType.InvokeMember("IconLocation",BindingFlags.SetProperty,null,link,new object[]{Application.ExecutablePath+",0"});
-   linkType.InvokeMember("Description",BindingFlags.SetProperty,null,link,new object[]{Texte.Get(TextId.ShortcutDescription,name)});
+   linkType.InvokeMember("Description",BindingFlags.SetProperty,null,link,new object[]{L.F("Gespeicherte Fensterpositionen wiederherstellen (Anordnung {0})",name)});
    linkType.InvokeMember("Save",BindingFlags.InvokeMethod,null,link,null);
-   Log(TextId.LogShortcutCreated,title,name);
+   Log("Verknüpfung „{0}“ auf dem Desktop angelegt: Sie stellt die Anordnung „{1}“ wieder her, ohne das Programmfenster zu öffnen.",title,name);
   } catch(Exception ex) {
-   MessageBox.Show(this,Texte.Get(TextId.ShortcutFailed)+" "+ex.Message,AppInfo.Product,MessageBoxButtons.OK,MessageBoxIcon.Warning);
+   MessageBox.Show(this,L.T("Die Verknüpfung konnte nicht angelegt werden:")+" "+ex.Message,AppInfo.Product,MessageBoxButtons.OK,MessageBoxIcon.Warning);
   } finally {
    if(link!=null)Marshal.FinalReleaseComObject(link);
    if(shell!=null)Marshal.FinalReleaseComObject(shell);

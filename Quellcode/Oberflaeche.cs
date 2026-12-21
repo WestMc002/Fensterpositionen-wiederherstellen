@@ -132,7 +132,7 @@ public static class Ui {
   var parts=(version??"").Split('.');
   return parts.Length>2?parts[0]+"."+parts[1]:version??"";
  }
- public static Font UiFont,UiSemibold,TitleFont,HeadingFont,SmallFont,MonoFont,IconFont;
+ public static Font UiFont,UiSemibold,TitleFont,HeadingFont,SmallFont,MonoFont,IconFont,StatusFont;
  public static void Init() {
   ApplyPalette(DetectDark());
   using(var g=Graphics.FromHwnd(IntPtr.Zero)) S=g.DpiX/96f;
@@ -144,6 +144,8 @@ public static class Ui {
   HeadingFont=Pick(new[]{"Segoe UI Semibold"},14f)??new Font("Segoe UI",14f,FontStyle.Bold);
   MonoFont=Pick(new[]{"Cascadia Mono","Consolas"},9.5f)??new Font(FontFamily.GenericMonospace,9.5f);
   IconFont=Pick(new[]{"Segoe Fluent Icons","Segoe MDL2 Assets"},11f);
+  // Info- und Statuszeilen (Regel vom 21.12.2026): Segoe UI Variable Text 10,5 pt, sonst Segoe UI.
+  StatusFont=Pick(new[]{"Segoe UI Variable Text"},10.5f)??new Font("Segoe UI",10.5f);
  }
  static Font Pick(string[] names,float size) {
   foreach(string name in names) {
@@ -191,7 +193,7 @@ public static class Ui {
  }
  // Farbe nach dem Statustext; erkennt deutsche und englische Texte (Fehler/fehl/error/failed, „Nicht …“/„Not …“, übersprungen/skipped).
  public static Color StatusColor(string status) {
-  if(String.IsNullOrEmpty(status)||Texte.IsAny(TextId.StatusReady,status))return Muted;
+  if(String.IsNullOrEmpty(status)||L.IsAny("Bereit",status))return Muted;
   if(status.Contains("Fehler")||status.Contains("fehl")||status.StartsWith("Nicht")||
      status.IndexOf("error",StringComparison.OrdinalIgnoreCase)>=0||status.IndexOf("failed",StringComparison.OrdinalIgnoreCase)>=0||status.StartsWith("Not "))return ErrorColor;
   if(status.Contains("…"))return Accent;
@@ -423,7 +425,7 @@ public class HeaderPanel:Panel {
   base.OnMouseMove(e);
   bool over=badgeRect.Contains(e.Location);
   Cursor=over?Cursors.Hand:Cursors.Default;
-  tip.SetToolTip(this,over?Texte.Get(TextId.ShowInfo):"");
+  tip.SetToolTip(this,over?L.T("Info anzeigen"):"");
  }
  protected override void OnMouseClick(MouseEventArgs e) {
   base.OnMouseClick(e);
@@ -493,6 +495,105 @@ public class InfoBar:Control {
   TextRenderer.DrawText(g,Text,Ui.SmallFont,area,Ui.InfoText,flags);
  }
 }
+// Info- und Statuszeile (ab 2.89, Globale Richtlinien › Design › Info- und Statuszeilen vom 21.12.2026; Referenz
+// RDP Pilot 1.79): eine Zeile mit runden Ecken (4 × Skalierung), Fläche 8 % und Rand 28 % der Statusfarbe auf der
+// Fensterfarbe, links das Symbol (Erfolg Haken grün, Hinweis Info in Akzentfarbe, Warnung orange, Fehler rot), Text in
+// Segoe UI Variable Text 10,5 pt senkrecht mittig. Erfolgsmeldungen verschwinden nach 5 s; danach zeigt die Zeile wieder
+// die Meldung davor (bzw. nichts). Kommt vorher eine neue Meldung, bleibt diese. Hinweise, Warnungen und Fehler bleiben
+// stehen. Einzeilig, zu lange Texte mit „…“ gekürzt, der ganze Text steht dann im Tooltip. Multiline nur für
+// Eingabehinweise in kleinen Dialogen (Ausnahme in der Regel): bis zwei Zeilen.
+public enum StatusKind{Info,Success,Warning,Error}
+public class StatusLine:Control {
+ readonly System.Windows.Forms.Timer timer=new System.Windows.Forms.Timer{Interval=5000};
+ readonly ModernToolTip tips=new ModernToolTip();
+ StatusKind kind=StatusKind.Info,baseKind=StatusKind.Info;
+ string baseText="";
+ bool clipped;
+ public bool Multiline;
+ public StatusLine() {
+  SetStyle(ControlStyles.UserPaint|ControlStyles.AllPaintingInWmPaint|ControlStyles.OptimizedDoubleBuffer|ControlStyles.ResizeRedraw,true);
+  BackColor=Ui.Bg;
+  Visible=false;
+  timer.Tick+=(s,e)=>{timer.Stop();Apply(baseText,baseKind);};
+ }
+ public StatusKind Kind{get{return kind;}}
+ // Meldung zeigen; ein leerer Text blendet die Zeile aus. Erfolg: nach 5 s wieder die Meldung davor.
+ public void Show(string text,StatusKind value) {
+  text=text??"";
+  timer.Stop();
+  if(value==StatusKind.Success&&text.Length>0){Apply(text,value);timer.Start();return;}
+  baseText=text;baseKind=value;
+  Apply(text,value);
+ }
+ public void Clear(){Show("",StatusKind.Info);}
+ // Wie Show, verdrängt aber eine gerade sichtbare Erfolgsmeldung nicht: die Meldung erscheint erst danach.
+ public void ShowAfter(string text,StatusKind value) {
+  if(timer.Enabled){baseText=text??"";baseKind=value;return;}
+  Show(text,value);
+ }
+ void Apply(string text,StatusKind value) {
+  kind=value;
+  clipped=false;
+  tips.SetToolTip(this,"");
+  Text=text;
+  Visible=text.Length>0;
+  Invalidate();
+ }
+ public static Color ColorOf(StatusKind value) {
+  switch(value) {
+   case StatusKind.Success:return Ui.SuccessColor;
+   case StatusKind.Warning:return Ui.WarningColor;
+   case StatusKind.Error:return Ui.ErrorColor;
+   default:return Ui.Accent;
+  }
+ }
+ static string GlyphOf(StatusKind value) {
+  switch(value) {
+   case StatusKind.Success:return "\uE930";
+   case StatusKind.Warning:return "\uE7BA";
+   case StatusKind.Error:return "\uEA39";
+   default:return "\uE946";
+  }
+ }
+ protected override void OnPaint(PaintEventArgs e) {
+  var g=e.Graphics;
+  Color back=Parent!=null?Parent.BackColor:Ui.Bg;
+  if(BackColor!=back)BackColor=back;
+  g.Clear(back);
+  if(Text.Length==0)return;
+  Color color=ColorOf(kind);
+  g.SmoothingMode=SmoothingMode.AntiAlias;
+  using(var path=Ui.Round(new Rectangle(0,0,Width-1,Height-1),Ui.Px(4)))
+  using(var brush=new SolidBrush(Ui.Blend(back,color,0.08f)))
+  using(var pen=new Pen(Ui.Blend(back,color,0.28f))) {g.FillPath(brush,path);g.DrawPath(pen,path);}
+  g.SmoothingMode=SmoothingMode.None;
+  int x=Ui.Px(10);
+  if(Ui.IconFont!=null) {
+   TextRenderer.DrawText(g,GlyphOf(kind),Ui.IconFont,new Rectangle(x,0,Ui.Px(18),Height),color,TextFormatFlags.HorizontalCenter|TextFormatFlags.VerticalCenter|TextFormatFlags.SingleLine|TextFormatFlags.NoPadding);
+   x+=Ui.Px(28);
+  }
+  var area=new Rectangle(x,0,Math.Max(10,Width-x-Ui.Px(10)),Height);
+  Font font=Ui.StatusFont??Ui.SmallFont;
+  bool cut;
+  if(Multiline) {
+   var flags=TextFormatFlags.WordBreak|TextFormatFlags.NoPrefix|TextFormatFlags.TextBoxControl|TextFormatFlags.EndEllipsis|TextFormatFlags.NoPadding;
+   Size size=TextRenderer.MeasureText(g,Text,font,new Size(area.Width,int.MaxValue),flags);
+   int room=area.Height-Ui.Px(8);
+   cut=size.Height>room;
+   int h=Math.Min(size.Height,room);
+   TextRenderer.DrawText(g,Text,font,new Rectangle(area.X,(Height-h)/2,area.Width,h),Ui.TextColor,flags);
+  } else {
+   var flags=TextFormatFlags.SingleLine|TextFormatFlags.VerticalCenter|TextFormatFlags.NoPrefix|TextFormatFlags.NoPadding|TextFormatFlags.EndEllipsis;
+   cut=TextRenderer.MeasureText(g,Text,font,Size.Empty,flags).Width>area.Width;
+   TextRenderer.DrawText(g,Text,font,area,Ui.TextColor,flags);
+  }
+  if(cut!=clipped){clipped=cut;tips.SetToolTip(this,cut?Text:"");}
+ }
+ protected override void Dispose(bool disposing) {
+  if(disposing){timer.Dispose();tips.Dispose();}
+  base.Dispose(disposing);
+ }
+}
 public class ActivityBar:Control {
  readonly System.Windows.Forms.Timer timer=new System.Windows.Forms.Timer();
  float position;
@@ -539,7 +640,7 @@ public class ProgramRow {
  public Entry Entry;
  public string Name;
  bool isChecked;
- string status=Texte.Get(TextId.StatusReady);
+ string status=L.T("Bereit");
  public bool Checked {
   get{return isChecked;}
   set{if(isChecked==value)return;isChecked=value;if(Owner!=null)Owner.RowChanged(true);}
@@ -849,10 +950,10 @@ public class ProgramList:Panel {
  }
  string TipText(int index) {
   var line=lines[index];
-  if(line.Row==null)return Texte.Get(TextId.GroupTip,line.Group);
+  if(line.Row==null)return L.F("Gruppe „{0}“\r\nKlick: ein-/ausklappen – Kästchen: alle an-/abhaken – Ziehen: Gruppe verschieben – Rechtsklick: umbenennen oder auflösen",line.Group);
   var row=line.Row;
   string text=row.Name+": "+row.Status;
-  if(row.Entry!=null)text+="\r\n"+Texte.Get(TextId.RowTip);
+  if(row.Entry!=null)text+="\r\n"+L.T("Ziehen zum Verschieben (auch in eine Gruppe) – Rechtsklick für Gruppe, Sortieren, Ausblenden oder Entfernen");
   return text;
  }
  internal void RowChanged(bool checkedChanged) {
@@ -1096,7 +1197,7 @@ public class ProgramList:Panel {
     var nameRect=new Rectangle(gbox.Right+Ui.Px(14),row.Y,Math.Max(0,w-gbox.Right-Ui.Px(70)),h);
     int nameWidth=TextRenderer.MeasureText(g,line.Group,Ui.UiSemibold,Size.Empty,TextFormatFlags.SingleLine|TextFormatFlags.NoPrefix|TextFormatFlags.NoPadding).Width;
     TextRenderer.DrawText(g,line.Group,Ui.UiSemibold,nameRect,Enabled?Ui.TextColor:Ui.Muted,flags|TextFormatFlags.Left|TextFormatFlags.NoPadding);
-    string info=Texte.Get(members.Count==1?TextId.GroupCountOne:TextId.GroupCountMany,members.Count)+(on>0?Texte.Get(TextId.GroupSelected,on):"");
+    string info=L.F(members.Count==1?"{0} Programm":"{0} Programme",members.Count)+(on>0?L.F(", {0} ausgewählt",on):"");
     int infoX=nameRect.X+Math.Min(nameWidth,nameRect.Width)+Ui.Px(12);
     if(infoX<row.Right-Ui.Px(100))
      TextRenderer.DrawText(g,info,Ui.SmallFont,new Rectangle(infoX,row.Y,row.Right-Ui.Px(52)-infoX,h),Ui.Muted,flags|TextFormatFlags.Left|TextFormatFlags.NoPadding);
@@ -1466,19 +1567,23 @@ public class MenuRenderer:ToolStripRenderer {
 // Fenster mit normalem Windows-Rahmen und fester Größe (globale Richtlinien „Fensterrahmen“):
 // Größe in OnLoad festhalten, am Rand keine Größenänderungs-Pfeile (WM_NCHITTEST), dunkle Titelleiste.
 public class FixedSizeForm:Form {
+ // Veränderbare Dialoge mit Listen (ab 2.89, Regel „Veränderbare Fenster“ vom 20.12.2026): Größe ziehbar und
+ // maximierbar, Mindestgröße = Startgröße, ohne gemerkte Größe (öffnen immer in der Standardgröße).
+ protected bool Resizable;
  public FixedSizeForm() {
   FormBorderStyle=FormBorderStyle.Sizable;SizeGripStyle=SizeGripStyle.Hide;MaximizeBox=false;MinimizeBox=false;ShowInTaskbar=false;
  }
  protected override void OnLoad(EventArgs e) {
   base.OnLoad(e);
   // Als Seite im Hauptfenster eingebettet (TopLevel=false) passt sich die Größe dem Inhaltsbereich an.
-  if(TopLevel){MinimumSize=Size;MaximumSize=Size;}
+  if(TopLevel&&Resizable){MinimumSize=Size;MaximizeBox=true;}
+  else if(TopLevel){MinimumSize=Size;MaximumSize=Size;}
  }
  protected override void OnHandleCreated(EventArgs e){base.OnHandleCreated(e);Native.DarkTitle(Handle);}
  const int WM_NCHITTEST=0x0084,HTCLIENT=1,HTLEFT=10,HTBOTTOMRIGHT=17;
  protected override void WndProc(ref Message m) {
   base.WndProc(ref m);
-  if(m.Msg==WM_NCHITTEST) {
+  if(m.Msg==WM_NCHITTEST&&!Resizable) {
    int hit=m.Result.ToInt32();
    if(hit>=HTLEFT&&hit<=HTBOTTOMRIGHT)m.Result=(IntPtr)HTCLIENT;
   }

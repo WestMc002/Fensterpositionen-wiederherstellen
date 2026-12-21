@@ -1,6 +1,6 @@
 ﻿FENSTERPOSITIONEN (RESTORE WINDOW POSITIONS)
 ============================================
-Version 2.88 (file version with build date, e.g. 2.88.2026.1213)
+Version 2.89 (file version with build date, e.g. 2.89.2026.1221)
 Deutsche Anleitung: Anleitung.txt
 Start: double-click "Fensterpositionen wiederherstellen.exe".
 If the folder Resources with Startwerte.json is next to the EXE, these values
@@ -52,7 +52,7 @@ other one.
 Settings
 --------
 Navigation > Settings opens a page of its own with cards (one column, two
-from a width of 900 pixels, at most 1200 pixels wide). Each row has a title,
+from a width of 900 pixels; the cards grow with the window width). Each row has a title,
 a grey description below it and the control on the right.
 - General: language (Automatic, Deutsch, English).
 - Program list: row height (Compact, Normal, Large; from 2.85, default
@@ -63,9 +63,14 @@ a grey description below it and the control on the right.
 - Backup and restore: export and import settings, open the Sicherungen
   folder.
 The buttons act at once. Language and switches only apply with "Save" (bottom
-right; then "Settings saved." appears); "Cancel" discards them and returns to
-the program list. While a restore or save is running, nothing is saved (red
-note).
+right; then "Settings saved." appears next to it on the left and disappears
+after 5 seconds); "Cancel" discards them and returns to the program list.
+While a restore or save is running, nothing is saved (red note, stays).
+Messages on the pages (settings, "Edges per program", "Align once") appear in
+a line with a symbol: green tick for success (disappears after 5 seconds, then
+the message before it appears again), blue "i" for notes, orange warning sign
+for warnings, red sign for errors; notes, warnings and errors stay. If the
+text is too long, it ends with "…" and the full text is shown in the tooltip.
 
 Window size and position
 ------------------------
@@ -917,6 +922,31 @@ version then starts again at 0.
 
 Version history
 ---------------
+2.89           - Messages on the pages (settings, "Edges per program", "Align
+                 once") now appear consistently in one line with symbol and
+                 colour; success messages disappear after 5 seconds, notes,
+                 warnings and errors stay. Texts that are too long end with
+                 "…", the full text is shown in the tooltip. In "Edges per
+                 program" the line sits between "Defaults" and "Cancel", in
+                 the settings to the left of "Cancel". The note for an
+                 invalid name (e.g. new group) appears in the same style
+                 above the buttons (global guidelines of 21.12.2026).
+               - Settings: the cards no longer have a maximum width and grow
+                 with the window width.
+               - "Edges per program": with little space the columns get a
+                 little narrower first so that the program name stays
+                 readable.
+               - The preview when importing can be resized and maximised;
+                 the list uses the space. It always opens in the default
+                 size.
+               - Internal: interface texts use the new technique (German
+                 texts in the code, English table in L.en.cs); further
+                 languages can be contributed more easily. The language is
+                 saved as a code ("de", "en" or "Auto"); older settings are
+                 read.
+               - Erstellen.bat looks for the signing script in the folder
+                 "Globale Signatur" (fallback "Signatur").
+
 2.88           - Program list and "Edges per program": the separator line
                  directly below a group row now spans the full width like the
                  line above it; only between two programs it stays indented.
