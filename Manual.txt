@@ -1,6 +1,6 @@
 ﻿FENSTERPOSITIONEN (RESTORE WINDOW POSITIONS)
 ============================================
-Version 2.92 (file version with build date, e.g. 2.92.2026.1222)
+Version 2.93 (file version with build date, e.g. 2.93.2026.1222)
 Deutsche Anleitung: Anleitung.txt
 Start: double-click "Fensterpositionen wiederherstellen.exe".
 If the folder Resources with Startwerte.json is next to the EXE, these values
@@ -922,6 +922,17 @@ version then starts again at 0.
 
 Version history
 ---------------
+2.93           - Notice bar "New version": "Later" with clock symbol (global
+                 guidelines of 22.12.2026).
+               - Cleanup and search for unfinished updates: work folders in
+                 the Temp folder and under ProgramData are first checked for
+                 network, OneDrive and links and only then queried, also in
+                 the install script during an update; if it finds a
+                 redirection there, the update stops before any file is
+                 replaced; the same applies to removing old work folders
+                 during an update with administrator rights (four findings
+                 P3 of 22.12.2026).
+
 2.92           - Buttons follow the global guidelines of 21.12.2026: button
                  pairs and questions 120 × 36, equal width, semibold text,
                  symbols 16 × 16 exactly in the middle of the button; buttons

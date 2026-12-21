@@ -1,6 +1,6 @@
 ﻿FENSTERPOSITIONEN
 ================
-Version 2.92 (Dateiversion mit Build-Datum, z.B. 2.92.2026.1222)
+Version 2.93 (Dateiversion mit Build-Datum, z.B. 2.93.2026.1222)
 English manual: Manual.txt
 Start: "Fensterpositionen wiederherstellen.exe" per Doppelklick.
 Liegt neben der EXE der Ordner Resources mit Startwerte.json, werden diese
@@ -936,6 +936,17 @@ Da jeder Build eine neue Nebenversion bekommt, ist jeder Ordnername eindeutig,
 auch bei mehreren Builds am selben Tag (v2.1..., v2.2..., v2.3...).
 Für eine neue Hauptversion MAJOR in Erstellen.bat ändern (z.B. 3);
 die Nebenversion beginnt dann wieder bei 0.
+
+2.93           - Hinweisleiste "Neue Version": "Später" mit Uhr-Symbol
+                 (Globale Richtlinien vom 22.12.2026).
+               - Aufräumen und Suche nach nicht abgeschlossenen Updates:
+                 Arbeitsordner im Temp-Ordner und unter ProgramData werden
+                 erst auf Netzwerk, OneDrive und Verknüpfungen geprüft und
+                 erst danach abgefragt, auch im Installationsskript beim
+                 Update; findet es dort eine Umleitung, bricht das Update vor
+                 dem Austausch der Dateien ab; ebenso das Aufräumen alter
+                 Arbeitsordner beim Update mit Administratorrechten (vier
+                 Befunde P3 vom 22.12.2026).
 
 2.92           - Knöpfe einheitlich nach den Globalen Richtlinien vom
                  21.12.2026: Knopfpaare und Rückfragen 120 × 36, gleich breit,

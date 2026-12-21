@@ -1304,9 +1304,12 @@ namespace Fensterpositionen
         private static List<string> PendingDirs()
         {
             List<string> dirs = new List<string>();
-            if (Directory.Exists(Folder)) dirs.AddRange(Directory.GetDirectories(Folder, TargetId + "-*"));
+            // Temp-Ordner und seine Arbeitsordner nur, wenn sie lokal und ohne Umleitung sind (ab 2.93, Befund P3 vom
+            // 22.12.2026): die Abfragen danach (Merker-Datei) folgen sonst womöglich einer Umleitung ins Netzwerk.
+            if (SafeDir(Folder)) dirs.AddRange(Array.FindAll(Directory.GetDirectories(Folder, TargetId + "-*"), SafeDir));
+            // Ebenso ProgramData und jeder Arbeitsordner dort (ab 2.93, zweiter Befund P3 vom 22.12.2026).
             string data = Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
-            dirs.AddRange(Directory.GetDirectories(data, "Fensterpositionen-Update-" + TargetId + "-*"));
+            if (SafeDir(data)) dirs.AddRange(Array.FindAll(Directory.GetDirectories(data, "Fensterpositionen-Update-" + TargetId + "-*"), SafeDir));
             return dirs.FindAll(d => File.Exists(Path.Combine(d, PendingMarker)));
         }
 
@@ -1676,8 +1679,10 @@ namespace Fensterpositionen
         /// <summary>Vorhandener Ordner, lokal und ohne Umleitung in irgendeinem Pfadteil (Store.SafeToTouch).</summary>
         private static bool SafeDir(string dir)
         {
+            // Erst den Pfad prüfen (lokal, ohne Umleitung, vorhanden), dann Directory.Exists: sonst könnte schon die
+            // Existenzabfrage über einen umgeleiteten Pfadteil das Netzwerk berühren (Befund P3 vom 22.12.2026, ab 2.93).
             bool missing;
-            return Directory.Exists(dir) && Store.SafeToTouch(dir, out missing) && !missing;
+            return Store.SafeToTouch(dir, out missing) && !missing && Directory.Exists(dir);
         }
 
         private static void CleanOldAttempts()
@@ -1930,6 +1935,25 @@ function Rx([string]$s, [string]$p) {
   catch [System.Text.RegularExpressions.RegexMatchTimeoutException] { throw 'Nicht eindeutig pruefbar (Zeitlimit bei der Pruefung).' }
 }
 $ErrorActionPreference = 'Stop'
+# Jeder Pfadteil von der Wurzel an, ohne einer Umleitung zu folgen (wie Store.SafeToTouch, ab 2.93, Befunde P3 vom
+# 22.12.2026; vor der erhoehten Bereinigung und der zweiten Suche nach offenen Wiederherstellungen):
+# 'ok' = lokal und vorhanden, 'missing' = fehlt; Netzwerk, unbekanntes Laufwerk oder Reparse Point = Abbruch.
+function Get-LocalState([string]$p) {
+  $full = [System.IO.Path]::GetFullPath($p)
+  $root = [System.IO.Path]::GetPathRoot($full)
+  if ($full.StartsWith('\\') -or -not $root -or $root.Length -ne 3 -or $root[1] -ne ':') { throw ('Kein lokaler Pfad: ' + $full) }
+  $type = (New-Object System.IO.DriveInfo($root.Substring(0, 1))).DriveType
+  if ($type -eq [System.IO.DriveType]::Network -or $type -eq [System.IO.DriveType]::Unknown -or $type -eq [System.IO.DriveType]::NoRootDirectory) { throw ('Kein lokales Laufwerk: ' + $full) }
+  $current = $root
+  foreach ($part in $full.Substring($root.Length).Split([char[]]@([char]92), [System.StringSplitOptions]::RemoveEmptyEntries)) {
+    $current = [System.IO.Path]::Combine($current, $part)
+    try { $attr = [System.IO.File]::GetAttributes($current) }
+    catch [System.IO.FileNotFoundException] { return 'missing' }
+    catch [System.IO.DirectoryNotFoundException] { return 'missing' }
+    if ($attr -band [System.IO.FileAttributes]::ReparsePoint) { throw ('Unerwartete Umleitung: ' + $current) }
+  }
+  return 'ok'
+}
 # Dateien begrenzt lesen bzw. kopieren; waehrenddessen darf niemand schreiben (FileShare.Read). Bei Ueberschreitung Abbruch, Teilkopie weg.
 function Read-Limited([string]$path, [long]$max) {
   $fs = [System.IO.File]::Open($path, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::Read)
@@ -2005,6 +2029,8 @@ try {
     # alte Arbeitsordner frueherer Updates entfernen: nur eigene (Besitzer Administratoren), keine Verknuepfungen,
     # und nur nachweislich inaktive: gleiches Ziel (diese Sperre halten wir) oder anderes Ziel ohne gehaltene Sperre
     # und mindestens eine Stunde unveraendert; Ordner ohne Zielkennung (aeltere Versionen) nur nach einer Stunde
+    # Basisordner vor dem Auflisten komponentenweise pruefen (ab 2.93, Befund P3 vom 22.12.2026); Umleitung = Abbruch
+    if ((Get-LocalState $root) -ne 'ok') { throw ('Arbeitsordner-Basis fehlt: ' + $root) }
     Get-ChildItem -LiteralPath $root -Directory -Filter 'Fensterpositionen-Update-*' -Force -ErrorAction SilentlyContinue | ForEach-Object {
       try {
         if (-not ($_.Attributes -band [System.IO.FileAttributes]::ReparsePoint)) {
@@ -2151,9 +2177,12 @@ try {
   try {
     $roots = @(@($TempRoot, ($TargetId + '-*')), @([Environment]::GetFolderPath('CommonApplicationData'), ('Fensterpositionen-Update-' + $TargetId + '-*')))
     foreach ($r in $roots) {
-      if (Test-Path -LiteralPath $r[0]) {
+      # Basisordner vor dem Auflisten, jeden Arbeitsordner vor der Merkerdatei pruefen; eine Umleitung bricht ab.
+      if ((Get-LocalState $r[0]) -eq 'ok') {
         foreach ($d in @(Get-ChildItem -LiteralPath $r[0] -Directory -Filter $r[1] -Force -ErrorAction Stop)) {
-          if ($d.FullName -ne $Work -and (Test-Path -LiteralPath (Join-Path $d.FullName 'Wiederherstellung-offen'))) { $open = $d.FullName }
+          if ($d.FullName -eq $Work) { continue }
+          if ((Get-LocalState $d.FullName) -ne 'ok') { continue }
+          if (Test-Path -LiteralPath (Join-Path $d.FullName 'Wiederherstellung-offen')) { $open = $d.FullName }
         }
       }
     }
@@ -2982,7 +3011,7 @@ else { Start-Program $false }
 public class UpdateBar:Control {
  public readonly ModernButton Install=new ModernButton(L.T("Jetzt aktualisieren"),ButtonKind.Primary,"\uE896",ButtonSize.Row);
  public readonly ModernButton Page=new ModernButton(L.T("Release-Seite"),ButtonKind.Secondary,"\uE774",ButtonSize.Row);
- public readonly ModernButton Later=new ModernButton(L.T("Später"),ButtonKind.Ghost,null,ButtonSize.Row);
+ public readonly ModernButton Later=new ModernButton(L.T("Später"),ButtonKind.Ghost,"\uE823",ButtonSize.Row); // Uhr (Symbolliste, ab 2.93)
  public UpdateBar() {
   SetStyle(ControlStyles.UserPaint|ControlStyles.AllPaintingInWmPaint|ControlStyles.OptimizedDoubleBuffer|ControlStyles.ResizeRedraw|ControlStyles.SupportsTransparentBackColor,true);
   BackColor=Ui.Bg;
