@@ -31,7 +31,12 @@ namespace Fensterpositionen
         public static string ReadText(string path, int max, Encoding encoding)
         {
             byte[] raw = ReadBytes(path, max);
-            if (raw == null) return null;
+            return raw == null ? null : Decode(raw, encoding);
+        }
+
+        /// <summary>Schon gelesene Bytes als Text (BOM wird erkannt, sonst die angegebene Codierung).</summary>
+        public static string Decode(byte[] raw, Encoding encoding)
+        {
             using (StreamReader r = new StreamReader(new MemoryStream(raw), encoding, true)) return r.ReadToEnd();
         }
 

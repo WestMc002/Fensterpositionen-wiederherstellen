@@ -597,7 +597,7 @@ public class MainForm:Form {
   return null;
  }
  void OpenFolder(string path) {
-  try {Directory.CreateDirectory(path);Process.Start(Store.ExplorerExe,Quote(path));}
+  try {SafeFile.CreateFolder(path);Process.Start(Store.ExplorerExe,Quote(path));}
   catch(Exception ex) {MessageBox.Show(this,ex.Message,AppInfo.Product,MessageBoxButtons.OK,MessageBoxIcon.Warning);}
  }
 
@@ -686,7 +686,7 @@ public class MainForm:Form {
 
  // Das Logo kommt aus der eingebetteten ICO-Datei (Erstellen.bat) oder aus Resources\Fensterpositionen.ico.
  // Die ICO enthält PNG-Bilder; Icon.ToBitmap liest diese nicht zuverlässig, daher eigener Leser.
- void OpenBackups(object sender,EventArgs e){string p=Path.Combine(Store.Root,"Sicherungen");Directory.CreateDirectory(p);Process.Start(Store.ExplorerExe,Quote(p));}
+ void OpenBackups(object sender,EventArgs e){string p=Path.Combine(Store.Root,"Sicherungen");SafeFile.CreateFolder(p);Process.Start(Store.ExplorerExe,Quote(p));}
  static bool IsElevated() {
   try {
    using(var identity=System.Security.Principal.WindowsIdentity.GetCurrent())
@@ -1941,6 +1941,8 @@ public class MainForm:Form {
   catch(Exception ex) {Log("Einstellungen konnten nicht importiert werden – {0}",ex);MessageBox.Show(this,L.T("Die Einstellungen konnten nicht importiert werden.")+"\r\n\r\n"+ex.Message,AppInfo.Product,MessageBoxButtons.OK,MessageBoxIcon.Warning);return;}
   if(backup!=null)Log("Einstellungen importiert aus {0} – Sicherung der bisherigen: {1}. Programm wird neu gestartet …",Store.Display(file),Store.Display(backup));
   else Log("Einstellungen importiert aus {0}. Programm wird neu gestartet …",Store.Display(file));
+  // Ergebnis zeigen (ab 2.96): Der Neustart allein sieht aus, als wäre nichts passiert.
+  MessageBox.Show(this,L.F("Die Einstellungen sind importiert ({0} Programme). {1} startet jetzt neu.",Store.ProgramsFrom(data,Store.ProgramsKey).Count(),AppInfo.Product),AppInfo.Product,MessageBoxButtons.OK,MessageBoxIcon.Information);
   try {Process.Start(new ProcessStartInfo(Application.ExecutablePath){UseShellExecute=true,WorkingDirectory=AppDomain.CurrentDomain.BaseDirectory});}
   catch(Exception ex) {MessageBox.Show(this,L.F("Die Einstellungen sind importiert, aber {0} konnte nicht neu gestartet werden. Bitte von Hand starten.",AppInfo.Product)+"\r\n\r\n"+ex.Message,AppInfo.Product,MessageBoxButtons.OK,MessageBoxIcon.Warning);}
   Close();

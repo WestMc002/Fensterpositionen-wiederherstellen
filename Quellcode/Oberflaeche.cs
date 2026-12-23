@@ -260,7 +260,9 @@ public class ModernButton:Button {
   if(Font==null)return;
   if(size==ButtonSize.Icon){Width=Height;return;}
   int width=2*Pad;
-  if(HasText)width+=TextRenderer.MeasureText(Text,Font,Size.Empty,TextFormatFlags.SingleLine|TextFormatFlags.NoPrefix|TextFormatFlags.NoPadding).Width;
+  // Immer mit Graphics messen (ab 2.94, Regel „Symbolgröße und Lage“): ohne wird NoPadding nicht beachtet, die Breite
+  // ist zu groß und der Inhalt sitzt links der Mitte.
+  if(HasText)using(var g=Graphics.FromHwnd(IntPtr.Zero))width+=TextRenderer.MeasureText(g,Text,Font,Size.Empty,TextFormatFlags.SingleLine|TextFormatFlags.NoPrefix|TextFormatFlags.NoPadding).Width;
   if(HasGlyph)width+=Ui.Px(16)+(HasText?Ui.Px(8):0);
   if(dropDown)width+=Ui.Px(8)+Ui.Px(14);
   int min=minWidth>=0?minWidth:dropDown?0:size==ButtonSize.Row?Ui.Px(96):Ui.Px(120);
@@ -312,7 +314,7 @@ public class ModernButton:Button {
    using(var pen=new Pen(Ui.Blend(Ui.Accent,Ui.Tint,0.3f),Math.Max(1f,Ui.S))) g.DrawPath(pen,path);
   }
   var flags=TextFormatFlags.SingleLine|TextFormatFlags.NoPrefix|TextFormatFlags.NoPadding|TextFormatFlags.VerticalCenter;
-  int textWidth=HasText?TextRenderer.MeasureText(Text,Font,Size.Empty,flags).Width:0;
+  int textWidth=HasText?TextRenderer.MeasureText(g,Text,Font,Size.Empty,flags).Width:0;
   int icon=Ui.Px(16);
   int total=textWidth+(HasGlyph?icon+(HasText?Ui.Px(8):0):0);
   int x=(Width-total)/2;
@@ -563,7 +565,7 @@ public class StatusLine:Control {
  readonly System.Windows.Forms.Timer timer=new System.Windows.Forms.Timer{Interval=5000};
  readonly ModernToolTip tips=new ModernToolTip();
  StatusKind kind=StatusKind.Info,baseKind=StatusKind.Info;
- string baseText="";
+ string baseText="",detailText="",detail="";
  bool clipped;
  public bool Multiline;
  public StatusLine() {
@@ -582,6 +584,12 @@ public class StatusLine:Control {
   Apply(text,value);
  }
  public void Clear(){Show("",StatusKind.Info);}
+ // Erklärung zu genau dieser Meldung (ab 2.95): steht nur im Tooltip, die Zeile selbst bleibt kurz.
+ public void SetDetail(string text,string explanation){detailText=text??"";detail=explanation??"";UpdateTip();}
+ void UpdateTip() {
+  bool explained=detail.Length>0&&Text.Length>0&&Text==detailText;
+  tips.SetToolTip(this,explained?Text+"\r\n"+detail:clipped?Text:"");
+ }
  // Wie Show, verdrängt aber eine gerade sichtbare Erfolgsmeldung nicht: die Meldung erscheint erst danach.
  public void ShowAfter(string text,StatusKind value) {
   if(timer.Enabled){baseText=text??"";baseKind=value;return;}
@@ -590,8 +598,8 @@ public class StatusLine:Control {
  void Apply(string text,StatusKind value) {
   kind=value;
   clipped=false;
-  tips.SetToolTip(this,"");
   Text=text;
+  UpdateTip();
   Visible=text.Length>0;
   Invalidate();
  }
@@ -643,7 +651,7 @@ public class StatusLine:Control {
    cut=TextRenderer.MeasureText(g,Text,font,Size.Empty,flags).Width>area.Width;
    TextRenderer.DrawText(g,Text,font,area,Ui.TextColor,flags);
   }
-  if(cut!=clipped){clipped=cut;tips.SetToolTip(this,cut?Text:"");}
+  if(cut!=clipped){clipped=cut;UpdateTip();}
  }
  protected override void Dispose(bool disposing) {
   if(disposing){timer.Dispose();tips.Dispose();}

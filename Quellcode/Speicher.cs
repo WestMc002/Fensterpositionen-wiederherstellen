@@ -90,22 +90,29 @@ public static class Store {
    string oldProfiles=Path.Combine(OldRoot,"Positionen.json");
    string oldBackups=Path.Combine(OldRoot,"Sicherungen");
    if(!System.IO.File.Exists(oldProfiles)&&!Directory.Exists(oldBackups))return null;
-   Directory.CreateDirectory(Root);
+   SafeFile.CreateFolder(Root);
    int copied=0;
    if(Directory.Exists(oldBackups))copied+=CopyFolder(oldBackups,Path.Combine(Root,"Sicherungen"));
    // Positionen.json zuletzt kopieren: Sie zeigt an, dass die Übernahme abgeschlossen ist.
-   if(System.IO.File.Exists(oldProfiles)){System.IO.File.Copy(oldProfiles,Profiles,false);copied++;}
+   if(System.IO.File.Exists(oldProfiles)){CopyFile(oldProfiles,Profiles,false);copied++;}
    return L.Both("Einstellungen aus {0} übernommen ({1} Datei(en)). Der alte Ordner bleibt unverändert und kann gelöscht werden.",Display(OldRoot),copied);
   } catch(Exception ex) {
    return L.Both("Alte Einstellungen konnten nicht übernommen werden: {0}",ex);
   }
  }
+ // Eigene Dateien nur über SafeFile schreiben (ab 2.94, Globale Richtlinien › Eigene Dateien speichern): begrenzt lesen,
+ // dann über Hilfsdatei und Handle anlegen bzw. ersetzen.
+ static void CopyFile(string source,string dest,bool replace) {
+  byte[] data=SafeIo.ReadBytes(source,ReadMaxBytes);
+  if(data==null)throw L.Fail("Die Datei ist zu groß (höchstens 16 MB): {0}",source);
+  SafeFile.WriteBytes(dest,data,replace,true);
+ }
  static int CopyFolder(string source,string target) {
   int count=0;
-  Directory.CreateDirectory(target);
+  SafeFile.CreateFolder(target);
   foreach(string file in Directory.GetFiles(source)) {
    string dest=Path.Combine(target,Path.GetFileName(file));
-   if(!System.IO.File.Exists(dest)){System.IO.File.Copy(file,dest);count++;}
+   if(!System.IO.File.Exists(dest)){CopyFile(file,dest,false);count++;}
   }
   foreach(string dir in Directory.GetDirectories(source))count+=CopyFolder(dir,Path.Combine(target,Path.GetFileName(dir)));
   return count;
@@ -240,9 +247,10 @@ public static class Store {
  // Gibt eine Meldung für das Protokoll zurück, sonst null.
  public static Msg MigratePrograms() {
   if(!System.IO.File.Exists(Profiles))return null;
-  var raw=Read(Profiles);
+  byte[] bytes;
+  var raw=Read(Profiles,out bytes);
   if(raw.ContainsKey(ProgramsKey))return null;
-  string backup=BackupFile(Profiles,"vor-Programmliste");
+  string backup=BackupFile(Profiles,"vor-Programmliste",bytes);
   var programs=ProgramsFrom(LoadStart(),ProgramsKey);
   int start=programs.Count,custom=0;
   foreach(var e in CustomEntries(raw))
@@ -260,7 +268,10 @@ public static class Store {
   // Ab 2.78: PC-bezogene Werte gehören nicht in die Datei (sie werden beim Import ohnehin nicht übernommen).
   foreach(string key in LocalKeys)raw.Remove(key);
   raw[ExportKey]=new Dictionary<string,object>{{"Programm",AppInfo.Product},{"Version",AppInfo.Version},{"Datum",DateTime.Now.ToString("yyyy-MM-dd HH:mm")}};
-  Write(path,raw);
+  // Vom Benutzer gewähltes Ziel (auch Netzlaufwerk): ohne Ordnerprüfung; höchstens so groß, wie der Import wieder liest.
+  byte[] bytes=ToBytes(raw);
+  if(bytes.Length>ImportMaxBytes)throw L.Fail("Die Datei ist zu groß (höchstens {0} MB).",ImportMaxBytes/1024/1024);
+  SafeFile.WriteBytes(path,bytes);
  }
  // Import (Globale Richtlinien, Projektstruktur › Sicherung wiederherstellen; ab 2.67): erst vollständig lesen und
  // mit Grenzen prüfen, dann Vorschau (ImportPreviewForm). Programme mit Netzwerkpfad und Sonderfälle (Dienst neu
@@ -278,8 +289,9 @@ public static class Store {
   string text=SafeIo.ReadText(path,(int)ImportMaxBytes,Encoding.UTF8);
   if(text==null)throw L.Fail("Die Datei ist zu groß (höchstens {0} MB).",ImportMaxBytes/1024/1024);
   Dictionary<string,object> data;
+  // Die Meldung des JSON-Lesers enthält den ganzen Dateiinhalt: nie anzeigen oder protokollieren (ab 2.94).
   try {data=Json().Deserialize<Dictionary<string,object>>(text);}
-  catch(Exception ex) {throw new TextException(L.Both("Die Datei ist keine gültige JSON-Datei.")+" "+ex.Message);}
+  catch(Exception) {throw L.Fail("Die Datei ist keine gültige JSON-Datei.");}
   if(data==null)throw L.Fail("Die Datei ist leer.");
   data.Remove(ExportKey);
   bool known=data.ContainsKey(ProgramsKey)||data.ContainsKey(CustomKey)||data.ContainsKey(ArrangementsKey)||data.Values.Any(x=>x is Dictionary<string,object>);
@@ -625,45 +637,49 @@ public static class Store {
   } catch(System.Text.RegularExpressions.RegexMatchTimeoutException) {return true;}
   return false;
  }
- // Ersetzt Positionen.json (Globale Richtlinien): erst vollständig in eine Hilfsdatei schreiben und zurücklesen,
- // dann den bisherigen Stand sichern (scheitert das, wird nichts ersetzt), dann austauschen; bei einem Fehler
- // danach den alten Stand zurückholen. Bei älteren Dateien wird die Programmliste angelegt.
+ // Ersetzt Positionen.json (Globale Richtlinien): Inhalt prüfen, vollständig in eine Hilfsdatei schreiben, dann den
+ // bisherigen Stand sichern (scheitert das, wird nichts ersetzt), dann austauschen (SafeFile, ab 2.94); bei einem
+ // Fehler danach den alten Stand zurückholen. Bei älteren Dateien wird die Programmliste angelegt.
  // Gibt den Pfad der Sicherung zurück (null, wenn es noch keine Positionen.json gab).
  public static string ReplaceSettings(Dictionary<string,object> data) {
-  Directory.CreateDirectory(Root);
-  string temp=Profiles+".import-"+Guid.NewGuid().ToString("N")+".tmp",backup=null;
-  try {
-   System.IO.File.WriteAllText(temp,Json().Serialize(data),new UTF8Encoding(false));
-   if(Read(temp)==null)throw L.Fail("Die Hilfsdatei ist nicht lesbar.");
-   if(System.IO.File.Exists(Profiles))backup=BackupFile(Profiles,"vor-Import");
-   if(System.IO.File.Exists(Profiles))System.IO.File.Replace(temp,Profiles,null);
-   else System.IO.File.Move(temp,Profiles);
-  } finally {try {if(System.IO.File.Exists(temp))System.IO.File.Delete(temp);} catch {}}
+  string backup=null;
+  byte[] bytes=ToBytes(data);
+  if(bytes.Length>ReadMaxBytes)throw L.Fail("Die Datei ist zu groß (höchstens 16 MB): {0}",Profiles);
+  if(Json().Deserialize<Dictionary<string,object>>(Encoding.UTF8.GetString(bytes))==null)throw L.Fail("Die Hilfsdatei ist nicht lesbar.");
+  // before läuft nach dem Schreiben der Hilfsdatei, unmittelbar vor dem Austausch (bei einer Wiederholung erneut).
+  SafeFile.WriteBytes(Profiles,bytes,true,true,true,()=>{if(backup==null&&System.IO.File.Exists(Profiles))backup=BackupFile(Profiles,"vor-Import");});
   try {MigratePrograms();}
   catch {
-   if(backup!=null)try {System.IO.File.Copy(backup,Profiles,true);} catch {}
+   if(backup!=null)try {CopyFile(backup,Profiles,true);} catch {}
    throw;
   }
   return backup;
  }
  static string Field(Dictionary<string,object> d,string key){return d.ContainsKey(key)&&d[key]!=null?Convert.ToString(d[key]):null;}
- public static JavaScriptSerializer Json() { return new JavaScriptSerializer { MaxJsonLength=16000000, RecursionLimit=200 }; }
+ // Verschachtelung höchstens 64 Ebenen (ab 2.94, Globale Richtlinien › Schutz vor fremden Daten; bisher 200).
+ public static JavaScriptSerializer Json() { return new JavaScriptSerializer { MaxJsonLength=16000000, RecursionLimit=64 }; }
  // JSON-Dateien (Positionen.json, Startwerte, Positionsdateien der Programme) begrenzt lesen (ab 2.75): ein Öffnen,
  // höchstens 16 MB (so viel lässt auch der JSON-Leser zu); größer = Fehler wie bei einer unlesbaren Datei.
  public const int ReadMaxBytes=16*1024*1024;
- public static Dictionary<string,object> Read(string path) {
-  string text=SafeIo.ReadText(path,ReadMaxBytes,Encoding.UTF8);
-  if(text==null)throw L.Fail("Die Datei ist zu groß (höchstens 16 MB): {0}",path);
-  return Json().Deserialize<Dictionary<string,object>>(text);
+ public static Dictionary<string,object> Read(string path) {byte[] raw;return Read(path,out raw);}
+ // raw = genau die gelesenen Bytes, damit eine Sicherung denselben Stand enthält wie die Prüfung (ab 2.94, Regel „Prüfen
+ // und Sichern aus demselben Lesevorgang“). Fehler des JSON-Lesers enthalten den ganzen Dateiinhalt und werden deshalb
+ // durch eine eigene Meldung ersetzt.
+ static Dictionary<string,object> Read(string path,out byte[] raw) {
+  raw=SafeIo.ReadBytes(path,ReadMaxBytes);
+  if(raw==null)throw L.Fail("Die Datei ist zu groß (höchstens 16 MB): {0}",path);
+  string text=SafeIo.Decode(raw,Encoding.UTF8);
+  try {return Json().Deserialize<Dictionary<string,object>>(text);}
+  catch(Exception) {throw L.Fail("Die Datei ist keine gültige JSON-Datei oder zu tief verschachtelt: {0}",path);}
  }
+ static byte[] ToBytes(object value){return new UTF8Encoding(false).GetBytes(Json().Serialize(value));}
+ // Automatisch geschriebene JSON-Dateien (Positionen.json, Sicherungen, Positionsdateien der Programme): gemeinsame
+ // SafeFile.cs (ab 2.94) – Hilfsdatei mit Zufallsnamen, nur neu angelegt, über denselben Handle umbenannt; mit
+ // Administratorrechten nur in einem geprüften Ordner ohne Umleitung. Schreiben mit derselben Grenze wie Lesen.
  public static void Write(string path, object value) {
-  Directory.CreateDirectory(Path.GetDirectoryName(path));
-  string temp=path+"."+Guid.NewGuid().ToString("N")+".tmp";
-  try {
-   System.IO.File.WriteAllText(temp,Json().Serialize(value),new UTF8Encoding(false));
-   if(System.IO.File.Exists(path)) System.IO.File.Replace(temp,path,null);
-   else System.IO.File.Move(temp,path);
-  } finally { if(System.IO.File.Exists(temp)) System.IO.File.Delete(temp); }
+  byte[] bytes=ToBytes(value);
+  if(bytes.Length>ReadMaxBytes)throw L.Fail("Die Datei ist zu groß (höchstens 16 MB): {0}",path);
+  SafeFile.WriteBytes(path,bytes,true,true);
  }
  // Anordnungen (ab 2.48): Neben der Standard-Anordnung (Werte direkt in Positionen.json) lassen sich weitere
  // Anordnungen anlegen, z.B. "Arbeit" und "Spielen". Sie stehen in Positionen.json unter "_anordnungen" und enthalten
@@ -796,7 +812,12 @@ public static class Store {
  // jeder Zweifel = false.
  public static bool SafeToTouch(string path,out bool missing) {
   missing=false;
-  if(String.IsNullOrEmpty(path)||IsNetworkPath(path)||UnderOneDrive(path))return false;
+  return !UnderOneDrive(path)&&LocalPath(path,out missing);
+ }
+ // Lokal und in keinem Pfadteil umgeleitet; OneDrive zählt hier nicht als Umleitung.
+ static bool LocalPath(string path,out bool missing) {
+  missing=false;
+  if(String.IsNullOrEmpty(path)||IsNetworkPath(path))return false;
   try {
    string full=Path.GetFullPath(path);
    string root=Path.GetPathRoot(full);
@@ -813,6 +834,19 @@ public static class Store {
    return true;
   } catch {return false;}
  }
+ // Vor Zugriffen auf den eigenen Datenordner, die nicht über SafeFile laufen (Auflisten beim Aufräumen der Protokolle, ab
+ // 2.94): mit Administratorrechten nur lokal und ohne Umleitung. SafeFile prüft selbst, seit Stand 23.12.2026 00:52 schon
+ // vor dem ersten Zugriff auf jeden Pfadteil.
+ public static void CheckWrite(string path) {
+  bool admin;
+  try {
+   using(var id=System.Security.Principal.WindowsIdentity.GetCurrent())
+    admin=new System.Security.Principal.WindowsPrincipal(id).IsInRole(System.Security.Principal.WindowsBuiltInRole.Administrator);
+  } catch {admin=true;} // im Zweifel ja, wie SafeFile
+  if(!admin)return;
+  bool missing;
+  if(!LocalPath(path,out missing))throw new SafeFile.RedirectedException(path);
+ }
  // OneDrive-Ordner (OneDrive, OneDriveConsumer, OneDriveCommercial) zählen als Umleitung.
  static bool UnderOneDrive(string path) {
   try {
@@ -828,11 +862,11 @@ public static class Store {
  }
  // Sicherungsdateien (ab 2.68): Der Dateiname wird intern gebildet; die Programm-Id (aus Positionen.json, auch
  // importiert) geht nur als bereinigter Namensteil ein, und das Ziel muss im neuen Sicherungsordner liegen.
- public static string BackupFile(string path,string id) {
+ // data: schon gelesener Inhalt (derselbe Lesevorgang wie die Prüfung); null = Datei jetzt lesen.
+ public static string BackupFile(string path,string id,byte[] data=null) {
   string dir=Path.Combine(Root,"Sicherungen",DateTime.Now.ToString("yyyyMMdd-HHmmss-fff")+"-"+Guid.NewGuid().ToString("N").Substring(0,6));
-  Directory.CreateDirectory(dir);
   string dest=InFolder(dir,SafeName(id)+"-"+SafeName(Path.GetFileName(path)));
-  System.IO.File.Copy(path,dest);
+  if(data==null)CopyFile(path,dest,false);else SafeFile.WriteBytes(dest,data,false,true);
   return dest;
  }
  // Nur Buchstaben, Ziffern, '-', '_' und '.' (keine Pfadtrenner, kein "..", höchstens 80 Zeichen).
@@ -978,9 +1012,10 @@ public static class Store {
     }
    }
   } else {
-   var data=Read(e.File);
+   byte[] bytes;
+   var data=Read(e.File,out bytes);
    foreach(string k in e.Keys) if(!data.ContainsKey(k)) throw L.Fail("Positionsfeld fehlt: {0}",k);
-   BackupFile(e.File,e.Id);
+   BackupFile(e.File,e.Id,bytes);
    foreach(string k in e.Keys) data[k]=positions[k];
    Write(e.File,data);
   }
@@ -997,8 +1032,8 @@ public static class TraceLog {
   if(!Enabled)return;
   try {
    lock(sync) {
-    Directory.CreateDirectory(Folder);
-    System.IO.File.AppendAllText(Today,DateTime.Now.ToString("HH:mm:ss")+"  "+OneLine(text)+Environment.NewLine,new UTF8Encoding(false));
+    // SafeFile (ab 2.94): keine Verknüpfung, kein Hardlink, als Administrator kein umgeleiteter Ordner
+    SafeFile.Append(Today,DateTime.Now.ToString("HH:mm:ss")+"  "+OneLine(text)+Environment.NewLine);
    }
   } catch {}
  }
@@ -1018,10 +1053,11 @@ public static class TraceLog {
  public static void Cleanup(int days) {
   if(!Enabled)return;
   try {
+   Store.CheckWrite(Folder);
    if(!Directory.Exists(Folder))return;
    DateTime limit=DateTime.Now.Date.AddDays(-days);
    foreach(string file in Directory.GetFiles(Folder,"Protokoll-*.txt"))
-    if(System.IO.File.GetLastWriteTime(file)<limit)System.IO.File.Delete(file);
+    if(System.IO.File.GetLastWriteTime(file)<limit)SafeFile.DeleteFile(file);
   } catch {}
  }
 }

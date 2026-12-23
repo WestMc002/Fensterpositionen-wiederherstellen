@@ -1,6 +1,6 @@
 ﻿FENSTERPOSITIONEN
 ================
-Version 2.93 (Dateiversion mit Build-Datum, z.B. 2.93.2026.1222)
+Version 2.96 (Dateiversion mit Build-Datum, z.B. 2.96.2026.1223)
 English manual: Manual.txt
 Start: "Fensterpositionen wiederherstellen.exe" per Doppelklick.
 Liegt neben der EXE der Ordner Resources mit Startwerte.json, werden diese
@@ -336,7 +336,8 @@ Gespeichert in Positionen.json (_edgerefs).
 Beziehen sich Programme gegenseitig (z.B. Task-Manager links an TeamSpeak 3
 und TeamSpeak 3 rechts an Task-Manager) oder im Kreis, werden diese Bezüge
 orange markiert und die Statuszeile nennt sie. Das funktioniert, beim
-Ausrichten zählt dann aber die Lage, die das andere Fenster gerade hat.
+Ausrichten zählt dann aber die Lage, die das andere Fenster gerade hat (steht
+ab 2.96 im Tooltip der Statuszeile).
 Vorgabe ("Standard", wie bis Version 2.23):
   Task-Manager   Unten, Rechts
   DU Meter       Oben, Rechts
@@ -574,7 +575,7 @@ Datei:
   geschrieben, dann wird die bisherige Positionen.json im Ordner Sicherungen
   abgelegt ("vor-Import-Positionen.json"; klappt das nicht, bleibt alles wie
   es ist) und erst dann ersetzt. Bei einem Fehler danach wird der alte Stand
-  zurückgeholt. Anschließend startet das Programm neu.
+  zurückgeholt. Danach erscheint eine Meldung, und das Programm startet neu.
 Importieren lassen sich auch eine Positionen.json, eine Startwerte.json oder
 Dateien älterer Versionen (die Programmliste wird dann wie beim Update
 angelegt).
@@ -936,6 +937,35 @@ Da jeder Build eine neue Nebenversion bekommt, ist jeder Ordnername eindeutig,
 auch bei mehreren Builds am selben Tag (v2.1..., v2.2..., v2.3...).
 Für eine neue Hauptversion MAJOR in Erstellen.bat ändern (z.B. 3);
 die Nebenversion beginnt dann wieder bei 0.
+
+2.96           - Kanten je Programm: Der Hinweis auf gegenseitige Bezüge ist
+                 kürzer und passt in die Zeile; die Erklärung steht im
+                 Tooltip.
+               - Import-Vorschau: Der Text oben und der Text der Schalter
+                 sind vollständig zu lesen.
+               - Nach dem Import erscheint eine Meldung, bevor das Programm
+                 neu startet.
+2.94           - Einstellungen, Sicherungen und Protokolle werden noch sicherer
+                 gespeichert: zuerst vollständig in eine Hilfsdatei mit
+                 zufälligem Namen, dann in einem Schritt ersetzt; die
+                 Zugriffsrechte der bisherigen Datei bleiben erhalten.
+               - Läuft Fensterpositionen als Administrator, wird in
+                 umgeleitete Ordner nicht mehr geschrieben; stattdessen
+                 erscheint eine Meldung. Der Pfad wird vor dem ersten
+                 Zugriff geprüft (Befund P3 vom 23.12.2026).
+               - Schutz vor fremden Daten: JSON-Dateien und die Antwort der
+                 Update-Prüfung dürfen höchstens 64 Ebenen tief verschachtelt
+                 sein; ein Export ist höchstens so groß, wie der Import
+                 wieder lesen kann (8 MB).
+               - Knöpfe: Symbol und Text sitzen genau in der Mitte.
+               - Update mit Administratorrechten: Die Skripte übersetzen
+                 keinen Quelltext mehr im Temp-Ordner des Benutzers. Gibt es
+                 auf dem PC keine normalen Rechte, wird das Update in einem
+                 geschützten Ordner unter ProgramData vorbereitet. Wirkt ab
+                 dem nächsten Update.
+               - Fehlermeldungen zu beschädigten JSON-Dateien enthalten nicht
+                 mehr den Dateiinhalt; die Sicherung enthält genau den
+                 geprüften Stand.
 
 2.93           - Hinweisleiste "Neue Version": "Später" mit Uhr-Symbol
                  (Globale Richtlinien vom 22.12.2026).

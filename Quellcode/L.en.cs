@@ -112,8 +112,10 @@ namespace Fensterpositionen
                 { "Messen", "Measure" },
                 { "Standard", "Defaults" },
                 { "Speichern", "Save" },
-                { "Hinweis: {0} beziehen sich gegenseitig (orange markiert). Beim Ausrichten zählt dann die Lage, die das andere Fenster gerade hat.", "Note: {0} refer to each other (marked orange). When aligning, the current position of the other window counts." },
-                { "Hinweis: {0} beziehen sich im Kreis aufeinander (orange markiert). Beim Ausrichten zählt dann die Lage, die das andere Fenster gerade hat.", "Note: {0} refer to each other in a circle (marked orange). When aligning, the current position of the other window counts." },
+                { "Die Einstellungen sind importiert ({0} Programme). {1} startet jetzt neu.", "The settings have been imported ({0} programs). {1} will now restart." },
+                { "{0} beziehen sich gegenseitig (orange markiert).", "{0} refer to each other (marked orange)." },
+                { "{0} beziehen sich im Kreis aufeinander (orange markiert).", "{0} refer to each other in a circle (marked orange)." },
+                { "Beim Ausrichten zählt dann die Lage, die das andere Fenster gerade hat.", "When aligning, the current position of the other window counts." },
                 { " und ", " and " },
                 { "am Rand ▾", "at the edge ▾" },
                 { "an {0} ▾", "at {0} ▾" },
@@ -533,6 +535,11 @@ namespace Fensterpositionen
                 { "Einstellungen konnten nicht gespeichert werden:", "The settings could not be saved:" },
                 { "Build {0}", "Build {0}" },
                 { "Automatische Prüfung aus", "Automatic check off" },
+                { "Die Datei ist keine gültige JSON-Datei oder zu tief verschachtelt: {0}", "The file is not a valid JSON file or is nested too deeply: {0}" },
+                { "Der Ordner ist umgeleitet oder nicht sicher prüfbar. Mit Administratorrechten wird dort nichts geschrieben: {0}", "The folder is redirected or cannot be checked safely. With administrator rights nothing is written there: {0}" },
+                { "„{0}“ ist eine Verknüpfung.", "“{0}” is a link." },
+                { "„{0}“ bleibt unverändert, weil sich die Zugriffsrechte nicht übernehmen lassen: {1}", "“{0}” remains unchanged because the access rights cannot be carried over: {1}" },
+                { "„{0}“ wird gerade von einem anderen Programm geändert und wurde nicht ersetzt.", "“{0}” is currently being changed by another program and was not replaced." },
             };
         }
     }

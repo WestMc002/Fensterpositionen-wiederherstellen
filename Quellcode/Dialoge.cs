@@ -63,7 +63,7 @@ public class AboutForm:FixedSizeForm {
   backupButton.Click+=openBackups;
   var traceButton=new ModernButton(L.T("Protokolle"),ButtonKind.Secondary,"\uE8A5");
   traceButton.Click+=(s,e)=>{
-   try{Directory.CreateDirectory(TraceLog.Folder);Process.Start(Store.ExplorerExe,"\""+TraceLog.Folder+"\"");}
+   try{SafeFile.CreateFolder(TraceLog.Folder);Process.Start(Store.ExplorerExe,"\""+TraceLog.Folder+"\"");}
    catch(Exception ex){MessageBox.Show(this,ex.Message);}
   };
   var closeButton=new ModernButton(L.T("Schließen"),ButtonKind.Primary,null);
@@ -1187,10 +1187,12 @@ public class AlignRulesForm:FixedSizeForm {
   if(groups.Count>0) {
    var parts=groups.Select(g=>NameList(g.Select(x=>"„"+x.Name+"“").ToList())).ToArray();
    bool pair=groups.All(g=>g.Count==2);
-   note=L.F(pair?"Hinweis: {0} beziehen sich gegenseitig (orange markiert). Beim Ausrichten zählt dann die Lage, die das andere Fenster gerade hat.":"Hinweis: {0} beziehen sich im Kreis aufeinander (orange markiert). Beim Ausrichten zählt dann die Lage, die das andere Fenster gerade hat.",String.Join("; ",parts));
+   note=L.F(pair?"{0} beziehen sich gegenseitig (orange markiert).":"{0} beziehen sich im Kreis aufeinander (orange markiert).",String.Join("; ",parts));
   }
   bool showNote=status.Kind==StatusKind.Success||status.Text.Length==0||status.Text==cycleNote;
   cycleNote=note;
+  // Kurzer Text in der Zeile, die Erklärung im Tooltip (ab 2.95)
+  status.SetDetail(note,L.T("Beim Ausrichten zählt dann die Lage, die das andere Fenster gerade hat."));
   if(showNote)ShowNote();
  }
  // Hinweis auf gegenseitige Bezüge (Warnung) bzw. leere Zeile, wenn es keine gibt.
@@ -1376,9 +1378,11 @@ public class ImportPreviewForm:FixedSizeForm {
   int networkCount=programs.Count(x=>x.Network),specialCount=programs.Count(x=>x.Special!=null);
   var intro=new Label{Text=L.F("„{0}“: {1}, {2}. Programmliste, Positionen, Kanten und Anordnungen werden ersetzt; Update-Einstellungen, Navigation und Sprache bleiben wie auf diesem PC. Startbefehl und Schreibziel eines Programms gelten nur, wenn sie schon so auf diesem PC stehen oder hier angehakt sind – sonst bleiben die Angaben dieses PCs bzw. nur die Fensterposition. Die bisherigen Einstellungen werden vorher gesichert, danach startet {3} neu.",Path.GetFileName(file),L.F(programs.Count==1?"{0} Programm":"{0} Programme",programs.Count),L.F(arrangements==1?"{0} Anordnung":"{0} Anordnungen",arrangements),AppInfo.Product),
    Font=Ui.SmallFont,ForeColor=Ui.Muted,BackColor=Ui.Bg,Tag="muted",UseMnemonic=false,Bounds=new Rectangle(pad,y,inner,Ui.Px(76))};
+  // Höhe nach dem Text (ab 2.96), sonst fehlen die letzten Zeilen
+  intro.Height=LabelHeight(intro.Text,inner);
   Controls.Add(intro);
-  y+=Ui.Px(82);
-  var listCard=new Card{Bounds=new Rectangle(pad,y,inner,Ui.Px(320)),Padding=new Padding(Ui.Px(4))};
+  y+=intro.Height+Ui.Px(6);
+  var listCard=new Card{Bounds=new Rectangle(pad,y,inner,Ui.Px(300)),Padding=new Padding(Ui.Px(4))};
   textWidth=Math.Max(Ui.Px(100),inner-Ui.Px(8)-SlimScroll.BarWidth-Ui.Px(2*2+44+10));
   items.Dock=DockStyle.Fill;items.BorderStyle=BorderStyle.None;items.IntegralHeight=false;
   items.DrawMode=DrawMode.OwnerDrawVariable;
@@ -1518,13 +1522,20 @@ public class ImportPreviewForm:FixedSizeForm {
    top+=h;
   }
  }
+ // Platz für den ganzen Text eines Label mit Umbruch (etwas schmaler gemessen, weil das Label innen Rand hat)
+ static int LabelHeight(string text,int width) {
+  return TextRenderer.MeasureText(text,Ui.SmallFont,new Size(width-Ui.Px(8),Int32.MaxValue),TextFormatFlags.WordBreak|TextFormatFlags.NoPrefix).Height+Ui.Px(4);
+ }
  int AddSwitch(CheckCell box,string text,bool enabled,int pad,int y,int inner) {
   box.BackColor=Ui.Bg;box.Enabled=enabled;box.Bounds=new Rectangle(pad-Ui.Px(6),y,Ui.Px(30),Ui.Px(28));
   var label=new Label{Text=text,Font=Ui.SmallFont,ForeColor=enabled?Ui.TextColor:Ui.Muted,BackColor=Ui.Bg,AutoEllipsis=true,UseMnemonic=false,
    TextAlign=ContentAlignment.MiddleLeft,Cursor=enabled?Cursors.Hand:Cursors.Default,Bounds=new Rectangle(box.Right+Ui.Px(4),y,inner-Ui.Px(28),Ui.Px(28))};
   label.Click+=(s,e)=>{if(box.Enabled)box.Checked=!box.Checked;};
+  // Langer Text bricht um (ab 2.96), das Kästchen bleibt mittig daneben
+  label.Height=Math.Max(Ui.Px(28),LabelHeight(text,label.Width));
+  box.Top=y+(label.Height-box.Height)/2;
   Controls.Add(box);Controls.Add(label);
-  return y+Ui.Px(30);
+  return y+label.Height+Ui.Px(2);
  }
 }
 // Rückfrage vor dem erzwungenen Beenden (ab 2.68): Das Programm reagiert nicht auf das normale Schließen (z.B.

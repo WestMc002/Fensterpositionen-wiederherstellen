@@ -1,6 +1,6 @@
 ﻿FENSTERPOSITIONEN (RESTORE WINDOW POSITIONS)
 ============================================
-Version 2.93 (file version with build date, e.g. 2.93.2026.1222)
+Version 2.96 (file version with build date, e.g. 2.96.2026.1223)
 Deutsche Anleitung: Anleitung.txt
 Start: double-click "Fensterpositionen wiederherstellen.exe".
 If the folder Resources with Startwerte.json is next to the EXE, these values
@@ -331,7 +331,8 @@ Saved in Positionen.json (_edgerefs).
 If programs refer to each other (e.g. Task Manager left at TeamSpeak 3 and
 TeamSpeak 3 right at Task Manager) or in a circle, these references are marked
 orange and the status line names them. This works, but when aligning, the
-position the other window currently has is what counts.
+position the other window currently has is what counts (since 2.96 in the
+tooltip of the status line).
 Defaults ("Defaults", as up to version 2.23):
   Task Manager   Bottom, Right
   DU Meter       Top, Right
@@ -569,7 +570,7 @@ settings belong to this PC and are no longer in the file from 2.78 on.
   current Positionen.json is stored in the Sicherungen folder
   ("vor-Import-Positionen.json"; if this fails, everything stays as it is)
   and only then replaced. If an error occurs after that, the old state is
-  restored. Then the program restarts.
+  restored. Then a message appears and the program restarts.
 A Positionen.json, a Startwerte.json or files of older versions can also be
 imported (the program list is then created as during the update).
 
@@ -922,6 +923,35 @@ version then starts again at 0.
 
 Version history
 ---------------
+2.96           - Edges per program: the note about programs referring to each
+                 other is shorter and fits into the line; the explanation is
+                 in the tooltip.
+               - Import preview: the text at the top and the text of the
+                 switches can be read completely.
+               - After the import a message appears before the program
+                 restarts.
+2.94           - Settings, backups and logs are saved even more safely: first
+                 completely to a helper file with a random name, then
+                 replaced in one step; the access rights of the previous
+                 file are kept.
+               - If Fensterpositionen runs as administrator, it no longer
+                 writes to redirected folders; a message appears instead.
+                 The path is checked before the first access (finding P3 of
+                 23.12.2026).
+               - Protection against foreign data: JSON files and the reply
+                 of the update check may be nested at most 64 levels deep;
+                 an export is at most as large as the import can read again
+                 (8 MB).
+               - Buttons: symbol and text are exactly centered.
+               - Update with administrator rights: the scripts no longer
+                 compile source code in the user's Temp folder. If the PC
+                 has no normal rights, the update is prepared in a protected
+                 folder under ProgramData. Takes effect with the next
+                 update.
+               - Error messages about damaged JSON files no longer contain
+                 the file content; the backup contains exactly the checked
+                 state.
+
 2.93           - Notice bar "New version": "Later" with clock symbol (global
                  guidelines of 22.12.2026).
                - Cleanup and search for unfinished updates: work folders in

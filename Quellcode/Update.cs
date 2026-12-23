@@ -918,13 +918,67 @@ namespace Fensterpositionen
         // Ergebnis bis 2.67: eine gemeinsame Datei (nur noch, wenn ein altes Skript die neue EXE startet oder eine
         // Wiederherstellung eine ältere EXE zurückbringt). Ab 2.68 je Installationsziel und Versuch eine eigene Datei;
         // die Versuchskennung (32 Hex-Zeichen) gibt der Neustart mit --nach-update weiter.
-        private static string LogFor(string attemptId) { return Path.Combine(Folder, "Update-" + TargetId + "-" + attemptId + ".log"); }
+        private static string LogFor(string attemptId) { return Path.Combine(BaseFor(attemptId), "Update-" + TargetId + "-" + attemptId + ".log"); }
         // Startbestätigung für den Neustarthelfer (Prozess-ID des erhöhten Skripts oder „ABBRUCH“), Bereitschaft des
         // Helfers, Empfangsbestätigung und Freigabe für das erhöhte Skript – je Versuch
-        private static string StartFileFor(string attemptId) { return Path.Combine(Folder, TargetId + "-" + attemptId + ".start"); }
-        private static string ReadyFileFor(string attemptId) { return Path.Combine(Folder, TargetId + "-" + attemptId + ".bereit"); }
-        private static string ReleaseFileFor(string attemptId) { return Path.Combine(Folder, TargetId + "-" + attemptId + ".freigabe"); }
-        private static string AckFileFor(string attemptId) { return Path.Combine(Folder, TargetId + "-" + attemptId + ".empfangen"); }
+        private static string StartFileFor(string attemptId) { return Path.Combine(BaseFor(attemptId), TargetId + "-" + attemptId + ".start"); }
+        private static string ReadyFileFor(string attemptId) { return Path.Combine(BaseFor(attemptId), TargetId + "-" + attemptId + ".bereit"); }
+        private static string ReleaseFileFor(string attemptId) { return Path.Combine(BaseFor(attemptId), TargetId + "-" + attemptId + ".freigabe"); }
+        private static string AckFileFor(string attemptId) { return Path.Combine(BaseFor(attemptId), TargetId + "-" + attemptId + ".empfangen"); }
+
+        // --- Vorbereitung mit Administratorrechten (Regel vom 22.12.2026, ab 2.94; Vorlage WindowGrid 1.112) --------
+        // Läuft Fensterpositionen selbst mit Administratorrechten (nur AlwaysElevated), schreibt es nichts in den Temp-Ordner
+        // des Benutzers. Paket, Manifest, Skript, Steuerdateien und Ergebnis liegen dann in einem eigenen Ordner je Versuch
+        // direkt unter %ProgramData%, den nur Administratoren und SYSTEM öffnen können.
+        // Der Name darf nicht mit „Fensterpositionen-Update-“ beginnen: Solche Ordner räumt das Update-Skript auf.
+        private static string PrepPrefix { get { return "Fensterpositionen-Vorbereitung-" + TargetId + "-"; } }
+
+        private static string PrepFolder(string attemptId)
+        {
+            return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), PrepPrefix + attemptId);
+        }
+
+        /// <summary>Ordner für Steuerdateien und Ergebnis eines Versuchs: normal der Temp-Ordner, erhöht der geschützte.</summary>
+        private static string BaseFor(string attemptId) { return IsElevated ? PrepFolder(attemptId) : Folder; }
+
+        /// <summary>Geschützten Ordner dieses Versuchs anlegen, gleich mit den Rechten; ältere als ein Tag vorher entfernen.</summary>
+        private static string CreatePrepFolder(string attemptId)
+        {
+            string root = Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
+            if (!SafeDir(root)) throw new IOException(root); // lokal und ohne Umleitung, vor jedem Zugriff
+            try
+            {
+                foreach (string old in Directory.GetDirectories(root, PrepPrefix + "*"))
+                    if (Directory.GetLastWriteTimeUtc(old) < DateTime.UtcNow.AddDays(-1)) DeletePrepFolder(old);
+            }
+            catch { }
+            SecurityIdentifier admins = new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null);
+            SecurityIdentifier system = new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null);
+            DirectorySecurity security = new DirectorySecurity();
+            security.SetAccessRuleProtection(true, false);
+            security.SetOwner(admins);
+            foreach (SecurityIdentifier sid in new SecurityIdentifier[] { admins, system })
+                security.AddAccessRule(new FileSystemAccessRule(sid, FileSystemRights.FullControl,
+                    InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit, PropagationFlags.None, AccessControlType.Allow));
+            string dir = PrepFolder(attemptId);
+            if (Directory.Exists(dir) || File.Exists(dir)) throw new IOException(dir);
+            Directory.CreateDirectory(dir, security);
+            if (!IsProtectedFolder(dir)) throw new IOException(dir);
+            return dir;
+        }
+
+        /// <summary>Keine Verknüpfung und Besitzer Administratoren oder SYSTEM? (Unter %ProgramData% darf jeder Ordner anlegen.)</summary>
+        private static bool IsProtectedFolder(string dir)
+        {
+            if ((File.GetAttributes(dir) & FileAttributes.ReparsePoint) != 0) return false;
+            SecurityIdentifier owner = (SecurityIdentifier)Directory.GetAccessControl(dir, AccessControlSections.Owner).GetOwner(typeof(SecurityIdentifier));
+            return owner.IsWellKnown(WellKnownSidType.BuiltinAdministratorsSid) || owner.IsWellKnown(WellKnownSidType.LocalSystemSid);
+        }
+
+        private static void DeletePrepFolder(string dir)
+        {
+            try { if (IsProtectedFolder(dir)) Directory.Delete(dir, true); } catch { }
+        }
 
         /// <summary>Startzeit dieser Instanz (UTC-Ticks): Die Skripte erkennen die alte Instanz an Prozess-ID und Startzeit.</summary>
         private static long ProcessStartTicks
@@ -1088,14 +1142,15 @@ namespace Fensterpositionen
             if (blocker != null) throw new TextException(L.Known(blocker));
             if (ScriptRunning()) throw L.Fail("Ein Update läuft bereits.");
             PrepareTls();
-            Directory.CreateDirectory(Folder);
+            if (!IsElevated) Directory.CreateDirectory(Folder); // erhöht nie in den Temp-Ordner schreiben (ab 2.94)
             // Aufräumen nur unter der Sperre des Installationsziels; ist sie belegt, läuft gerade ein Update
             if (!WithTargetLock(CleanupLocked)) throw L.Fail("Ein Update läuft bereits.");
             if (PendingRestore() != null) throw L.Fail("Das letzte Update wurde nicht abgeschlossen.");
             // eigener Arbeitsordner je Versuch; der Name beginnt mit der Zielkennung, damit die Sperrprüfung nur Ordner
             // dieses Installationsziels betrachtet
             string attemptId = Guid.NewGuid().ToString("N");
-            string attempt = Path.Combine(Folder, TargetId + "-" + attemptId);
+            // (erhöht: Unterordner des geschützten Ordners, weil der Neustarthelfer ihn am Ende löscht, das Ergebnis aber bleibt)
+            string attempt = IsElevated ? Path.Combine(CreatePrepFolder(attemptId), "Paket") : Path.Combine(Folder, TargetId + "-" + attemptId);
             Directory.CreateDirectory(attempt);
             string zip = Path.Combine(attempt, AssetName(release.Version));
             // Download begrenzen: höchstens die von GitHub genannte Größe, in jedem Fall höchstens 64 MB
@@ -1248,17 +1303,31 @@ namespace Fensterpositionen
             GC.KeepAlive(elevatedProcess);
         }
 
+        /// <summary>Startdatei für den Neustarthelfer: Hilfsdatei mit zufälligem Namen, nur neu angelegt, geschlossen, dann in
+        /// einem Schritt umbenannt (ab 2.94). Nicht über SafeFile: Der Helfer liest sie, sobald sie erscheint, sie darf dann
+        /// nicht mehr gesperrt sein (Ausnahme in den Globalen Richtlinien › Eigene Dateien speichern). Mit Administratorrechten
+        /// liegt sie im geschützten Ordner (BaseFor), nicht im Temp-Ordner.</summary>
         private static bool WriteStartFile(string file, string text)
         {
+            string tmp = file + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            bool created = false;
             try
             {
-                string tmp = file + ".tmp";
-                File.WriteAllText(tmp, text, new UTF8Encoding(false));
-                if (File.Exists(file)) File.Delete(file);
-                File.Move(tmp, file);
+                using (FileStream fs = new FileStream(tmp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                {
+                    created = true;
+                    byte[] data = new UTF8Encoding(false).GetBytes(text);
+                    fs.Write(data, 0, data.Length);
+                }
+                if (File.Exists(file)) File.Replace(tmp, file, null);
+                else File.Move(tmp, file);
                 return true;
             }
-            catch { return false; }
+            catch
+            {
+                if (created) try { File.Delete(tmp); } catch { }
+                return false;
+            }
         }
 
         private static Process StartRestartHelper(int pid, string attempt, string exe, string work, string attemptId,
@@ -1652,9 +1721,10 @@ namespace Fensterpositionen
             vars.Append("$Tray = $").Append(tray ? "true" : "false").Append("\n");
             // Reparatur-Skript als Datei im Temp-Ordner, auf der Befehlszeile nur Lader, Werte und SHA-256 (wie beim
             // Update): Ein Austausch der Datei bleibt wirkungslos, und die Befehlszeile bleibt auch bei langen Pfaden kurz.
-            Directory.CreateDirectory(Folder);
+            // Mit Administratorrechten im geschützten Ordner statt im Temp-Ordner (ab 2.94).
+            if (IsElevated) CreatePrepFolder(attemptId); else Directory.CreateDirectory(Folder);
             byte[] body = new UTF8Encoding(false).GetBytes(Compact(RepairScript));
-            string scriptFile = Path.Combine(Folder, "Reparatur-Skript-" + Guid.NewGuid().ToString("N") + ".txt");
+            string scriptFile = Path.Combine(BaseFor(attemptId), "Reparatur-Skript-" + Guid.NewGuid().ToString("N") + ".txt");
             File.WriteAllBytes(scriptFile, body);
             string scriptHash;
             using (SHA256 sha = SHA256.Create()) scriptHash = BitConverter.ToString(sha.ComputeHash(body)).Replace("-", "");
@@ -1764,8 +1834,16 @@ namespace Fensterpositionen
         public static string LastResult(string attemptId)
         {
             string file = IsAttemptId(attemptId) ? LogFor(attemptId) : LogFile;
+            bool elevated = IsElevated, prep = elevated && IsAttemptId(attemptId);
             try
             {
+                // Update von einer Version bis 2.93: Ergebnis noch im Temp-Ordner; erhöht dort nur lesen, nie löschen
+                if (prep && !File.Exists(file)) file = Path.Combine(Folder, Path.GetFileName(file));
+                if (elevated && file.StartsWith(Folder, StringComparison.OrdinalIgnoreCase))
+                {
+                    bool missing;
+                    if (!Store.SafeToTouch(file, out missing) || missing) return null;
+                }
                 if (!File.Exists(file)) return null;
                 string text;
                 using (FileStream fs = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read))
@@ -1773,7 +1851,8 @@ namespace Fensterpositionen
                     if (fs.Length > 16 * 1024) text = "FEHLER Ergebnis des Updates unlesbar (Update.log zu groß).";
                     else text = Encoding.UTF8.GetString(ReadLimited(fs, 16 * 1024)).Trim().TrimStart('\uFEFF');
                 }
-                try { File.Delete(file); } catch { }
+                if (!elevated) try { File.Delete(file); } catch { }
+                if (prep) DeletePrepFolder(PrepFolder(attemptId));
                 return text;
             }
             catch { return null; }
@@ -1787,7 +1866,18 @@ namespace Fensterpositionen
 # alte Instanz an Prozess-ID und Startzeit erkennen (eine wiederverwendete Prozess-ID gilt nicht als alte Instanz)
 # Startzeit ueber OpenProcess 0x1000 und GetProcessTimes (ab 2.82): Process.StartTime scheitert bei Prozessen mit
 # Administratorrechten; unlesbar gilt weiter als alte Instanz (vorsichtig).
+# Mit Administratorrechten: Startzeit direkt lesen (dort lesbar). Add-Type mit Quelltext uebersetzt ueber Dateien im
+# Temp-Ordner des Benutzers, die jedes seiner Programme austauschen koennte (Regel vom 22.12.2026, ab 2.94). Massgeblich
+# ist das tatsaechliche Token; nicht pruefbar = wie mit Administratorrechten.
+function Test-AdminToken {
+  if ($script:adminToken -eq $null) {
+    try { $script:adminToken = (New-Object System.Security.Principal.WindowsPrincipal([System.Security.Principal.WindowsIdentity]::GetCurrent())).IsInRole([System.Security.Principal.WindowsBuiltInRole]::Administrator) }
+    catch { $script:adminToken = $true }
+  }
+  return $script:adminToken
+}
 function Get-PidStartTicks([int]$id) {
+  if (Test-AdminToken) { try { return (Get-Process -Id $id -ErrorAction Stop).StartTime.ToUniversalTime().Ticks } catch { return $null } }
   try {
     if (-not $script:pidTimes) {
       $s = '[DllImport(""kernel32.dll"")] public static extern IntPtr OpenProcess(int a, bool i, int p); [DllImport(""kernel32.dll"")] public static extern bool CloseHandle(IntPtr h); [DllImport(""kernel32.dll"")] public static extern bool GetProcessTimes(IntPtr h, out long c, out long e, out long k, out long u);'
@@ -2308,7 +2398,18 @@ if (-not $Elevated -and -not $noRestart) {
 # alte Instanz an Prozess-ID und Startzeit erkennen (eine wiederverwendete Prozess-ID gilt nicht als alte Instanz)
 # Startzeit ueber OpenProcess 0x1000 und GetProcessTimes (ab 2.82): Process.StartTime scheitert bei Prozessen mit
 # Administratorrechten; unlesbar gilt weiter als alte Instanz (vorsichtig).
+# Mit Administratorrechten: Startzeit direkt lesen (dort lesbar). Add-Type mit Quelltext uebersetzt ueber Dateien im
+# Temp-Ordner des Benutzers, die jedes seiner Programme austauschen koennte (Regel vom 22.12.2026, ab 2.94). Massgeblich
+# ist das tatsaechliche Token; nicht pruefbar = wie mit Administratorrechten.
+function Test-AdminToken {
+  if ($script:adminToken -eq $null) {
+    try { $script:adminToken = (New-Object System.Security.Principal.WindowsPrincipal([System.Security.Principal.WindowsIdentity]::GetCurrent())).IsInRole([System.Security.Principal.WindowsBuiltInRole]::Administrator) }
+    catch { $script:adminToken = $true }
+  }
+  return $script:adminToken
+}
 function Get-PidStartTicks([int]$id) {
+  if (Test-AdminToken) { try { return (Get-Process -Id $id -ErrorAction Stop).StartTime.ToUniversalTime().Ticks } catch { return $null } }
   try {
     if (-not $script:pidTimes) {
       $s = '[DllImport(""kernel32.dll"")] public static extern IntPtr OpenProcess(int a, bool i, int p); [DllImport(""kernel32.dll"")] public static extern bool CloseHandle(IntPtr h); [DllImport(""kernel32.dll"")] public static extern bool GetProcessTimes(IntPtr h, out long c, out long e, out long k, out long u);'
@@ -2654,7 +2755,18 @@ function Rx([string]$s, [string]$p) {
 # alte Instanz an Prozess-ID und Startzeit erkennen (eine wiederverwendete Prozess-ID gilt nicht als alte Instanz)
 # Startzeit ueber OpenProcess 0x1000 und GetProcessTimes (ab 2.82): Process.StartTime scheitert bei Prozessen mit
 # Administratorrechten; unlesbar gilt weiter als alte Instanz (vorsichtig).
+# Mit Administratorrechten: Startzeit direkt lesen (dort lesbar). Add-Type mit Quelltext uebersetzt ueber Dateien im
+# Temp-Ordner des Benutzers, die jedes seiner Programme austauschen koennte (Regel vom 22.12.2026, ab 2.94). Massgeblich
+# ist das tatsaechliche Token; nicht pruefbar = wie mit Administratorrechten.
+function Test-AdminToken {
+  if ($script:adminToken -eq $null) {
+    try { $script:adminToken = (New-Object System.Security.Principal.WindowsPrincipal([System.Security.Principal.WindowsIdentity]::GetCurrent())).IsInRole([System.Security.Principal.WindowsBuiltInRole]::Administrator) }
+    catch { $script:adminToken = $true }
+  }
+  return $script:adminToken
+}
 function Get-PidStartTicks([int]$id) {
+  if (Test-AdminToken) { try { return (Get-Process -Id $id -ErrorAction Stop).StartTime.ToUniversalTime().Ticks } catch { return $null } }
   try {
     if (-not $script:pidTimes) {
       $s = '[DllImport(""kernel32.dll"")] public static extern IntPtr OpenProcess(int a, bool i, int p); [DllImport(""kernel32.dll"")] public static extern bool CloseHandle(IntPtr h); [DllImport(""kernel32.dll"")] public static extern bool GetProcessTimes(IntPtr h, out long c, out long e, out long k, out long u);'
@@ -2689,14 +2801,6 @@ function Read-Small([string]$p) {
     return [System.Text.Encoding]::ASCII.GetString($b, 0, $n).Trim()
   } catch { return $null }
 }
-# Ergebnis im Arbeitsordner je Versuch als Letztes atomar veroeffentlichen: erst .teil, dann umbenennen
-function Publish-WorkResult([string]$text) {
-  $final = Join-Path $Work ('Update-' + $AttemptId + '.log')
-  $tmp = $final + '.teil'
-  Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue
-  $text | Out-File -LiteralPath $tmp -Encoding utf8 -ErrorAction Stop
-  Move-Item -LiteralPath $tmp -Destination $final -Force -ErrorAction Stop
-}
 # Ergebnis dieses Versuchs selbst anzeigen (fuer wiederhergestellte Fassungen ohne Versuchskennung): hoechstens 16 KB
 # aus der eigenen Ergebnisdatei, ohne die gemeinsame Update.log anzufassen
 function Show-Result {
@@ -2724,7 +2828,10 @@ function Show-Result {
 # gemeinsame Update.log der aelteren Fassungen wird nicht mehr beschrieben (parallele Versuche ueberschreiben sich nicht).
 function Start-Program([bool]$tray) {
   $modern = $true
-  if ($LegacyFallback) { try { $modern = ([Version][System.Diagnostics.FileVersionInfo]::GetVersionInfo($Exe).FileVersion) -ge [Version]'2.68' } catch { $modern = $false } }
+  # mit Administratorrechten liegt das Ergebnis im geschuetzten Ordner, den erst 2.94 kennt; aeltere Fassungen: hier anzeigen
+  $min = '2.68'
+  if (Test-AdminToken) { $min = '2.94' }
+  if ($LegacyFallback) { try { $modern = ([Version][System.Diagnostics.FileVersionInfo]::GetVersionInfo($Exe).FileVersion) -ge [Version]$min } catch { $modern = $false } }
   if ($modern -and $AttemptId) {
     $a = @('--nach-update', $AttemptId)
     if ($tray) { $a += '/tray' }
@@ -2760,12 +2867,18 @@ if ($Installer -le 0) { exit }
 $hInst = [IntPtr]::Zero
 $k32 = $null
 $waitNote = $null
-try {
+# Laeuft der Helfer mit Administratorrechten (keine normalen Rechte auf diesem System): ohne Add-Type, das Prozessobjekt
+# haelt den Handle, solange es lebt (Vorlage: Monitor Dimmer 2.111)
+$pInst = $null
+if (Test-AdminToken) {
+  try { $pInst = [System.Diagnostics.Process]::GetProcessById($Installer); [void]$pInst.Handle }
+  catch { $pInst = $null; $waitNote = 'Warten ueber Handle nicht moeglich, Rueckfall auf die Prozess-ID: ' + $_.Exception.Message }
+} else { try {
   $sig = '[DllImport(""kernel32.dll"", SetLastError = true)] public static extern IntPtr OpenProcess(int access, bool inherit, int pid); [DllImport(""kernel32.dll"", SetLastError = true)] public static extern uint WaitForSingleObject(IntPtr handle, int ms); [DllImport(""kernel32.dll"")] public static extern bool CloseHandle(IntPtr handle); [DllImport(""kernel32.dll"")] public static extern bool GetProcessTimes(IntPtr handle, out long creation, out long exit, out long kernel, out long user);'
   $k32 = Add-Type -MemberDefinition $sig -Name 'Warten' -Namespace 'FensterpositionenNeustart' -PassThru
   $hInst = $k32::OpenProcess(0x00101000, $false, $Installer)
   if ($hInst -eq [IntPtr]::Zero) { $waitNote = 'Kein Zugriff auf das Update (Windows-Fehler ' + [System.Runtime.InteropServices.Marshal]::GetLastWin32Error() + '), Rueckfall auf die Prozess-ID.' }
-} catch { $waitNote = 'Warten ueber Handle nicht moeglich, Rueckfall auf die Prozess-ID: ' + $_.Exception.Message }
+} catch { $waitNote = 'Warten ueber Handle nicht moeglich, Rueckfall auf die Prozess-ID: ' + $_.Exception.Message } }
 # Startzeit des erhoehten Skripts merken (ueber den Handle bzw. OpenProcess 0x1000), damit im Rueckfall auf die
 # Prozess-ID ein Prozess mit anderer Startzeit nicht als das Update gilt
 function Get-StartTicks([IntPtr]$h) {
@@ -2775,6 +2888,7 @@ function Get-StartTicks([IntPtr]$h) {
   return $null
 }
 function Get-InstallerTicks {
+  if (Test-AdminToken) { return (Get-PidStartTicks $Installer) }
   if ($hInst -ne [IntPtr]::Zero) { return (Get-StartTicks $hInst) }
   if (-not $k32) { return $null }
   $hq = $k32::OpenProcess(0x1000, $false, $Installer)
@@ -2796,6 +2910,16 @@ $unclearEnd = $null
 $endConfirmed = $false
 function Test-Installer {
   if (Test-Path -LiteralPath $workLog) { $script:endConfirmed = $true; return $false }
+  if ($pInst) {
+    try {
+      if (-not $pInst.HasExited) { return $true }
+      $script:endConfirmed = $true
+      return $false
+    } catch {
+      $script:waitNote = 'Warten auf das Update fehlgeschlagen, Rueckfall auf die Prozess-ID: ' + $_.Exception.Message
+      $script:pInst = $null
+    }
+  }
   if ($hInst -ne [IntPtr]::Zero) {
     $r = $k32::WaitForSingleObject($hInst, 0)
     if ($r -eq 0) { $script:endConfirmed = $true; return $false }
@@ -2898,10 +3022,14 @@ else { Start-Program $false }
     /// <summary>Kleiner JSON-Leser (Objekte, Listen, Texte, Zahlen, true/false/null) für die GitHub-Antwort.</summary>
     internal static class MiniJson
     {
+        /// <summary>Höchstens so viele Ebenen (Globale Richtlinien › Schutz vor fremden Daten, ab 2.94): tiefer gilt die
+        /// Antwort als unlesbar, sonst droht ein Stapelüberlauf.</summary>
+        private const int MaxDepth = 64;
+
         public static object Parse(string s)
         {
             int i = 0;
-            object v = Value(s, ref i);
+            object v = Value(s, ref i, 0);
             Skip(s, ref i);
             if (i != s.Length) throw new InvalidDataException("JSON: unerwartete Zeichen am Ende.");
             return v;
@@ -2912,11 +3040,12 @@ else { Start-Program $false }
             while (i < s.Length && char.IsWhiteSpace(s[i])) i++;
         }
 
-        private static object Value(string s, ref int i)
+        private static object Value(string s, ref int i, int depth)
         {
             Skip(s, ref i);
             if (i >= s.Length) throw new InvalidDataException("JSON: unerwartetes Ende.");
             char c = s[i];
+            if ((c == '{' || c == '[') && ++depth > MaxDepth) throw new InvalidDataException("JSON: zu tief verschachtelt.");
             if (c == '{')
             {
                 var d = new Dictionary<string, object>();
@@ -2929,7 +3058,7 @@ else { Start-Program $false }
                     string key = Str(s, ref i);
                     Skip(s, ref i);
                     Expect(s, ref i, ':');
-                    d[key] = Value(s, ref i);
+                    d[key] = Value(s, ref i, depth);
                     Skip(s, ref i);
                     if (i < s.Length && s[i] == ',') { i++; continue; }
                     Expect(s, ref i, '}');
@@ -2944,7 +3073,7 @@ else { Start-Program $false }
                 if (i < s.Length && s[i] == ']') { i++; return l; }
                 while (true)
                 {
-                    l.Add(Value(s, ref i));
+                    l.Add(Value(s, ref i, depth));
                     Skip(s, ref i);
                     if (i < s.Length && s[i] == ',') { i++; continue; }
                     Expect(s, ref i, ']');
