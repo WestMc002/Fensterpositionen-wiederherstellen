@@ -229,10 +229,11 @@ public static class VisibleAlignment {
    // Eigene Programme ohne bekannte Programmdatei können nicht gestartet werden.
    if(String.IsNullOrEmpty(e.Exe))throw L.Fail("Kein offenes Fenster gefunden. {0} bitte zuerst öffnen.",e.Name);
    // Geprüfter Start wie beim Wiederherstellen (ab 2.68): nur .exe, Pfad unmittelbar vorher geprüft
-   Store.StartProgram(e);
+   Msg unclear=Store.StartProgram(e);
    started=true;
    var timer=Stopwatch.StartNew();
    while(handle==IntPtr.Zero&&timer.ElapsedMilliseconds<30000){Thread.Sleep(500);handle=FindMain(e);}
+   if(handle==IntPtr.Zero&&unclear!=null)throw L.Fail("Windows hat den Start nicht bestätigt, und nach 30 Sekunden ist kein Fenster da.");
    if(handle==IntPtr.Zero)throw L.Fail("Programm gestartet, aber nach 30 Sekunden kein Fenster gefunden.");
    Thread.Sleep(1500);
   }

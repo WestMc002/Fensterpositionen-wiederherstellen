@@ -1,6 +1,6 @@
 ﻿FENSTERPOSITIONEN
 ================
-Version 2.96 (Dateiversion mit Build-Datum, z.B. 2.96.2026.1223)
+Version 2.97 (Dateiversion mit Build-Datum, z.B. 2.97.2026.1226)
 English manual: Manual.txt
 Start: "Fensterpositionen wiederherstellen.exe" per Doppelklick.
 Liegt neben der EXE der Ordner Resources mit Startwerte.json, werden diese
@@ -150,6 +150,11 @@ Gestartet wird nur eine .exe, deren Pfad unmittelbar vorher geprüft wird
 Netzwerkpfad wird ohne Freigabe nie abgefragt, auch nicht für die
 Programmliste); die EXE wird direkt gestartet, nur wenn
 Windows Administratorrechte verlangt (z.B. Task-Manager) über die Shell.
+Läuft Fensterpositionen als Administrator, startet die Windows-Oberfläche die
+Programme mit normalen Rechten (ab 2.97). Braucht ein Programm selbst
+Administratorrechte, fragt Windows danach. Geht der Start mit normalen Rechten
+nicht, wird das Programm nicht beendet und nichts geändert; der Grund steht im
+Protokoll.
 Offene, noch nicht abgeschlossene Arbeiten vorher beenden.
 Danach werden die angehakten Kanten aus "Kanten je Programm" mit ihren
 Abständen ausgerichtet (wie "Automatisch"), auch bei TeamSpeak 3, Easy2Sync
@@ -228,6 +233,9 @@ Fehler
 Jedes Programm erhält eine eigene Statusmeldung; Details stehen im Protokoll.
 Bei fehlenden Berechtigungen (z.B. einem erhöht gestarteten Task-Manager) kann ein Start als Administrator nötig sein.
 Es wird keine automatische Rechteerhöhung angefordert.
+Anleitung, Ordner und Links öffnet auch ein als Administrator gestartetes
+Fensterpositionen nur mit normalen Rechten (ab 2.97). Geht das nicht, öffnet es
+nichts und nennt den Grund.
 
 Prüfung
 EXE kompiliert; Wiederherstellung und Sicherung mit Testdateien geprüft,
@@ -938,6 +946,17 @@ auch bei mehreren Builds am selben Tag (v2.1..., v2.2..., v2.3...).
 Für eine neue Hauptversion MAJOR in Erstellen.bat ändern (z.B. 3);
 die Nebenversion beginnt dann wieder bei 0.
 
+2.97           - Als Administrator gestartet öffnet Fensterpositionen
+                 Anleitung, Ordner und Links nur noch mit normalen Rechten.
+                 Geht das nicht, wird nichts geöffnet und der Grund genannt.
+               - Als Administrator gestartet startet Fensterpositionen auch
+                 die Programme aus der Programmliste mit normalen Rechten.
+                 Geht das nicht, wird das Programm vorher nicht beendet.
+               - Speichern als Administrator: Ein mit SUBST angelegtes
+                 Laufwerk wird abgelehnt, bevor dort ein Ordner entsteht.
+               - Gehört die Windows-Oberfläche einem anderen Benutzerkonto,
+                 wird sie nie zum Öffnen, Starten oder für das Update
+                 benutzt, auch wenn sie mit Administratorrechten läuft.
 2.96           - Kanten je Programm: Der Hinweis auf gegenseitige Bezüge ist
                  kürzer und passt in die Zeile; die Erklärung steht im
                  Tooltip.

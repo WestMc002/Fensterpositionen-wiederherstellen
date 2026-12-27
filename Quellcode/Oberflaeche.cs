@@ -1405,7 +1405,7 @@ public class FooterPanel:Control {
  }
  protected override void OnMouseClick(MouseEventArgs e) {
   if(e.Button==MouseButtons.Left&&link.Contains(e.Location)) {
-   try{Process.Start(new ProcessStartInfo(Url){UseShellExecute=true});}catch{}
+   try{Updater.OpenNormal(FindForm(),Url);}catch{}
   }
   base.OnMouseClick(e);
  }

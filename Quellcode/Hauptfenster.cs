@@ -552,9 +552,9 @@ public class MainForm:Form {
  void ShowSettings() {
   if(DemoMode)return;
   var page=new SettingsPage(Icon,new SettingsValues{Language=LanguageSetting(),RowSize=ProgramList.RowSize,RememberPosition=WindowRememberPosition(),UpdateCheck=UpdateAuto(),UpdateAutoInstall=UpdateAutoInstall()});
-  page.OpenManual=()=>{try{Process.Start(L.ManualPath);}catch(Exception ex){MessageBox.Show(this,ex.Message,AppInfo.Product,MessageBoxButtons.OK,MessageBoxIcon.Warning);}};
-  page.OpenLogs=()=>OpenFolder(TraceLog.Folder);
-  page.OpenBackups=()=>OpenFolder(Path.Combine(Store.Root,"Sicherungen"));
+  page.OpenManual=()=>{try{Updater.OpenNormal(this,L.ManualPath);}catch(Exception ex){MessageBox.Show(this,ex.Message,AppInfo.Product,MessageBoxButtons.OK,MessageBoxIcon.Warning);}};
+  page.OpenLogs=()=>OpenFolder(this,TraceLog.Folder);
+  page.OpenBackups=()=>OpenFolder(this,Path.Combine(Store.Root,"Sicherungen"));
   page.ResetSize=ResetWindowSize;
   page.ExportSettings=()=>BeginInvoke((Action)ExportSettings);
   page.ImportSettings=()=>BeginInvoke((Action)ImportSettings);
@@ -596,9 +596,10 @@ public class MainForm:Form {
   if(v.Language!=oldLanguage&&L.Resolve(v.Language)!=L.Current)BeginInvoke((Action)OfferLanguageRestart);
   return null;
  }
- void OpenFolder(string path) {
-  try {SafeFile.CreateFolder(path);Process.Start(Store.ExplorerExe,Quote(path));}
-  catch(Exception ex) {MessageBox.Show(this,ex.Message,AppInfo.Product,MessageBoxButtons.OK,MessageBoxIcon.Warning);}
+ // Als Administrator gestartet mit normalen Rechten (ab 2.97, Updater.OpenNormal); auch vom Info-Fenster benutzt.
+ public static void OpenFolder(IWin32Window owner,string path) {
+  try {SafeFile.CreateFolder(path);Updater.OpenFolderNormal(owner,path);}
+  catch(Exception ex) {MessageBox.Show(owner,ex.Message,AppInfo.Product,MessageBoxButtons.OK,MessageBoxIcon.Warning);}
  }
 
  // ================================================================== Seiten im selben Fenster
@@ -686,7 +687,7 @@ public class MainForm:Form {
 
  // Das Logo kommt aus der eingebetteten ICO-Datei (Erstellen.bat) oder aus Resources\Fensterpositionen.ico.
  // Die ICO enthält PNG-Bilder; Icon.ToBitmap liest diese nicht zuverlässig, daher eigener Leser.
- void OpenBackups(object sender,EventArgs e){string p=Path.Combine(Store.Root,"Sicherungen");SafeFile.CreateFolder(p);Process.Start(Store.ExplorerExe,Quote(p));}
+ void OpenBackups(object sender,EventArgs e){var c=sender as Control;OpenFolder(c!=null?c.FindForm():this,Path.Combine(Store.Root,"Sicherungen"));}
  static bool IsElevated() {
   try {
    using(var identity=System.Security.Principal.WindowsIdentity.GetCurrent())
@@ -1070,7 +1071,7 @@ public class MainForm:Form {
   if(!show)barGrow=0;
  }
  void OpenReleasePage() {
-  try {Process.Start(available!=null&&!String.IsNullOrEmpty(available.PageUrl)?available.PageUrl:Updater.ReleasesPage);}
+  try {Updater.OpenNormal(this,available!=null&&!String.IsNullOrEmpty(available.PageUrl)?available.PageUrl:Updater.ReleasesPage);}
   catch(Exception ex){MessageBox.Show(this,ex.Message);}
  }
  // automatic = "Automatisch aktualisieren": ohne Rückfrage, Fehler ohne Meldung (Hinweisleiste bleibt,
@@ -1974,6 +1975,20 @@ public class MainForm:Form {
  // Ab 2.77 (Regel vom 02.12.2026): im Fenster in der Sprache der Oberfläche, in der Tagesdatei deutsch (Msg.De).
  void Log(Msg text){log.AppendText(DateTime.Now.ToString("HH:mm:ss")+"  "+TraceLog.OneLine(text.Ui)+Environment.NewLine);TraceLog.Write(text.De);}
  void Log(string id,params object[] args){Log(L.Both(id,args));}
+ // Vor dem Beenden (ab 2.97): Als Administrator startet nur die Windows-Oberfläche Programme wieder (mit normalen
+ // Rechten). Geht das gerade nicht, hier abbrechen, sonst bliebe das Programm beendet. „Positionen speichern“ startet
+ // nur neu, was vorher lief.
+ static void RequireRestart(Entry e,bool capture) {
+  Msg problem=Updater.NormalRightsProblem();
+  if(problem==null)return;
+  if(capture) {
+   var running=OwnProcesses(e,null);
+   bool any=running.Count>0;
+   foreach(var p in running)p.Dispose();
+   if(!any)return;
+  }
+  throw L.Fail("Nicht beendet und nichts geändert: {0} Bitte Fensterpositionen normal starten.",problem);
+ }
  bool Stop(Entry e) {
   // Geplante Aufgabe, die das Programm wieder startet, vorher beenden (EndTask, z.B. beim Task-Manager).
   // Ab 2.68 über die Aufgabenplanung (Schedule.Service) mit Prüfung: Scheitert das Beenden oder läuft die Aufgabe
@@ -2219,7 +2234,8 @@ public class MainForm:Form {
  }
  void StartWithAlignment(Entry e,bool afterRestore) {
   // Geprüfter Start (nur .exe, Pfad unmittelbar vorher geprüft; ab 2.68 gemeinsam mit RestoreWindow)
-  Store.StartProgram(e);
+  Msg unclear=Store.StartProgram(e);
+  if(unclear!=null)BeginInvoke((Action)(()=>Log("{0}: {1}",e.Name,unclear)));
   string rule=StartupRule(e);
   int gap=SavedGap();
   if(String.IsNullOrEmpty(rule))return;
@@ -2303,6 +2319,7 @@ public class MainForm:Form {
        }
        return;
       }
+      RequireRestart(entry,capture);
       bool running=Stop(entry);
       // "Immer ohne Rückfrage" kann die Programmliste geändert haben: in die Kopie übernehmen (sonst überschreibt das
       // Speichern unten die Einstellung).

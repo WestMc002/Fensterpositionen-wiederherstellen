@@ -451,10 +451,10 @@ namespace Fensterpositionen
             }
             try
             {
-                bool otherUser;
-                if (!ShellIsNormal(out otherUser))
+                ShellState shellState = ReadShell();
+                if (shellState != ShellState.Normal)
                 {
-                    if (otherUser) TraceLog.Write("Update: kein Neustart mit normalen Rechten – die Windows-Oberfläche gehört einem anderen Benutzerkonto.");
+                    if (shellState == ShellState.OtherUser) TraceLog.Write("Update: kein Neustart mit normalen Rechten – die Windows-Oberfläche gehört einem anderen Benutzerkonto.");
                     else TraceLog.Write("Update: kein Neustart mit normalen Rechten – die Windows-Oberfläche läuft nicht mit normalen Rechten oder ist nicht lesbar.");
                     return false;
                 }
@@ -688,6 +688,119 @@ namespace Fensterpositionen
         [DllImport("kernel32.dll", SetLastError = true)]
         private static extern bool GetNamedPipeServerProcessId(Microsoft.Win32.SafeHandles.SafePipeHandle pipe, out uint serverProcessId);
 
+        /// <summary>Mit Administratorrechten gestartet? Im Zweifel ja (dann nur der Weg über die Windows-Oberfläche).</summary>
+        private static bool MaybeElevated
+        {
+            get
+            {
+                try
+                {
+                    using (WindowsIdentity id = WindowsIdentity.GetCurrent())
+                        return new WindowsPrincipal(id).IsInRole(WindowsBuiltInRole.Administrator);
+                }
+                catch { return true; }
+            }
+        }
+
+        /// <summary>
+        /// Warum lässt sich gerade nichts mit normalen Rechten öffnen oder starten? null = kein Hindernis. Ohne
+        /// Administratorrechte immer null. Ein Explorer mit Administratorrechten zählt nur im eigenen Konto und nur auf
+        /// Systemen ganz ohne normale Rechte (Benutzerkontensteuerung aus, eingebauter Administrator).
+        /// </summary>
+        public static Msg NormalRightsProblem()
+        {
+            if (!MaybeElevated) return null;
+            // Nur einmal lesen; Normal und Elevated gibt es nur im nachgewiesen eigenen Konto
+            ShellState shell = ReadShell();
+            if (shell == ShellState.Normal || (shell == ShellState.Elevated && NoUnelevatedRights())) return null;
+            if (shell == ShellState.OtherUser) return L.Both("Fensterpositionen läuft unter einem anderen Benutzerkonto als die Windows-Oberfläche.");
+            return L.Both("Die Windows-Oberfläche läuft nicht nachweislich mit normalen Rechten.");
+        }
+
+        /// <summary>
+        /// Datei, Ordner oder Adresse mit dem Standardprogramm öffnen. Läuft Fensterpositionen mit Administratorrechten,
+        /// übernimmt das die Windows-Oberfläche: Editor, Explorer oder Browser bekommen nur deren normale Rechte (ab 2.97,
+        /// Regel „Dateien, Ordner und Links als Administrator öffnen“ vom 26.12.2026, Vorlage WindowGrid 1.120). Geht dieser
+        /// Weg nicht, wird nichts geöffnet und der Grund gemeldet, kein Ersatzweg über explorer.exe. Läuft nur die Wartezeit
+        /// ab, kann sich das Ziel noch öffnen; das ist kein Fehler. Mit Administratorrechten keine Ausnahme.
+        /// Fragt das Ziel hier nie ab (kein File.Exists/Directory.Exists): bei einem Netzwerkpfad oder einer Umleitung wäre
+        /// das schon ein Zugriff mit Administratorrechten (Befund P3 vom 26.12.2026). Ordner deshalb über OpenFolderNormal.
+        /// </summary>
+        public static void OpenNormal(IWin32Window owner, string target)
+        {
+            if (!MaybeElevated)
+            {
+                using (Process.Start(new ProcessStartInfo(target) { UseShellExecute = true })) { }
+                return;
+            }
+            Msg problem = NormalRightsProblem();
+            if (problem == null)
+            {
+                try
+                {
+                    RunOnDesktop(target, "", Environment.GetFolderPath(Environment.SpecialFolder.Windows));
+                    return;
+                }
+                catch (TimeoutException ex)
+                {
+                    TraceLog.Write("Öffnen: " + Store.Display(target) + " – " + L.De(ex));
+                    MessageBox.Show(owner, L.F("Windows hat noch nicht geantwortet. Vielleicht öffnet sich Folgendes noch:\n{0}\n\nBitte kurz warten, bevor es erneut versucht wird.", target),
+                        AppInfo.Product, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    return;
+                }
+                catch (Exception ex) { problem = L.Of(ex.GetBaseException()); }
+            }
+            TraceLog.Write("Nicht geöffnet: " + Store.Display(target) + " – " + problem.De);
+            MessageBox.Show(owner, L.F("Fensterpositionen läuft mit Administratorrechten und hat Folgendes nicht geöffnet:\n{0}\n\nGrund: {1}\n\nBitte selbst öffnen oder Fensterpositionen normal starten.", target, problem.Ui),
+                AppInfo.Product, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+
+        /// <summary>
+        /// Ordner öffnen wie OpenNormal. Der Aufrufer weiß, dass es ein Ordner ist; der \ am Ende kommt ohne Abfrage dazu,
+        /// sonst könnte Windows eine gleichnamige EXE daneben starten.
+        /// </summary>
+        public static void OpenFolderNormal(IWin32Window owner, string folder)
+        {
+            OpenNormal(owner, folder.EndsWith("\\", StringComparison.Ordinal) ? folder : folder + "\\");
+        }
+
+        /// <summary>
+        /// Programm (bereits geprüfter Pfad einer .exe) mit den normalen Rechten der Windows-Oberfläche starten. Nur aufrufen,
+        /// wenn StartsOverDesktop gilt. Geht der Weg nicht: Ausnahme, nichts gestartet. Rückgabe null = angenommen; sonst ein
+        /// Hinweis, dass die Wartezeit abgelaufen und der Ausgang unklar ist (nicht noch einmal starten).
+        /// </summary>
+        public static Msg StartNormal(string exe, string args, string dir)
+        {
+            Msg problem = NormalRightsProblem();
+            if (problem != null) throw L.Fail("Nicht gestartet: {0} Bitte Fensterpositionen normal starten.", problem);
+            try { RunOnDesktop(exe, args, dir); return null; }
+            catch (TimeoutException) { return L.Both("Windows hat den Start noch nicht bestätigt, das Programm öffnet sich vielleicht noch."); }
+            catch (Exception ex) { throw L.Fail("Nicht gestartet: {0}", ex.GetBaseException()); }
+        }
+
+        /// <summary>Programme über die Windows-Oberfläche starten statt direkt (mit Administratorrechten, im Zweifel ja)?</summary>
+        public static bool StartsOverDesktop { get { return MaybeElevated; } }
+
+        /// <summary>ShellExecuteAsDesktop auf eigenem STA-Thread, höchstens 15 s; danach TimeoutException (Ausgang unklar).</summary>
+        private static void RunOnDesktop(string file, string args, string dir)
+        {
+            AllowSetForegroundWindow(-1); // das neue Fenster darf nach vorne
+            Exception error = null;
+            Thread sta = new Thread(() =>
+            {
+                try { ShellExecuteAsDesktop(file, args, dir); }
+                catch (Exception ex) { error = ex; }
+            });
+            sta.SetApartmentState(ApartmentState.STA);
+            sta.IsBackground = true;
+            sta.Start();
+            if (!sta.Join(15000)) throw new TimeoutException("Der Explorer hat nicht rechtzeitig geantwortet.");
+            if (error != null) throw new InvalidOperationException(error.GetBaseException().Message, error.GetBaseException());
+        }
+
+        [DllImport("user32.dll")]
+        private static extern bool AllowSetForegroundWindow(int processId);
+
         /// <summary>
         /// Programm über den Explorer der Windows-Oberfläche starten (läuft dann mit dessen Rechten, also normal):
         /// ShellWindows.FindWindowSW → QueryService(SID_STopLevelBrowser) → QueryActiveShellView →
@@ -770,62 +883,65 @@ namespace Fensterpositionen
         }
 
         /// <summary>
-        /// Gehört die Windows-Oberfläche (mit normalen Rechten) einem anderen Benutzerkonto als Fensterpositionen?
+        /// Gehört die Windows-Oberfläche einem anderen Benutzerkonto als Fensterpositionen, gleich mit welchen Rechten?
         /// Dann weder Neustart über sie noch „keine normalen Rechte“ annehmen (Befund P2 aus 2.73).
         /// </summary>
         private static bool ShellIsOtherUser
         {
-            get
-            {
-                if (!IsElevated) return false;
-                bool otherUser;
-                ShellIsNormal(out otherUser);
-                return otherUser;
-            }
+            get { return IsElevated && ReadShell() == ShellState.OtherUser; }
+        }
+
+        private enum ShellState
+        {
+            /// <summary>Keine Oberfläche oder etwas nicht lesbar: nie öffnen, kein Update mit Administratorrechten.</summary>
+            Unknown,
+            /// <summary>Gehört zu einem anderen Benutzerkonto: zählt nie, auch nicht auf Systemen ohne normale Rechte.</summary>
+            OtherUser,
+            /// <summary>Eigenes Konto, normale Rechte.</summary>
+            Normal,
+            /// <summary>Eigenes Konto, Administratorrechte.</summary>
+            Elevated
         }
 
         /// <summary>
-        /// Läuft die Windows-Oberfläche (Explorer) mit normalen Rechten im eigenen Benutzerkonto? Das Token wird nur
-        /// gelesen (TOKEN_QUERY: Erhöhung und Benutzer-SID), nicht kopiert oder verwendet. otherUser = true, wenn sie zu
-        /// einem anderen Benutzerkonto gehört; eine nicht lesbare SID gilt ebenso als anderes Konto. Im Zweifel false.
+        /// Zu welchem Konto gehört die Windows-Oberfläche (Explorer), und mit welchen Rechten läuft sie? Zuerst das Konto, dann
+        /// die Rechte: Normal und Elevated gibt es nur bei nachgewiesen gleichem Konto (ab 2.97, Vorlage Sync Pilot 1.174,
+        /// ShellOpen.cs; bis 2.96 ShellIsNormal, das bei einem Explorer mit Administratorrechten endete, bevor das Konto
+        /// verglichen war). Das Token wird nur gelesen (TOKEN_QUERY: Benutzer-SID und Erhöhung), nicht kopiert oder verwendet.
         /// </summary>
-        private static bool ShellIsNormal(out bool otherUser)
+        private static ShellState ReadShell()
         {
-            otherUser = false;
             IntPtr proc = IntPtr.Zero, token = IntPtr.Zero, buffer = IntPtr.Zero;
             try
             {
                 IntPtr shell = GetShellWindow();
-                if (shell == IntPtr.Zero) return false;
+                if (shell == IntPtr.Zero) return ShellState.Unknown;
                 uint pid;
                 GetWindowThreadProcessId(shell, out pid);
-                if (pid == 0) return false;
+                if (pid == 0) return ShellState.Unknown;
                 proc = OpenProcess(0x1000, false, pid); // PROCESS_QUERY_LIMITED_INFORMATION
-                if (proc == IntPtr.Zero) return false;
-                if (!OpenProcessToken(proc, 0x0008, out token)) { token = IntPtr.Zero; return false; } // TOKEN_QUERY
-                int elevated, len;
-                if (!GetTokenInformation(token, 20, out elevated, 4, out len) || elevated != 0) return false; // TokenElevation
-                // Benutzer-SID der Oberfläche (TokenUser) mit dem eigenen Konto vergleichen
-                bool same = false;
-                try
+                if (proc == IntPtr.Zero) return ShellState.Unknown;
+                if (!OpenProcessToken(proc, 0x0008, out token)) { token = IntPtr.Zero; return ShellState.Unknown; } // TOKEN_QUERY
+
+                // 1. Konto: Benutzer-SID der Oberfläche (TokenUser) mit dem eigenen Konto vergleichen
+                int len;
+                GetTokenInformation(token, 1, IntPtr.Zero, 0, out len);
+                if (len <= 0 || len >= 4096) return ShellState.Unknown;
+                buffer = Marshal.AllocHGlobal(len);
+                if (!GetTokenInformation(token, 1, buffer, len, out len)) return ShellState.Unknown;
+                SecurityIdentifier shellSid = new SecurityIdentifier(Marshal.ReadIntPtr(buffer));
+                using (WindowsIdentity me = WindowsIdentity.GetCurrent())
                 {
-                    GetTokenInformation(token, 1, IntPtr.Zero, 0, out len);
-                    if (len > 0 && len < 4096)
-                    {
-                        buffer = Marshal.AllocHGlobal(len);
-                        if (GetTokenInformation(token, 1, buffer, len, out len))
-                        {
-                            System.Security.Principal.SecurityIdentifier shellSid = new System.Security.Principal.SecurityIdentifier(Marshal.ReadIntPtr(buffer));
-                            using (System.Security.Principal.WindowsIdentity me = System.Security.Principal.WindowsIdentity.GetCurrent())
-                                same = me.User != null && shellSid.Equals(me.User);
-                        }
-                    }
+                    if (me.User == null) return ShellState.Unknown;
+                    if (!shellSid.Equals(me.User)) return ShellState.OtherUser;
                 }
-                catch { same = false; }
-                if (!same) { otherUser = true; return false; }
-                return true;
+
+                // 2. Rechte (TokenElevation)
+                int elevated;
+                if (!GetTokenInformation(token, 20, out elevated, 4, out len)) return ShellState.Unknown;
+                return elevated == 0 ? ShellState.Normal : ShellState.Elevated;
             }
-            catch { return false; }
+            catch { return ShellState.Unknown; }
             finally
             {
                 if (buffer != IntPtr.Zero) Marshal.FreeHGlobal(buffer);
@@ -840,19 +956,15 @@ namespace Fensterpositionen
         /// geschützten Arbeitsordner unter %ProgramData%. Nur bei eindeutig erkanntem Systemzustand (Globale Richtlinien
         /// vom 27.11.2026, Befund P3; Referenz: Wake on LAN ab 1.78, NoUnelevatedRights): Benutzerkontensteuerung aus
         /// (EnableLUA = 0) oder eingebautes Konto „Administrator“ (RID 500) ohne Filter (FilterAdministratorToken = 0
-        /// bzw. nicht gesetzt). Eine fehlende oder nicht lesbare Oberfläche allein reicht nicht; dann bleibt es bei
-        /// „bitte normal starten“.
+        /// bzw. nicht gesetzt). Dazu muss die Oberfläche nachweislich zum eigenen Konto gehören und selbst mit
+        /// Administratorrechten laufen (ReadShell, ab 2.97). Fremdes Konto, fehlende oder nicht lesbare Oberfläche: nein,
+        /// dann bleibt es bei „bitte normal starten“.
         /// </summary>
         public static bool AlwaysElevated
         {
             get
             {
-                if (!IsElevated) return false;
-                bool otherUser;
-                if (ShellIsNormal(out otherUser)) return false;
-                // Oberfläche eines anderen Kontos: es kann normale Rechte geben, nur nicht über diese Oberfläche
-                if (otherUser) return false;
-                return NoUnelevatedRights();
+                return IsElevated && ReadShell() == ShellState.Elevated && NoUnelevatedRights();
             }
         }
 
@@ -1648,7 +1760,7 @@ namespace Fensterpositionen
                 TraceLog.Write("Erhöhte Wiederherstellung abgelehnt: Sicherungen ohne Prüfsumme (Format 2.67).");
                 if (MessageBox.Show(owner, WithoutHashText + "\n\n" + L.T("Download-Seite jetzt öffnen?"),
                     "Update", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) == DialogResult.Yes)
-                    try { Process.Start(new ProcessStartInfo(ReleasesPage) { UseShellExecute = true }); } catch { }
+                    try { OpenNormal(owner, ReleasesPage); } catch { }
                 return false;
             }
             if (MessageBox.Show(owner,

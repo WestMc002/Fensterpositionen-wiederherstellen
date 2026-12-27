@@ -58,14 +58,11 @@ public class AboutForm:FixedSizeForm {
   string guide=L.ManualPath; // Anleitung.txt bzw. Manual.txt in der eingestellten Sprache
   var guideButton=new ModernButton(L.T("Anleitung"),ButtonKind.Secondary,"\uE8A5");
   guideButton.Enabled=System.IO.File.Exists(guide);
-  guideButton.Click+=(s,e)=>{try{Process.Start(guide);}catch(Exception ex){MessageBox.Show(this,ex.Message);}};
+  guideButton.Click+=(s,e)=>{try{Updater.OpenNormal(this,guide);}catch(Exception ex){MessageBox.Show(this,ex.Message);}};
   var backupButton=new ModernButton(L.T("Sicherungen"),ButtonKind.Secondary,"\uE838");
   backupButton.Click+=openBackups;
   var traceButton=new ModernButton(L.T("Protokolle"),ButtonKind.Secondary,"\uE8A5");
-  traceButton.Click+=(s,e)=>{
-   try{SafeFile.CreateFolder(TraceLog.Folder);Process.Start(Store.ExplorerExe,"\""+TraceLog.Folder+"\"");}
-   catch(Exception ex){MessageBox.Show(this,ex.Message);}
-  };
+  traceButton.Click+=(s,e)=>MainForm.OpenFolder(this,TraceLog.Folder);
   var closeButton=new ModernButton(L.T("Schließen"),ButtonKind.Primary,null);
   closeButton.DialogResult=DialogResult.OK;
   var buttons=new[]{guideButton,backupButton,traceButton,closeButton};

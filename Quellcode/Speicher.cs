@@ -467,11 +467,15 @@ public static class Store {
  // und prüfen – nur .exe, vorhanden, nicht im Netzwerk und ohne Reparse Point im Pfad (außer der Eintrag erlaubt es,
  // "AllowNetwork", z.B. nach Freigabe beim Import). Gestartet wird die EXE direkt (ohne Shell); nur wenn Windows dafür
  // Administratorrechte verlangt (z.B. Task-Manager), über die Shell mit demselben geprüften .exe-Pfad.
- public static void StartProgram(Entry e) {
+ // Läuft Fensterpositionen selbst mit Administratorrechten, startet die Windows-Oberfläche das Programm mit normalen
+ // Rechten (ab 2.97, Updater.StartNormal); geht das nicht, wird nichts gestartet (Ausnahme). Rückgabe: null oder ein
+ // Hinweis, dass der Start noch nicht bestätigt ist (Ausgang unklar, nicht noch einmal starten).
+ public static Msg StartProgram(Entry e) {
   Msg problem=ProgramPathProblem(e);
   if(problem!=null)throw new TextException(problem+L.Both(" – nicht gestartet.")+(L.IsAny("Programmdatei liegt im Netzwerk oder auf einem Laufwerk unbekannter Art",problem.Ui)||L.IsAny("Programmdatei liegt hinter einer Verknüpfung (Reparse Point)",problem.Ui)?L.Both(" Freigabe im Eintrag: \"AllowNetwork\": true."):Msg.Plain("")));
   string exe=Path.GetFullPath(e.Exe);
   if(!System.IO.File.Exists(exe))throw L.Fail("Programmdatei fehlt: {0}",e.Exe);
+  if(Updater.StartsOverDesktop)return Updater.StartNormal(exe,e.Args??"",Path.GetDirectoryName(exe));
   var info=new ProcessStartInfo(exe,e.Args??""){WorkingDirectory=Path.GetDirectoryName(exe),UseShellExecute=false};
   try {using(Process.Start(info)){}}
   catch(System.ComponentModel.Win32Exception ex) {
@@ -479,6 +483,7 @@ public static class Store {
    info.UseShellExecute=true;
    using(Process.Start(info)){}
   }
+  return null;
  }
  // Pfadprüfung der Programmdatei (ab 2.68) vor jedem Dateisystemzugriff auf sie: zuerst ohne Zugriff (Text und
  // Laufwerkstyp) Netzwerkpfade erkennen, erst danach lokal nach Reparse Points suchen (von der Wurzel abwärts, an
@@ -498,7 +503,6 @@ public static class Store {
   return ProgramPathProblem(e)==null&&System.IO.File.Exists(Path.GetFullPath(e.Exe));
  }
  // Systemprogramme nur über feste Pfade, nie über den Suchpfad (Globale Richtlinien, ab 2.68).
- public static string ExplorerExe{get{return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows),"explorer.exe");}}
  public static string SystemExe(string name){return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System),name);}
  // Programmdatei: nur .exe (keine Verknüpfung, kein Skript), sonst würde der Start etwas anderes ausführen.
  public static Msg ProgramFileProblem(Entry e) {

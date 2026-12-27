@@ -1,6 +1,6 @@
 ﻿FENSTERPOSITIONEN (RESTORE WINDOW POSITIONS)
 ============================================
-Version 2.96 (file version with build date, e.g. 2.96.2026.1223)
+Version 2.97 (file version with build date, e.g. 2.97.2026.1226)
 Deutsche Anleitung: Anleitung.txt
 Start: double-click "Fensterpositionen wiederherstellen.exe".
 If the folder Resources with Startwerte.json is next to the EXE, these values
@@ -144,6 +144,11 @@ on the network, no reparse point – unless the entry allows it with
 never queried without permission, not even for the program list); the EXE is
 started directly, only via the shell if Windows demands administrator rights
 (e.g. Task Manager).
+If Fensterpositionen runs as administrator, the Windows desktop starts the
+programs with normal rights (since 2.97). If a program itself needs
+administrator rights, Windows asks for them. If starting with normal rights is
+not possible, the program is not closed and nothing is changed; the reason is
+in the log.
 Finish open, unsaved work beforehand.
 After that the checked edges from "Edges per program" are aligned with their
 gaps (like "Automatic"), also for TeamSpeak 3, Easy2Sync and your own
@@ -223,6 +228,9 @@ Each program gets its own status message; details are in the log.
 If permissions are missing (e.g. a Task Manager started elevated), starting as
 administrator may be necessary.
 No automatic elevation is requested.
+Even when started as administrator, Fensterpositionen opens the manual, folders
+and links only with normal rights (since 2.97). If that is not possible, it
+opens nothing and states the reason.
 
 Testing
 EXE compiled; restoring and backups tested with test files, as well as the
@@ -923,6 +931,17 @@ version then starts again at 0.
 
 Version history
 ---------------
+2.97           - Started as administrator, Fensterpositionen now opens the
+                 manual, folders and links only with normal rights. If that
+                 is not possible, nothing is opened and the reason is given.
+               - Started as administrator, Fensterpositionen also starts the
+                 programs from the program list with normal rights. If that
+                 is not possible, the program is not closed beforehand.
+               - Saving as administrator: a drive created with SUBST is
+                 rejected before a folder is created there.
+               - If the Windows desktop belongs to a different user account,
+                 it is never used for opening, starting or updating, even if
+                 it runs with administrator rights.
 2.96           - Edges per program: the note about programs referring to each
                  other is shorter and fits into the line; the explanation is
                  in the tooltip.
