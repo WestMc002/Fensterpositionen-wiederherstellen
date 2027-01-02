@@ -16,6 +16,8 @@ public class SettingsValues {
  public string Language; // Code („de“, „en“) oder „Auto“ (ab 2.89, vorher DE/EN)
  public int RowSize=44;
  public bool RememberPosition,UpdateCheck,UpdateAutoInstall;
+ // "Automatisch aktualisieren" wurde seit dem letzten Speichern eingeschaltet, auch nach Aus- und Wiedereinschalten (ab 2.98)
+ public bool AutoInstallTurnedOn;
 }
 // Einstellungen als eigene Seite statt des früheren Menüs am Zahnrad (Globale Richtlinien vom 03.12.2026,
 // Navigation links und Einstellungsseiten; Referenz: Wake on LAN ab 1.113, SettingsForm.cs).
@@ -40,6 +42,7 @@ public class SettingsPage:FixedSizeForm {
  readonly ContextMenuStrip rowSizeMenu=new ContextMenuStrip();
  int rowSizeChoice;
  readonly ToggleSwitch position,check,auto;
+ bool autoInstallTurnedOn;
  readonly StatusLine status;
  readonly ToolTip tips=new ModernToolTip();
  string initialState;
@@ -90,6 +93,8 @@ public class SettingsPage:FixedSizeForm {
   // "Automatisch aktualisieren" nur zusammen mit "Automatisch prüfen" (Globale Richtlinien, Updates › Anzeige).
   check.CheckedChanged+=(s,e)=>{auto.Enabled=check.Checked;if(!check.Checked)auto.Checked=false;};
   auto.Enabled=check.Checked;
+  // Erst hier angemeldet: der beim Öffnen geladene Wert zählt nicht als eingeschaltet.
+  auto.CheckedChanged+=(s,e)=>{if(auto.Checked)autoInstallTurnedOn=true;};
 
   // ---------- Sichern und Wiederherstellen ----------
   var backup=NewCard(L.T("Sichern und Wiederherstellen"));
@@ -199,12 +204,14 @@ public class SettingsPage:FixedSizeForm {
    RowSize=rowSizeChoice,
    RememberPosition=position.Checked,
    UpdateCheck=check.Checked,
-   UpdateAutoInstall=check.Checked&&auto.Checked
+   UpdateAutoInstall=check.Checked&&auto.Checked,
+   AutoInstallTurnedOn=autoInstallTurnedOn
   });
   if(IsDisposed)return;
   if(problem!=null){SetMessage(problem,false);return;}
   // Globale Richtlinien, Einstellungsseiten: Speichern schließt die Seite nicht, sondern zeigt eine kurze grüne Meldung.
   initialState=State();
+  autoInstallTurnedOn=false;
   // Erfolg verschwindet nach 5 s von selbst (StatusLine); Fehler bleiben stehen.
   SetMessage(L.T("Einstellungen gespeichert."),true);
  }

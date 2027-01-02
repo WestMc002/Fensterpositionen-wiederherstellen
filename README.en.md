@@ -63,7 +63,7 @@ Run `Erstellen.bat` in the project folder. It
 
 - compiles with the C# compiler of .NET Framework 4 (no other software needed),
 - assigns the version number automatically (file version Major.Minor.Year.MonthDay; displayed and released as Major.Minor only, e.g. 2.78),
-- on request creates the screenshots for this page from demo data (`--screenshots`) and then the signed release package in `Release` (ZIP with the EXE, Anleitung.txt and Manual.txt plus the manifest; the private key stays outside the repository),
+- offers “1 Nur Testbau” (test build, default after 10 seconds) or “2 Release” at the end: signed release package in `Release` (ZIP with the EXE, Anleitung.txt and Manual.txt plus the manifest; the private key stays outside the repository); the screenshots for this page (`--screenshots`, demo data) and the checks are then created in a test VM,
 - backs up the project to `Backup`.
 
 Self-test: `"Fensterpositionen wiederherstellen.exe" --self-test` (works only in the temp folder, result in `%TEMP%\Fensterpositionen wiederherstellen\Testergebnis.txt`).

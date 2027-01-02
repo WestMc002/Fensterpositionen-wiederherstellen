@@ -194,6 +194,9 @@ namespace Fensterpositionen
         private const string ManifestProgram = "Fensterpositionen wiederherstellen";
         // Die Windows-Oberfläche gehört einem anderen Benutzerkonto (z. B. „Als anderer Benutzer ausführen“): kein Neustart
         // in deren Konto, sondern Hinweis, Fensterpositionen im eigenen Konto normal zu starten (Befund P2 aus 2.73).
+        /// <summary>Merker an der Ausnahme: Die Abfrage nach Administratorrechten wurde abgelehnt.</summary>
+        internal const string AdminDeclinedKey = "AdminAbgelehnt";
+
         private static string OtherUserText { get { return L.T("Fensterpositionen läuft mit Administratorrechten unter einem anderen Benutzerkonto als die Windows-Oberfläche. Bitte Fensterpositionen in diesem Benutzerkonto normal starten (nicht „Als Administrator“) und dann aktualisieren."); } }
         private static string ElevatedText { get { return L.T("Fensterpositionen läuft gerade mit Administratorrechten. Bitte Fensterpositionen normal starten (nicht „Als Administrator“) und dann aktualisieren."); } }
 
@@ -441,6 +444,12 @@ namespace Fensterpositionen
         /// Ab 2.81 (Befund P3 vom 07.12.2026, Vorlage Dock Pilot 1.97): Der Auftrag nennt Version und SHA-256 aus dem
         /// signierten Manifest des Release, dem zugestimmt wurde (bzw. das das automatische Update gewählt hat); die neue
         /// Instanz installiert ohne Rückfrage nur genau dieses Release, sonst fragt sie erneut.
+        /// Ab 2.98 (Regel „Named Pipes“ vom 29.12.2026, Befund „Niedrig“ aus FlatOut 2 Controller; Vorlage WindowGrid 1.122):
+        /// Die neue Instanz öffnet den Kanal nur mit TokenImpersonationLevel.Identification und asynchron. Ablauf
+        /// Auftrag → „OK &lt;Kennung&gt;“ → „DANKE“: Die neue Instanz installiert nur, wenn die alte die Bestätigung mit „DANKE“
+        /// quittiert hat (höchstens 5 s); WaitForPipeDrain entfällt (konnte ohne Frist hängen). Fristen: alte Instanz
+        /// zusammen mit dem Start höchstens 10 s bis zur Bestätigung, neue Instanz je höchstens 5 s für Verbindung, Auftrag
+        /// und Quittung; nach Ablauf wird der Kanal geschlossen, das bricht das Lesen ab.
         /// </summary>
         public static bool RestartUnelevated(ReleaseInfo release)
         {
@@ -475,7 +484,7 @@ namespace Fensterpositionen
                     // ohne dynamic: IDispatch über InvokeMember, auf einem eigenen STA-Thread (Shell-Objekte verlangen STA)
                     Thread sta = new Thread(() =>
                     {
-                        try { ShellExecuteAsDesktop(exe, args, Path.GetDirectoryName(exe)); }
+                        try { ShellExecuteAsDesktop(exe, args, Path.GetDirectoryName(exe), true); }
                         catch (Exception ex) { failure = ex; }
                     });
                     sta.SetApartmentState(ApartmentState.STA);
@@ -507,7 +516,9 @@ namespace Fensterpositionen
         // Zeile 1 (alte → neue Instanz): „<RestartOrder> <Kennung> <Prozess-ID der alten Instanz> <Version> <SHA-256>“
         //   (Version und SHA-256 aus dem signierten Manifest des zugestimmten Release; ab 2.81, vorher Format 1 ohne beides)
         // Zeile 2 (neue → alte Instanz): „OK <Kennung>“
+        // Zeile 3 (alte → neue Instanz, ab 2.98): „DANKE“ – erst danach installiert die neue Instanz
         private const string RestartOrder = "FENSTERPOSITIONEN-UPDATEAUFTRAG-2";
+        private const string RestartThanks = "DANKE";
 
         /// <summary>Version im Auftrag: 2 bis 4 Zahlen mit Punkten (je höchstens 9 Ziffern), höchstens 32 Zeichen.</summary>
         private static bool IsOrderVersion(string v)
@@ -569,9 +580,12 @@ namespace Fensterpositionen
             if (!IsThisExe((int)client))
                 return "Verbindung von einem anderen Programm (Prozess-ID " + client.ToString(CultureInfo.InvariantCulture) + ")";
             string order = RestartOrder + " " + token + " " + self.ToString(CultureInfo.InvariantCulture) + " " + version + " " + sha256;
-            string answer = PipeExchange(pipe, order, true, Math.Max(1000, timeout - (int)timer.ElapsedMilliseconds));
+            if (!PipeWriteLine(pipe, order, 2000)) return "Updateauftrag nicht gesendet";
+            string answer = PipeReadLine(pipe, Math.Max(1000, timeout - (int)timer.ElapsedMilliseconds));
             if (answer == null) return "keine Bestätigung des Updateauftrags";
             if (answer != "OK " + token) return "unerwartete Antwort der neuen Instanz";
+            // Quittung (ab 2.98): ohne „DANKE“ installiert die neue Instanz nicht, dann läuft auch diese weiter
+            if (!PipeWriteLine(pipe, RestartThanks, 2000)) return "Quittung an die neue Instanz nicht gesendet";
             return null;
         }
 
@@ -588,9 +602,15 @@ namespace Fensterpositionen
             sha256 = null;
             if (!IsAttemptId(token)) return "ohne gültige Kennung";
             if (oldPid <= 0 || oldPid == Process.GetCurrentProcess().Id) return "ohne gültige Prozess-ID der alten Instanz";
+            // Zuerst das eigene Token (ab 2.98, Regel „Named Pipes“): Der Neustart setzt normale Rechte voraus; mit
+            // Administratorrechten nur auf Systemen ganz ohne normale Rechte.
+            if (IsElevated && !AlwaysElevated) return "mit Administratorrechten gestartet, der Updateauftrag setzt normale Rechte voraus";
             try
             {
-                using (var pipe = new NamedPipeClientStream(".", RestartPipeName(token), PipeDirection.InOut, PipeOptions.None))
+                // Identification: der Server (alte Instanz) darf sich nicht als diese Instanz ausgeben; asynchron, damit das
+                // Schließen nach Fristablauf ein hängendes Lesen abbricht (ab 2.98)
+                using (var pipe = new NamedPipeClientStream(".", RestartPipeName(token), PipeDirection.InOut, PipeOptions.Asynchronous,
+                    TokenImpersonationLevel.Identification))
                 {
                     try { pipe.Connect(5000); }
                     catch (TimeoutException) { return "kein Updateauftrag der alten Instanz vorhanden"; }
@@ -607,8 +627,11 @@ namespace Fensterpositionen
                         string[] rest = line.Substring(head.Length).Split(' ');
                         return rest.Length == 2 && IsOrderVersion(rest[0]) && IsOrderSha(rest[1]);
                     };
-                    string reply = PipeExchange(pipe, "OK " + token, false, 5000, valid);
+                    string reply = PipeReadLine(pipe, 5000);
                     if (!valid(reply)) return "Updateauftrag nicht übernommen";
+                    if (!PipeWriteLine(pipe, "OK " + token, 2000)) return "Bestätigung an die alte Instanz nicht gesendet";
+                    // ab 2.98: nur mit Quittung der alten Instanz installieren, höchstens 5 s warten (statt WaitForPipeDrain)
+                    if (PipeReadLine(pipe, 5000) != RestartThanks) return "keine Quittung („DANKE“) der alten Instanz innerhalb von 5 Sekunden";
                     string[] parts = reply.Substring(head.Length).Split(' ');
                     version = parts[0];
                     sha256 = parts[1];
@@ -619,35 +642,36 @@ namespace Fensterpositionen
         }
 
         /// <summary>
-        /// Eine Zeile austauschen, mit Zeitlimit (danach wird der Kanal vom Aufrufer geschlossen, das bricht das Lesen ab).
-        /// sendFirst = true: send schicken, dann eine Zeile lesen und liefern. sendFirst = false: eine Zeile lesen; nur wenn
-        /// accept sie annimmt, send schicken und warten, bis die Gegenseite sie gelesen hat. Liefert die gelesene Zeile
-        /// oder null.
+        /// Eine Zeile lesen, mit Zeitlimit (danach schließt der Aufrufer den Kanal, das bricht das Lesen ab). Liefert die
+        /// Zeile oder null. Ab 2.98 getrennt von PipeWriteLine (vorher PipeExchange mit WaitForPipeDrain).
         /// </summary>
-        private static string PipeExchange(PipeStream pipe, string send, bool sendFirst, int timeout, Predicate<string> accept = null)
+        private static string PipeReadLine(PipeStream pipe, int timeout)
         {
             Task<string> t = Task.Run(() =>
             {
-                try
-                {
-                    byte[] data = Encoding.ASCII.GetBytes(send + "\n");
-                    if (sendFirst)
-                    {
-                        pipe.Write(data, 0, data.Length);
-                        pipe.Flush();
-                        return ReadPipeLine(pipe);
-                    }
-                    string line = ReadPipeLine(pipe);
-                    if (line == null || accept == null || !accept(line)) return line;
-                    pipe.Write(data, 0, data.Length);
-                    pipe.Flush();
-                    pipe.WaitForPipeDrain();
-                    return line;
-                }
+                try { return ReadPipeLine(pipe); }
                 catch (Exception) { return null; }
             });
             try { return t.Wait(timeout) ? t.Result : null; }
             catch (Exception) { return null; }
+        }
+
+        /// <summary>Eine Zeile senden, mit Zeitlimit. true = geschrieben.</summary>
+        private static bool PipeWriteLine(PipeStream pipe, string line, int timeout)
+        {
+            Task<bool> t = Task.Run(() =>
+            {
+                try
+                {
+                    byte[] data = Encoding.ASCII.GetBytes(line + "\n");
+                    pipe.Write(data, 0, data.Length);
+                    pipe.Flush();
+                    return true;
+                }
+                catch (Exception) { return false; }
+            });
+            try { return t.Wait(timeout) && t.Result; }
+            catch (Exception) { return false; }
         }
 
         /// <summary>Eine Zeile (ASCII, ohne Zeilenende, höchstens 200 Zeichen) lesen; null bei Ende oder zu lang.</summary>
@@ -725,6 +749,10 @@ namespace Fensterpositionen
         /// ab, kann sich das Ziel noch öffnen; das ist kein Fehler. Mit Administratorrechten keine Ausnahme.
         /// Fragt das Ziel hier nie ab (kein File.Exists/Directory.Exists): bei einem Netzwerkpfad oder einer Umleitung wäre
         /// das schon ein Zugriff mit Administratorrechten (Befund P3 vom 26.12.2026). Ordner deshalb über OpenFolderNormal.
+        /// Ab 2.98 (Ergänzungen der Regel vom 28.–31.12.2026, Vorlage ShellOpen.cs, Stand 31.12.2026): Im UI-Thread aufrufen;
+        /// kehrt sofort zurück, Prüfung und Start laufen auf einem eigenen Thread (kein Warten im Fenster). Ein Ziel bleibt
+        /// gesperrt, bis seine Anfrage wirklich beendet ist; höchstens drei Anfragen gleichzeitig. Jeder Ausgang außer dem
+        /// sofort geglückten steht einmal je Anfrage im Protokoll.
         /// </summary>
         public static void OpenNormal(IWin32Window owner, string target)
         {
@@ -733,26 +761,102 @@ namespace Fensterpositionen
                 using (Process.Start(new ProcessStartInfo(target) { UseShellExecute = true })) { }
                 return;
             }
-            Msg problem = NormalRightsProblem();
+            OpenNormalAsync(owner, target);
+        }
+
+        /// <summary>Ziele mit laufender Anfrage (nur UI-Thread), Wert true = Wartezeit abgelaufen.</summary>
+        private static readonly Dictionary<string, bool> OpenPending = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+        private const int OpenWaitMs = 15000;
+        /// <summary>Höchstens so viele Anfragen gleichzeitig: Antwortet die Windows-Oberfläche nicht, hängt sonst je Ziel ein Thread.</summary>
+        private const int OpenMaxPending = 3;
+        private static bool openStuckLogged; // „alle Plätze hängen“ steht schon im Protokoll (nur UI-Thread)
+
+        private static async void OpenNormalAsync(IWin32Window owner, string target)
+        {
+            bool late;
+            if (OpenPending.TryGetValue(target, out late))
+            {
+                if (late) ShowOpenWaiting(owner, target); // nach der Wartezeit nicht stumm bleiben
+                return;
+            }
+            if (OpenPending.Count >= OpenMaxPending)
+            {
+                // nichts Neues starten; solange eine Anfrage noch in der Wartezeit ist, das wartende Ziel nennen
+                if (OpenPending.ContainsValue(false)) { foreach (string first in OpenPending.Keys) { ShowOpenWaiting(owner, first); break; } return; }
+                // alle Plätze über der Wartezeit: „kurz warten“ hilft nicht mehr. Keinen eigenen Neustart anbieten, sonst wäre
+                // die Sperre leer und ein hängendes Ziel könnte sich doppelt öffnen
+                if (!openStuckLogged) TraceLog.Write("Öffnen: Windows antwortet auf " + OpenMaxPending.ToString(CultureInfo.InvariantCulture) + " Anfragen nicht, nicht geöffnet: " + Store.Display(target));
+                openStuckLogged = true; // einmal, bis wieder ein Platz frei ist
+                ShowOpen(owner, L.F("Windows antwortet seit längerer Zeit nicht. Deshalb wurde Folgendes nicht geöffnet:\n{0}\n\nBitte im Task-Manager den Windows-Explorer neu starten und es danach erneut versuchen.", target), MessageBoxIcon.Warning);
+                return;
+            }
+            OpenPending[target] = false;
+            Msg problem = null;
+            bool timeout = false;
+            try
+            {
+                Task<Msg> work = OpenOnDesktop(target);
+                if (await Task.WhenAny(work, Task.Delay(OpenWaitMs)) != work)
+                {
+                    timeout = true;
+                    OpenPending[target] = true;
+                    TraceLog.Write("Öffnen: noch keine Antwort von Windows, Ausgang offen: " + Store.Display(target)); // einmal je Anfrage
+                    ShowOpenWaiting(owner, target);
+                }
+                problem = await work;
+            }
+            catch (Exception ex) { problem = L.Of(ex.GetBaseException()); }
+            OpenPending.Remove(target);
+            openStuckLogged = false;
             if (problem == null)
             {
+                if (timeout) TraceLog.Write("Öffnen: Windows hat verspätet geantwortet, geöffnet: " + Store.Display(target));
+                return;
+            }
+            TraceLog.Write((timeout ? "Verspätet nicht geöffnet: " : "Nicht geöffnet: ") + Store.Display(target) + " – " + problem.De);
+            // lange nach dem Klick kein Fenster mehr aufmachen, der Hinweis kam schon
+            if (!timeout)
+                ShowOpen(owner, L.F("Fensterpositionen läuft mit Administratorrechten und hat Folgendes nicht geöffnet:\n{0}\n\nGrund: {1}\n\nBitte selbst öffnen oder Fensterpositionen normal starten.", target, problem.Ui), MessageBoxIcon.Warning);
+        }
+
+        private static void ShowOpenWaiting(IWin32Window owner, string target)
+        {
+            ShowOpen(owner, L.F("Windows hat noch nicht geantwortet. Vielleicht öffnet sich Folgendes noch:\n{0}\n\nBitte kurz warten, bevor es erneut versucht wird.", target), MessageBoxIcon.Information);
+        }
+
+        /// <summary>Meldung zum Öffnen; ist das Fenster inzwischen zu, ohne Besitzer.</summary>
+        private static void ShowOpen(IWin32Window owner, string text, MessageBoxIcon icon)
+        {
+            try
+            {
+                Control c = owner as Control;
+                if (owner != null && (c == null || (!c.IsDisposed && c.IsHandleCreated)))
+                    MessageBox.Show(owner, text, AppInfo.Product, MessageBoxButtons.OK, icon);
+                else
+                    MessageBox.Show(text, AppInfo.Product, MessageBoxButtons.OK, icon);
+            }
+            catch (Exception ex) { TraceLog.Write("Meldung zum Öffnen nicht angezeigt: " + ex.Message); } // z. B. beim Beenden
+        }
+
+        /// <summary>Prüfen und öffnen auf einem eigenen STA-Thread. Ergebnis: Grund, warum nicht geöffnet wurde, oder null.</summary>
+        private static Task<Msg> OpenOnDesktop(string target)
+        {
+            var result = new TaskCompletionSource<Msg>();
+            Thread t = new Thread(() =>
+            {
+                Msg problem;
                 try
                 {
-                    RunOnDesktop(target, "", Environment.GetFolderPath(Environment.SpecialFolder.Windows));
-                    return;
-                }
-                catch (TimeoutException ex)
-                {
-                    TraceLog.Write("Öffnen: " + Store.Display(target) + " – " + L.De(ex));
-                    MessageBox.Show(owner, L.F("Windows hat noch nicht geantwortet. Vielleicht öffnet sich Folgendes noch:\n{0}\n\nBitte kurz warten, bevor es erneut versucht wird.", target),
-                        AppInfo.Product, MessageBoxButtons.OK, MessageBoxIcon.Information);
-                    return;
+                    problem = NormalRightsProblem();
+                    if (problem == null) ShellExecuteAsDesktop(target, "", Environment.GetFolderPath(Environment.SpecialFolder.Windows), false);
                 }
                 catch (Exception ex) { problem = L.Of(ex.GetBaseException()); }
-            }
-            TraceLog.Write("Nicht geöffnet: " + Store.Display(target) + " – " + problem.De);
-            MessageBox.Show(owner, L.F("Fensterpositionen läuft mit Administratorrechten und hat Folgendes nicht geöffnet:\n{0}\n\nGrund: {1}\n\nBitte selbst öffnen oder Fensterpositionen normal starten.", target, problem.Ui),
-                AppInfo.Product, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                result.TrySetResult(problem);
+            });
+            t.SetApartmentState(ApartmentState.STA);
+            t.IsBackground = true;
+            t.Start();
+            return result.Task;
         }
 
         /// <summary>
@@ -773,7 +877,16 @@ namespace Fensterpositionen
         {
             Msg problem = NormalRightsProblem();
             if (problem != null) throw L.Fail("Nicht gestartet: {0} Bitte Fensterpositionen normal starten.", problem);
-            try { RunOnDesktop(exe, args, dir); return null; }
+            // Ein Programm bleibt gesperrt, bis sein voriger Start wirklich beendet ist (ab 2.98), sonst startet es doppelt
+            lock (StartPending)
+            {
+                if (!StartPending.Add(exe))
+                {
+                    TraceLog.Write("Start: voriger Start über Windows noch ohne Antwort, nicht noch einmal gestartet: " + Store.Display(exe));
+                    return L.Both("Windows hat den vorigen Start noch nicht beantwortet; nicht noch einmal gestartet.");
+                }
+            }
+            try { RunOnDesktop(exe, args, dir, () => { lock (StartPending) StartPending.Remove(exe); }); return null; }
             catch (TimeoutException) { return L.Both("Windows hat den Start noch nicht bestätigt, das Programm öffnet sich vielleicht noch."); }
             catch (Exception ex) { throw L.Fail("Nicht gestartet: {0}", ex.GetBaseException()); }
         }
@@ -781,20 +894,43 @@ namespace Fensterpositionen
         /// <summary>Programme über die Windows-Oberfläche starten statt direkt (mit Administratorrechten, im Zweifel ja)?</summary>
         public static bool StartsOverDesktop { get { return MaybeElevated; } }
 
-        /// <summary>ShellExecuteAsDesktop auf eigenem STA-Thread, höchstens 15 s; danach TimeoutException (Ausgang unklar).</summary>
-        private static void RunOnDesktop(string file, string args, string dir)
+        /// <summary>
+        /// Steht für diese EXE (Pfad aus der Programmliste) noch ein Start über die Windows-Oberfläche aus? Vor dem Beenden
+        /// eines Programms fragen (MainForm.RequireRestart), sonst bliebe es danach beendet (Befund P3 vom 02.01.2027).
+        /// </summary>
+        public static bool StartIsPending(string exe)
         {
-            AllowSetForegroundWindow(-1); // das neue Fenster darf nach vorne
+            if (string.IsNullOrEmpty(exe)) return false;
+            try { exe = Path.GetFullPath(exe); } catch { return false; }
+            lock (StartPending) return StartPending.Contains(exe);
+        }
+
+        /// <summary>Programme, deren Start über die Windows-Oberfläche noch läuft (ab 2.98).</summary>
+        private static readonly HashSet<string> StartPending = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>
+        /// ShellExecuteAsDesktop auf eigenem STA-Thread, höchstens 15 s; danach TimeoutException (Ausgang unklar). Läuft nur
+        /// in Hintergrund-Threads (Wiederherstellen, Ausrichten), nie im Fenster-Thread. done läuft, wenn der Start wirklich
+        /// beendet ist, auch nach der Wartezeit.
+        /// </summary>
+        private static void RunOnDesktop(string file, string args, string dir, Action done)
+        {
             Exception error = null;
             Thread sta = new Thread(() =>
             {
-                try { ShellExecuteAsDesktop(file, args, dir); }
+                try { ShellExecuteAsDesktop(file, args, dir, false); }
                 catch (Exception ex) { error = ex; }
+                finally { done(); }
             });
             sta.SetApartmentState(ApartmentState.STA);
             sta.IsBackground = true;
-            sta.Start();
-            if (!sta.Join(15000)) throw new TimeoutException("Der Explorer hat nicht rechtzeitig geantwortet.");
+            try { sta.Start(); }
+            catch { done(); throw; }
+            if (!sta.Join(15000))
+            {
+                TraceLog.Write("Start: noch keine Antwort von Windows, Ausgang offen: " + Store.Display(file));
+                throw new TimeoutException("Der Explorer hat nicht rechtzeitig geantwortet.");
+            }
             if (error != null) throw new InvalidOperationException(error.GetBaseException().Message, error.GetBaseException());
         }
 
@@ -805,8 +941,12 @@ namespace Fensterpositionen
         /// Programm über den Explorer der Windows-Oberfläche starten (läuft dann mit dessen Rechten, also normal):
         /// ShellWindows.FindWindowSW → QueryService(SID_STopLevelBrowser) → QueryActiveShellView →
         /// GetItemObject(SVGIO_BACKGROUND) → Application (IShellDispatch2) → ShellExecute. Nur auf einem STA-Thread.
+        /// Ab 2.98 (Ergänzung vom 28.12.2026, Vorlage ShellOpen.cs): Vor dem Start werden Konto und Rechte des Prozesses
+        /// geprüft, zu dem genau diese Ansicht gehört, nicht nur die des Fensters aus GetShellWindow. normalOnly = true
+        /// (Neustart für das Update): nur normale Rechte; sonst zählt ein Explorer mit Administratorrechten nur auf Systemen
+        /// ganz ohne normale Rechte.
         /// </summary>
-        private static void ShellExecuteAsDesktop(string file, string args, string dir)
+        private static void ShellExecuteAsDesktop(string file, string args, string dir, bool normalOnly)
         {
             object windows = Activator.CreateInstance(Type.GetTypeFromCLSID(new Guid("9BA05972-F6A8-11CF-A442-00A0C90A8F39"))); // ShellWindows
             try
@@ -821,10 +961,18 @@ namespace Fensterpositionen
                 object browserObj = ((IShellServiceProvider)desktop).QueryService(ref sidBrowser, ref iidBrowser);
                 IShellView view;
                 ((IShellBrowser)browserObj).QueryActiveShellView(out view);
+                IntPtr viewWindow;
+                view.GetWindow(out viewWindow);
+                ShellState viewState = ReadShell(viewWindow);
+                if (viewState == ShellState.OtherUser)
+                    throw L.Fail("Fensterpositionen läuft unter einem anderen Benutzerkonto als die Windows-Oberfläche.");
+                if (!(viewState == ShellState.Normal || (!normalOnly && viewState == ShellState.Elevated && NoUnelevatedRights())))
+                    throw L.Fail("Die Windows-Oberfläche läuft nicht nachweislich mit normalen Rechten.");
                 Guid iidDispatch = new Guid("00020400-0000-0000-C000-000000000046");
                 object background;
                 view.GetItemObject(0 /* SVGIO_BACKGROUND */, ref iidDispatch, out background); // IShellFolderViewDual
                 object shell = background.GetType().InvokeMember("Application", System.Reflection.BindingFlags.GetProperty, null, background, null); // IShellDispatch2
+                AllowSetForegroundWindow(-1); // das neue Fenster darf nach vorne
                 shell.GetType().InvokeMember("ShellExecute", System.Reflection.BindingFlags.InvokeMethod, null, shell,
                     new object[] { file, args, dir, "open", 1 /* SW_SHOWNORMAL */ });
             }
@@ -911,10 +1059,15 @@ namespace Fensterpositionen
         /// </summary>
         private static ShellState ReadShell()
         {
+            return ReadShell(GetShellWindow());
+        }
+
+        /// <summary>Wie ReadShell() für den Prozess eines bestimmten Fensters der Oberfläche (ab 2.98, z. B. die Desktop-Ansicht).</summary>
+        private static ShellState ReadShell(IntPtr shell)
+        {
             IntPtr proc = IntPtr.Zero, token = IntPtr.Zero, buffer = IntPtr.Zero;
             try
             {
-                IntPtr shell = GetShellWindow();
                 if (shell == IntPtr.Zero) return ShellState.Unknown;
                 uint pid;
                 GetWindowThreadProcessId(shell, out pid);
@@ -1383,8 +1536,10 @@ namespace Fensterpositionen
             catch (System.ComponentModel.Win32Exception ex)
             {
                 WriteStartFile(startFile, "ABBRUCH");
-                if (ex.NativeErrorCode == 1223) throw L.Fail("{0} abgebrochen (Administratorrechte nicht erteilt).", WhatMsg(what));
-                throw;
+                if (ex.NativeErrorCode != 1223) throw;
+                TextException declined = L.Fail("{0} abgebrochen (Administratorrechte nicht erteilt).", WhatMsg(what));
+                declined.Data[AdminDeclinedKey] = true; // für „Automatisch aktualisieren“ (MainForm.RememberDeclined)
+                throw declined;
             }
             catch { WriteStartFile(startFile, "ABBRUCH"); throw; }
             int id = 0;

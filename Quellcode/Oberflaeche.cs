@@ -205,7 +205,7 @@ public static class Ui {
   if(status.Contains("Fehler")||status.Contains("fehl")||status.StartsWith("Nicht")||
      status.IndexOf("error",StringComparison.OrdinalIgnoreCase)>=0||status.IndexOf("failed",StringComparison.OrdinalIgnoreCase)>=0||status.StartsWith("Not "))return ErrorColor;
   if(status.Contains("…"))return Accent;
-  if(status.Contains("übersprungen")||status.Contains("skipped"))return WarningColor;
+  if(status.Contains("übersprungen")||status.Contains("skipped")||status.Contains("nicht bestätigt")||status.Contains("not confirmed"))return WarningColor;
   return SuccessColor;
  }
 }

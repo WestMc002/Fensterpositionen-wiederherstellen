@@ -337,6 +337,10 @@ public class MainForm:Form {
    // Ergebnis des Update-Skripts: OK, ZURUECK (vorherige Version wiederhergestellt), sonst nicht installiert.
    // Meldung ohne Pfade und Technik; der Originaltext steht nur in der Protokolldatei.
    string result=Updater.LastResult(UpdateAttemptId);
+   if(result==null||!result.StartsWith("OK")) {
+    autoBlocked=true; // sonst käme derselbe Versuch gleich wieder (Neustart im Kreis)
+    if(result==null)TraceLog.Write("Update: kein Ergebnis des Updates gefunden.");
+   }
    if(result!=null&&result.StartsWith("OK"))Log("Update auf Version {0} installiert.",result.Substring(2).Trim());
    else if(result!=null&&result.StartsWith("ZURUECK"))Log("Vorherige Version wiederhergestellt – das Update kann jetzt erneut installiert werden.");
    else if(result!=null) {
@@ -577,6 +581,7 @@ public class MainForm:Form {
    if(settings==null){settings=new Dictionary<string,object>();copy["_update"]=settings;}
    settings["auto"]=v.UpdateCheck;
    settings["autoinstall"]=v.UpdateAutoInstall;
+   if(v.UpdateAutoInstall&&v.AutoInstallTurnedOn)settings.Remove("declined"); // (wieder) eingeschaltet: abgelehnte Version vergessen
    Store.SaveProfiles(copy);
    profiles=copy;
   } catch(Exception ex) {return L.T("Einstellungen konnten nicht gespeichert werden:")+" "+ex.Message;}
@@ -688,7 +693,7 @@ public class MainForm:Form {
  // Das Logo kommt aus der eingebetteten ICO-Datei (Erstellen.bat) oder aus Resources\Fensterpositionen.ico.
  // Die ICO enthält PNG-Bilder; Icon.ToBitmap liest diese nicht zuverlässig, daher eigener Leser.
  void OpenBackups(object sender,EventArgs e){var c=sender as Control;OpenFolder(c!=null?c.FindForm():this,Path.Combine(Store.Root,"Sicherungen"));}
- static bool IsElevated() {
+ internal static bool IsElevated() {
   try {
    using(var identity=System.Security.Principal.WindowsIdentity.GetCurrent())
     return new System.Security.Principal.WindowsPrincipal(identity).IsInRole(System.Security.Principal.WindowsBuiltInRole.Administrator);
@@ -718,7 +723,7 @@ public class MainForm:Form {
   using(var about=new AboutForm(signature,Icon,OpenBackups,hooks)) about.ShowDialog(this);
  }
  // Update-Einstellungen in Positionen.json ("_update": auto = automatisch prüfen, autoinstall = automatisch
- // aktualisieren (Standard aus), last = letzte Prüfung in UTC, ISO 8601).
+ // aktualisieren (Standard aus), last = letzte Prüfung in UTC, ISO 8601, declined = siehe UpdateDeclined).
  Dictionary<string,object> UpdateSettings() {
   var saved=profiles!=null&&profiles.ContainsKey("_update")?profiles["_update"] as Dictionary<string,object>:null;
   return saved??new Dictionary<string,object>();
@@ -804,15 +809,51 @@ public class MainForm:Form {
   foreach(Form f in Application.OpenForms)if(f.Visible&&f.Modal)return true;
   return false;
  }
+ // "Automatisch aktualisieren" nicht im Kreis (ab 2.98, Globale Richtlinien vom 30.12.2026, Vorlage WindowGrid 1.127):
+ // Nach einem gescheiterten Update installiert dieser Prozess nichts mehr von selbst, sonst startet sich das Programm im
+ // Kreis neu. Gescheitert heißt: Fehler beim Laden, Prüfen oder Starten, abgelehnter Neustart mit normalen Rechten,
+ // Updateauftrag ohne Installation oder nach „--nach-update“ ein anderes Ergebnis als OK (auch keins). Verschoben, weil
+ // etwas läuft, zählt nicht. „Jetzt aktualisieren“ von Hand geht weiter. Nur UI-Thread.
+ bool autoBlocked;
+ // Ein Updateauftrag („--aktualisieren“) wurde nur verschoben, weil noch etwas lief.
+ bool orderPostponed;
+ // Version, für die beim automatischen Update die Administratorrechte abgelehnt wurden ("_update": declined; bleibt lokal).
+ // Sie wird nicht mehr von selbst versucht, auch nicht nach dem nächsten Start; erst eine neuere oder nach dem
+ // Wiedereinschalten von "Automatisch aktualisieren".
+ string UpdateDeclined() {
+  object value;
+  return UpdateSettings().TryGetValue("declined",out value)?Convert.ToString(value,System.Globalization.CultureInfo.InvariantCulture):"";
+ }
+ // true, wenn version nicht neuer ist als die abgelehnte (Vergleich Haupt.Neben).
+ internal static bool IsDeclined(string version,string declined) {
+  Version v,d;
+  if(!Version.TryParse(declined,out d))return false; // nichts abgelehnt
+  if(!Version.TryParse(version,out v))return true;
+  return v.Major<d.Major||v.Major==d.Major&&v.Minor<=d.Minor;
+ }
+ void RememberDeclined(string version) {
+  try {
+   var copy=Store.Json().Deserialize<Dictionary<string,object>>(Store.Json().Serialize(profiles));
+   var settings=copy.ContainsKey("_update")?copy["_update"] as Dictionary<string,object>:null;
+   if(settings==null){settings=new Dictionary<string,object>();copy["_update"]=settings;}
+   settings["declined"]=version;
+   Store.SaveProfiles(copy);
+   profiles=copy;
+  } catch(Exception ex) {
+   autoBlocked=true; // nicht gemerkt: wenigstens in dieser Sitzung nicht wiederholen
+   Log("Update-Einstellung konnte nicht gespeichert werden: {0}",ex);
+  }
+ }
  // "Automatisch aktualisieren": installieren, wenn nichts läuft – sonst alle 5 Minuten erneut versuchen.
  // Läuft Fensterpositionen mit Administratorrechten (und es gibt normale Rechte): mit normalen Rechten neu starten und
  // dort installieren (nie nach „--aktualisieren“, damit sich nichts im Kreis startet).
  void TryAutoUpdate() {
   if(available==null||installing||DemoMode||!UpdateAutoInstall()||!UpdateAuto())return;
+  if(autoBlocked||IsDeclined(available.Version,UpdateDeclined()))return;
   bool restart=!InstallNow&&Updater.OnlyElevationBlocks(available);
   if(!restart&&(!Updater.CanInstall(available)||Updater.Busy))return;
   if(BusyForUpdate()||updateGate){autoUpdateRetry.Stop();autoUpdateRetry.Start();return;}
-  if(restart){var info=available;BeginInvoke((Action)(async()=>await RestartForUpdate(true,info)));return;}
+  if(restart){var info=available;BeginInvoke((Action)(async()=>{if(await RestartForUpdate(true,info)==false)autoBlocked=true;}));return;}
   BeginInvoke((Action)(async()=>await InstallUpdate(true)));
  }
  // Hintergrundarbeit vor dem Beenden (Globale Richtlinien vom 29.11.2026, Vorbild Sync Pilot 1.113 bzw. Wake on LAN 1.85):
@@ -874,6 +915,8 @@ public class MainForm:Form {
   try {await InstallNowSteps();}
   finally {
    InstallNow=false;
+   if(!installing&&!orderPostponed)autoBlocked=true; // Updateauftrag ohne Installation
+   orderPostponed=false;
    if(!installing&&!IsDisposed&&!Disposing){updateTimer.Stop();updateTimer.Start();}
   }
  }
@@ -1145,7 +1188,9 @@ public class MainForm:Form {
   } catch(Exception ex) {
    installing=false;
    updateGate=false; // nicht beendet: Ausrichten wieder erlauben
-   if(automatic&&!report&&ex.Data["Verschoben"] is bool) {
+   bool postponed=ex.Data["Verschoben"] is bool;
+   if(postponed&&report)orderPostponed=true;
+   if(automatic&&!report&&postponed) {
     // etwas lief noch: kein Fehler, in 5 Minuten erneut versuchen
     Log("Automatisches Update verschoben: {0}",ex);
     updateBar.Text=text;
@@ -1156,6 +1201,11 @@ public class MainForm:Form {
    }
    Log(automatic?"Automatisches Update fehlgeschlagen: {0}":"Update fehlgeschlagen: {0}",ex);
    if(automatic)updateError=UpdateStatus.FromError(ex);
+   if(automatic&&!postponed) {
+    // Abgelehnte Administratorabfrage: genau diese Version merken (info; available kann inzwischen neuer sein)
+    if(ex.Data.Contains(Updater.AdminDeclinedKey))RememberDeclined(info.Version);
+    else autoBlocked=true;
+   }
    if(!automatic||report)MessageBox.Show(this,(report?L.T("Update nicht installiert – Fensterpositionen läuft in der bisherigen Version weiter.")+"\r\n\r\n":"")+ex.Message,"Update",MessageBoxButtons.OK,MessageBoxIcon.Warning);
    updateBar.Text=text;
    SetBusy(false);
@@ -1546,7 +1596,7 @@ public class MainForm:Form {
      }
      item.Status=status.Ui;
      Log(entry.Name+": "+status);
-    }catch(Exception ex){item.Status=(ex.Data.Contains("Dienst")?L.T("Ausgerichtet; Dienstfehler – siehe Protokoll"):L.T("Nicht ausgerichtet – siehe Protokoll"));Log(entry.Name+": "+L.Of(ex));}
+    }catch(Exception ex){item.Status=(ex.Data.Contains("Dienst")?L.T("Ausgerichtet; Dienstfehler – siehe Protokoll"):VisibleAlignment.NeedsAdmin(ex)?L.T("Nicht ausgerichtet – Fensterpositionen als Administrator starten"):L.T("Nicht ausgerichtet – siehe Protokoll"));Log(entry.Name+": "+L.Of(ex));}
    }
    Log("Zum dauerhaften Übernehmen der ausgerichteten Fenster jetzt Positionen speichern.");
   } finally {SetBusy(false);}
@@ -1977,16 +2027,19 @@ public class MainForm:Form {
  void Log(string id,params object[] args){Log(L.Both(id,args));}
  // Vor dem Beenden (ab 2.97): Als Administrator startet nur die Windows-Oberfläche Programme wieder (mit normalen
  // Rechten). Geht das gerade nicht, hier abbrechen, sonst bliebe das Programm beendet. „Positionen speichern“ startet
- // nur neu, was vorher lief.
+ // nur neu, was vorher lief. Ab 2.98 auch abbrechen, solange Windows den vorigen Start desselben Programms noch nicht
+ // beantwortet hat (Befund P3 vom 02.01.2027): StartNormal würde es sonst nach dem Beenden nicht noch einmal starten.
  static void RequireRestart(Entry e,bool capture) {
   Msg problem=Updater.NormalRightsProblem();
-  if(problem==null)return;
+  bool pending=problem==null&&Updater.StartIsPending(e.Exe);
+  if(problem==null&&!pending)return;
   if(capture) {
    var running=OwnProcesses(e,null);
    bool any=running.Count>0;
    foreach(var p in running)p.Dispose();
    if(!any)return;
   }
+  if(pending)throw L.Fail("Nicht beendet und nichts geändert: Windows hat den vorigen Start noch nicht beantwortet. Bitte kurz warten und erneut versuchen.");
   throw L.Fail("Nicht beendet und nichts geändert: {0} Bitte Fensterpositionen normal starten.",problem);
  }
  bool Stop(Entry e) {
@@ -2219,8 +2272,9 @@ public class MainForm:Form {
   string edges=AutoEdges(e.Id);
   return edges.Length==0?null:WithGaps(e.Id,edges);
  }
- void Start(Entry e,bool afterRestore=false) {
-  try {StartWithAlignment(e,afterRestore);}
+ // Rückgabe: null = gestartet, sonst der Grund, warum der Start nicht bestätigt ist (ab 2.98).
+ Msg Start(Entry e,bool afterRestore=false) {
+  try {return StartWithAlignment(e,afterRestore);}
   finally {
    if(afterRestore && e.RestartService!=null) {
     try {
@@ -2232,24 +2286,25 @@ public class MainForm:Form {
    }
   }
  }
- void StartWithAlignment(Entry e,bool afterRestore) {
+ Msg StartWithAlignment(Entry e,bool afterRestore) {
   // Geprüfter Start (nur .exe, Pfad unmittelbar vorher geprüft; ab 2.68 gemeinsam mit RestoreWindow)
   Msg unclear=Store.StartProgram(e);
   if(unclear!=null)BeginInvoke((Action)(()=>Log("{0}: {1}",e.Name,unclear)));
   string rule=StartupRule(e);
   int gap=SavedGap();
-  if(String.IsNullOrEmpty(rule))return;
-  BeginInvoke((Action)(()=>Log("{0}: gestartet; Fensterkante wird während des Starts nachkorrigiert …",e.Name)));
+  if(String.IsNullOrEmpty(rule))return unclear;
+  if(unclear==null)BeginInvoke((Action)(()=>Log("{0}: gestartet; Fensterkante wird während des Starts nachkorrigiert …",e.Name)));
   // Reapply through the loading phase: Electron can change bounds after its first window appears.
   var timer=Stopwatch.StartNew();
   Msg lastError=L.Both("Kein fertiges Fenster gefunden.");
+  Exception lastException=null;
   bool success=false;
   Thread.Sleep(2000);
   while(timer.ElapsedMilliseconds<25000) {
    try {
     VisibleAlignment.AlignEntry(e,gap,Resolve(e.Id,rule,null));
     success=true;
-    lastError=null;
+    lastError=null;lastException=null;
     // Keep watching through at least twelve seconds of startup.
     if(timer.ElapsedMilliseconds>=12000) {
      Thread.Sleep(1500);
@@ -2258,14 +2313,14 @@ public class MainForm:Form {
      if(notes.Count>0)result=result+"; "+Msg.Join("; ",notes);
      if(e.RestartService!=null && !afterRestore)RestartService(e.RestartService);
      BeginInvoke((Action)(()=>Log("{0}: nach Start geprüft – {1}",e.Name,result)));
-     return;
+     return null; // Fenster ist da und ausgerichtet: der Start hat geklappt
     }
-   } catch(Exception ex){lastError=L.Of(ex);success=false;}
+   } catch(Exception ex){lastError=L.Of(ex);lastException=ex;success=false;}
    Thread.Sleep(1000);
   }
-  throw L.Fail("Programm gestartet; Ausrichtung nach Start nicht bestätigt: {0}",lastError??L.Both(success?"Startphase nicht abgeschlossen.":"Fenster nicht bereit."));
+  throw VisibleAlignment.KeepAdminMark(lastException,L.Fail(unclear==null?"Programm gestartet; Ausrichtung nach Start nicht bestätigt: {0}":"Start und Ausrichtung nicht bestätigt: {0}",lastError??L.Both(success?"Startphase nicht abgeschlossen.":"Fenster nicht bereit.")));
  }
- // Gibt die Zahl der Fehler zurück (-1 = nichts ausgewählt).
+ // Gibt die Zahl der Fehler und nicht bestätigten Starts zurück (-1 = nichts ausgewählt).
  async Task<int> Run(bool capture) {
   // Nachbarprogramme zuerst bearbeiten, damit sich andere an ihrer neuen Lage ausrichten.
   var selected=OrderByNeighbors(list.Rows.Where(x=>x.Checked).ToList());
@@ -2275,10 +2330,11 @@ public class MainForm:Form {
   SaveGap();
   SaveSelection(selected);
   SetBusy(true);
-  int failures=0;
+  int failures=0,unconfirmed=0;
   try {
    foreach(var item in selected) {
     var entry=item.Entry; item.Status=L.T("Wird bearbeitet …");
+    Msg unclear=null; // Start nicht bestätigt (nur als Administrator, ab 2.98)
     try {
      var profileCopy=Store.Json().Deserialize<Dictionary<string,object>>(Store.Json().Serialize(profiles));
      await Task.Run(()=>{
@@ -2307,7 +2363,7 @@ public class MainForm:Form {
          Msg aligned;
          var notes=new List<Msg>();
          try {aligned=VisibleAlignment.AlignEntry(entry,gap,Resolve(entry.Id,rule,notes));}
-         catch(Exception alignError){throw L.Fail("Fenster verschoben, Ausrichten fehlgeschlagen: {0}",alignError);}
+         catch(Exception alignError){throw VisibleAlignment.KeepAdminMark(alignError,L.Fail("Fenster verschoben, Ausrichten fehlgeschlagen: {0}",alignError));}
          if(notes.Count>0)aligned=aligned+"; "+Msg.Join("; ",notes);
          BeginInvoke((Action)(()=>Log("{0}: ausgerichtet – {1}",entry.Name,aligned)));
         }
@@ -2328,18 +2384,20 @@ public class MainForm:Form {
        if(capture) profileCopy[entry.Id]=Store.Capture(entry);
        else Store.Restore(entry,(Dictionary<string,object>)profileCopy[entry.Id]);
        if(capture) {Store.SaveProfiles(profileCopy);profiles=profileCopy;}
-      } finally {if(capture && running)Start(entry);}
-      if(!capture)Start(entry,true);
+      } finally {if(capture && running)unclear=Start(entry);}
+      if(!capture)unclear=Start(entry,true);
      });
      if(capture)profiles=profileCopy;
      Msg done=L.Both(capture?"Position gespeichert":entry.WindowOnly?(StartupRule(entry)!=null?"Fenster verschoben und ausgerichtet":"Fenster verschoben"):"Wiederhergestellt und gestartet");
+     if(unclear!=null){unconfirmed++;done=L.Both(capture?"Position gespeichert – Start nicht bestätigt":"Wiederhergestellt – Start nicht bestätigt");}
      item.Status=done.Ui;
      Log(entry.Name+": "+done);
-    } catch(Exception ex){failures++;item.Status=L.T("Fehler – siehe Protokoll");Log(entry.Name+": "+L.Of(ex));}
+    } catch(Exception ex){failures++;item.Status=VisibleAlignment.NeedsAdmin(ex)?L.T("Fehler – Fensterpositionen als Administrator starten"):L.T("Fehler – siehe Protokoll");Log(entry.Name+": "+L.Of(ex));}
    }
-   Log("Fertig. {0} erfolgreich, {1} Fehler.",selected.Count-failures,failures);
+   if(unconfirmed>0)Log("Fertig. {0} erfolgreich, {1} Fehler, {2} Start nicht bestätigt.",selected.Count-failures-unconfirmed,failures,unconfirmed);
+   else Log("Fertig. {0} erfolgreich, {1} Fehler.",selected.Count-failures,failures);
   } finally {SetBusy(false);}
-  return failures;
+  return failures+unconfirmed;
  }
  // Zuletzt bei "Wiederherstellen" bzw. "Positionen speichern" angehakte Programme (je Anordnung, "_auswahl"):
  // Diese stellt der Aufruf per Verknüpfung wieder her.

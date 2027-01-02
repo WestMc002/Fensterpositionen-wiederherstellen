@@ -786,8 +786,11 @@ public class OneTimeAlignForm:FixedSizeForm {
    AddResult(result.Ui,false);
    log(L.Both("Einmalig ausrichten – {0}: {1}",targetName,result));
   } catch(Exception ex) {
-   status.Show(ex.Message,StatusKind.Error);
-   AddResult(ex.Message,true);
+   // Programm mit Administratorrechten: kurzer Hinweis, der ganze Text steht im Tooltip und im Protokoll (ab 2.98)
+   string text=VisibleAlignment.NeedsAdmin(ex)?L.T("Nicht ausgerichtet – Fensterpositionen als Administrator starten"):ex.Message;
+   if(text!=ex.Message)status.SetDetail(text,ex.Message);
+   status.Show(text,StatusKind.Error);
+   AddResult(text,true);
    log(L.Both("Einmalig ausrichten – {0}: {1}",targetName,ex));
   } finally {working=false;UpdateButtons();}
  }

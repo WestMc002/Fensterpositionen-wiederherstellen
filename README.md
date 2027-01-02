@@ -61,7 +61,7 @@ Ausführliche Anleitung: [Anleitung.txt](Anleitung.txt) (englisch: [Manual.txt](
 
 - kompiliert mit dem C#-Compiler des .NET Framework 4 (keine weitere Software nötig),
 - vergibt die Versionsnummer automatisch (Dateiversion Haupt.Neben.Jahr.MonatTag; angezeigt und im Release nur Haupt.Neben, z. B. 2.78),
-- erzeugt auf Nachfrage die Screenshots für diese Seite aus Beispieldaten (`--screenshots`) und danach gleich das signierte Release-Paket in `Release` (ZIP mit EXE, Anleitung.txt und Manual.txt, dazu das Manifest; der private Schlüssel liegt außerhalb des Repositorys),
+- bietet am Ende „1 Nur Testbau“ (Standard nach 10 Sekunden) oder „2 Release“: signiertes Release-Paket in `Release` (ZIP mit EXE, Anleitung.txt und Manual.txt, dazu das Manifest; der private Schlüssel liegt außerhalb des Repositorys); die Screenshots für diese Seite (`--screenshots`, Beispieldaten) und die Prüfung entstehen danach in einer Test-VM,
 - sichert das Projekt unter `Backup`.
 
 Selbsttest: `"Fensterpositionen wiederherstellen.exe" --self-test` (arbeitet nur im Temp-Ordner, Ergebnis in `%TEMP%\Fensterpositionen wiederherstellen\Testergebnis.txt`).

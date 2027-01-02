@@ -1,6 +1,6 @@
 ﻿FENSTERPOSITIONEN
 ================
-Version 2.97 (Dateiversion mit Build-Datum, z.B. 2.97.2026.1226)
+Version 2.98 (Dateiversion mit Build-Datum, z.B. 2.98.2027.0101)
 English manual: Manual.txt
 Start: "Fensterpositionen wiederherstellen.exe" per Doppelklick.
 Liegt neben der EXE der Ordner Resources mit Startwerte.json, werden diese
@@ -273,7 +273,7 @@ Backup            Sicherung des ganzen Projekts je Version
 Screenshots       Bilder für GitHub (README.md), paarweise hell/dunkel:
                   hell/dunkel (Hauptfenster), ablauf-, kanten-, hinzufuegen-,
                   einmalig- und info-;
-                  erzeugt das Programm auf Nachfrage beim Erstellen
+                  erzeugt das Programm bei "2 Release" in der Test-VM
 Im Projektordner selbst liegen nur Erstellen.bat, die EXE, Anleitung.txt,
 Manual.txt, README.md, README.en.md, .gitignore und die Ordner (Erstellen.log
 entsteht beim Erstellen).
@@ -739,8 +739,8 @@ Verknüpfung (.lnk) und Resources\Startwerte.json; das regelt die Datei
 .gitignore. Startwerte.json enthält die Fensterkoordinaten des eigenen
 Monitor-Aufbaus und bleibt nur im Projektordner.
 Screenshots: "Fensterpositionen wiederherstellen.exe" --screenshots [Zielordner]
-(Standard: Ordner Screenshots neben der EXE). Erstellen.bat fragt danach
-(Standard Nein nach 10 Sekunden, bei /nopause nie). Die Fenster werden dabei
+(Standard: Ordner Screenshots neben der EXE). Die Bilder entstehen bei
+"2 Release" in der Test-VM (siehe Erstellen und Backup). Die Fenster werden dabei
 kurz in der Mitte des Hauptbildschirms angezeigt und je einmal vor schwarzem
 und weißem Hintergrund aufgenommen; daraus entstehen runde, durchsichtige Ecken
 und der Windows-Schatten. Maus und Tastatur währenddessen nicht benutzen.
@@ -755,7 +755,7 @@ Screenshots\Fehler.txt (wird nicht hochgeladen).
 Downloads (Releases): Erstellen.bat legt das Release-Paket im
 Ordner Release an – ZIP mit der EXE, dieser Anleitung und Manual.txt und
 dazu das mit dem privaten Schlüssel signierte Manifest (Schlüssel und Signieren.ps1 liegen in
-..\Signatur, nie im Repository). Der Ordner Release wird mit hochgeladen;
+..\Globale Signatur, nie im Repository). Der Ordner Release wird mit hochgeladen;
 GitHub baut nichts selbst, sondern prüft Name, Version und Prüfsumme und hängt
 ZIP und Manifest unverändert an das Release. Die Release-Seite zeigt oben die
 Änderungen der Version auf Deutsch ("Änderungen") und Englisch ("Changes"):
@@ -928,24 +928,59 @@ Ablauf:
 3. Hat die bisherige EXE noch keinen Ordner in Backup, wird sie dorthin
    verschoben (Ordner "<Name> v<alte Version>").
 4. Die neue EXE wird zu "Fensterpositionen wiederherstellen.exe".
-5. Auf Nachfrage werden die Screenshots für GitHub erzeugt (siehe oben).
-6. Wurden die Screenshots mit J bestätigt, wird danach ohne weitere Frage
-   auch das Release-Paket erstellt und signiert; sonst nur auf Nachfrage
-   (Standard Nein nach 10 Sekunden, bei /nopause nie): im Ordner Release das ZIP
-   "Fensterpositionen-wiederherstellen-<Haupt.Neben>.zip" (z.B. 2.78) und
-   das Manifest
-   dazu (ein älteres Paket wird ersetzt). Schlägt das fehl, wird das Paket
-   gelöscht und Erstellen.bat meldet den Fehler rot.
+5. Auswahl am Ende: "1 Nur Testbau" (ohne Antwort nach 10 Sekunden, bei
+   /nopause immer) oder "2 Release".
+6. Bei "2 Release" wird das Release-Paket erstellt und signiert: im Ordner
+   Release das ZIP "Fensterpositionen-wiederherstellen-<Haupt.Neben>.zip"
+   (z.B. 2.78) und das Manifest dazu (ein älteres Paket wird ersetzt;
+   Schlüssel und Signieren.ps1 in ..\Globale Signatur). Schlägt das fehl,
+   wird das Paket gelöscht und Erstellen.bat meldet den Fehler rot.
 7. Das gesamte Projekt (EXE, Quellcode, Icons, Anleitung, Screenshots usw.)
    wird nach "Backup\Fensterpositionen wiederherstellen v<Version>" kopiert,
    z.B. "Backup\Fensterpositionen wiederherstellen v2.2.2026.1029".
    Ausgenommen sind die Ordner Backup und Release sowie Erstellen.log.
+8. Nach "2 Release" startet Erstellen.bat die Test-VM in einem eigenen
+   Fenster; dort entstehen die Screenshots für GitHub und läuft die Prüfung,
+   nicht mehr auf diesem PC.
+Ohne Fehler und Hinweise schließt sich das Fenster nach 10 Sekunden (mit
+einer Taste sofort); bei Fehlern oder Hinweisen bleibt es offen.
 Ordnernamen im Projekt werden groß geschrieben (Backup, Design, Quellcode, Resources).
 Da jeder Build eine neue Nebenversion bekommt, ist jeder Ordnername eindeutig,
 auch bei mehreren Builds am selben Tag (v2.1..., v2.2..., v2.3...).
 Für eine neue Hauptversion MAJOR in Erstellen.bat ändern (z.B. 3);
 die Nebenversion beginnt dann wieder bei 0.
 
+2.98           - Lässt sich ein Fenster nicht verschieben, weil das Programm
+                 mit Administratorrechten läuft, steht die Abhilfe jetzt
+                 gleich in der Programmliste ("Fehler – Fensterpositionen als
+                 Administrator starten"), auch bei "Einmalig ausrichten".
+               - "Automatisch aktualisieren": Nach einem gescheiterten Update
+                 versucht es Fensterpositionen bis zum nächsten eigenen Start
+                 nicht von selbst erneut. Wird die Abfrage nach
+                 Administratorrechten abgelehnt, wird diese Version nicht
+                 mehr von selbst installiert, erst eine neuere oder nach dem
+                 Aus- und Wiedereinschalten. "Jetzt aktualisieren" geht immer.
+               - Als Administrator gestartet wartet das Fenster beim Öffnen
+                 von Anleitung, Ordnern und Links nicht mehr auf Windows und
+                 bleibt bedienbar. Ein Ziel öffnet sich auch bei mehreren
+                 Klicks nur einmal; antwortet Windows länger nicht, kommt der
+                 Rat, den Windows-Explorer neu zu starten. Jeder nicht sofort
+                 geglückte Versuch steht im Protokoll.
+               - Als Administrator gestartet wird vor dem Öffnen und Starten
+                 auch der Explorer-Prozess geprüft, der es tatsächlich
+                 ausführt. Ein Programm aus der Liste wird nicht noch einmal
+                 gestartet, solange Windows den vorigen Start nicht
+                 beantwortet hat; es wird dann auch nicht beendet und nicht
+                 geändert. Bestätigt Windows einen Start nicht, steht das in
+                 der Liste ("Start nicht bestätigt").
+               - Update mit Neustart: Die neue Instanz installiert erst, wenn
+                 die alte ihre Bestätigung quittiert hat ("DANKE"); der Kanal
+                 zwischen beiden ist besser geschützt und kann nicht mehr
+                 hängen bleiben.
+               - Anleitung: Abschnitt "Erstellen und Backup" an die neue
+                 Erstellen.bat angepasst (Auswahl "1 Nur Testbau" oder
+                 "2 Release", Bilder und Prüfung in der Test-VM); Ordner
+                 "Globale Signatur".
 2.97           - Als Administrator gestartet öffnet Fensterpositionen
                  Anleitung, Ordner und Links nur noch mit normalen Rechten.
                  Geht das nicht, wird nichts geöffnet und der Grund genannt.

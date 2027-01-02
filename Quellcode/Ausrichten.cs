@@ -33,10 +33,24 @@ public static class VisibleAlignment {
  [DllImport("user32.dll")] static extern bool IsIconic(IntPtr hwnd);
  [DllImport("user32.dll")] static extern bool IsZoomed(IntPtr hwnd);
  [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr hwnd,int cmd);
- // Fehlertext für SetWindowPos; Fehler 5 heißt meist: Zielprogramm läuft mit Administratorrechten.
- static Msg MoveError(int error,string id) {
+ // Merker an der Ausnahme: Das Fenster gehört einem Programm mit Administratorrechten, Fensterpositionen läuft ohne.
+ // Die Liste und „Einmalig ausrichten“ nennen dann gleich die Abhilfe statt „siehe Protokoll“ (ab 2.98).
+ const string NeedsAdminKey="AdministratorNoetig";
+ public static bool NeedsAdmin(Exception ex){return ex!=null&&ex.Data.Contains(NeedsAdminKey);}
+ // Merker weitergeben, wenn eine Ausnahme in eine andere verpackt wird.
+ public static Exception KeepAdminMark(Exception from,Exception to){if(NeedsAdmin(from))to.Data[NeedsAdminKey]=true;return to;}
+ // Nach fehlgeschlagenem SetWindowPos (Windows-Fehler zuerst lesen).
+ static Exception MoveFailed(string id) {
+  int error=Marshal.GetLastWin32Error();
+  bool needsAdmin=error==5&&!MainForm.IsElevated();
+  var ex=new TextException(MoveError(error,id,needsAdmin));
+  if(needsAdmin)ex.Data[NeedsAdminKey]=true;
+  return ex;
+ }
+ // Fehlertext für SetWindowPos; Fehler 5 heißt ohne Administratorrechte meist: Zielprogramm läuft mit Administratorrechten.
+ static Msg MoveError(int error,string id,bool needsAdmin) {
   Msg text=L.Both(id);
-  if(error==5)return text+" "+L.Both("Zugriff verweigert: Das Programm läuft vermutlich mit Administratorrechten. Fensterpositionen dann ebenfalls als Administrator starten (Schaltfläche „Als Administrator“ oder Rechtsklick > Als Administrator ausführen).");
+  if(needsAdmin)return text+" "+L.Both("Zugriff verweigert: Das Programm läuft vermutlich mit Administratorrechten. Fensterpositionen dann ebenfalls als Administrator starten (Schaltfläche „Als Administrator“ oder Rechtsklick > Als Administrator ausführen).");
   if(error==0)return text;
   return text+" ("+L.Both("Windows-Fehler {0}: {1}",error,new System.ComponentModel.Win32Exception(error).Message)+")";
  }
@@ -185,7 +199,7 @@ public static class VisibleAlignment {
      }
      int dx=target-visible.Left;
      if(dx!=0&&!SetWindowPos(hwnd,IntPtr.Zero,outer.Left+dx,outer.Top,0,0,0x0001|0x0004|0x0010))
-      throw new TextException(MoveError(Marshal.GetLastWin32Error(),"Fenster konnte nicht verschoben werden."));
+      throw MoveFailed("Fenster konnte nicht verschoben werden.");
      Thread.Sleep(200);
      DwmGetWindowAttribute(hwnd,9,out visible,16);
      int left=visible.Left-mainRect.Left,right=mainRect.Right-visible.Right;
@@ -251,7 +265,7 @@ public static class VisibleAlignment {
   try {
    if(IsIconic(handle)||IsZoomed(handle)){ShowWindow(handle,9);Thread.Sleep(300);}
    if(!SetWindowPos(handle,IntPtr.Zero,left,top,width,height,0x0004|0x0010))
-    throw new TextException(MoveError(Marshal.GetLastWin32Error(),"Fenster konnte nicht verschoben werden."));
+    throw MoveFailed("Fenster konnte nicht verschoben werden.");
    Thread.Sleep(300);
    RECT r;
    if(!GetWindowRect(handle,out r))throw L.Fail("Neue Fensterposition konnte nicht geprüft werden.");
@@ -371,7 +385,7 @@ public static class VisibleAlignment {
    uint flags=0x0004|0x0010;
    if(!resizeHeight&&!resizeWidth)flags|=0x0001;
    if(!SetWindowPos(handle,IntPtr.Zero,outer.Left+dx,outer.Top+dy,width,height,flags))
-    throw new TextException(MoveError(Marshal.GetLastWin32Error(),"Fenster konnte nicht ausgerichtet werden."));
+    throw MoveFailed("Fenster konnte nicht ausgerichtet werden.");
    Thread.Sleep(400);
    if(DwmGetWindowAttribute(handle,9,out visible,16)!=0)throw L.Fail("Neue Fensterkante konnte nicht geprüft werden.");
    var results=new List<Msg>();
